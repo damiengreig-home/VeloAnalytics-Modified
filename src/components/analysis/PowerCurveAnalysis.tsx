@@ -47,7 +47,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
       icon: Image,
       onClick: async () => {
         if (mmpCurveRef.current) {
-          const fileName = `Velo_PowerCurve_${summary?.name || 'Activity'}_${new Date().getTime()}.png`;
+          const fileName = `Velo_PowerCurve_${summary?.name || 'History'}_${new Date().getTime()}.png`;
           await exportComponentAsImage(mmpCurveRef.current, fileName);
         }
       }
@@ -58,8 +58,8 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
     <div ref={mmpCurveRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
       <SectionHeader 
         icon={Zap}
-        title="Power Curve"
-        description="Peak power output across different time durations"
+        title={summary ? "Power Curve" : "Historical Power Curve"}
+        description={summary ? "Peak power output across different time durations" : "Existing all-time, 90-day and selected activity curves"}
         isExpanded={isPowerCurveExpanded}
         onToggle={() => setIsPowerCurveExpanded(!isPowerCurveExpanded)}
         exportActions={exportActions}
@@ -169,7 +169,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                         color: 'var(--app-muted)' 
                       }}
                     />
-                    <Line type="monotone" dataKey="current" name="CURRENT ACTIVITY" stroke={METRIC_COLORS.power.hex} strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                    {summary && <Line type="monotone" dataKey="current" name="CURRENT ACTIVITY" stroke={METRIC_COLORS.power.hex} strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />}
                     <Line type="monotone" dataKey="allTime" name="ALL-TIME BEST" stroke={theme === 'dark' ? '#f8fafc' : '#1e293b'} strokeWidth={1.5} strokeDasharray="3 3" dot={false} />
                     <Line type="monotone" dataKey="ninetyDay" name="90-DAY BEST" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="5 5" dot={false} />
                     
@@ -189,7 +189,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                 </ResponsiveContainer>
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-4">
+              {summary && <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-4">
                 {[5, 60, 300, 600, 1200, 1800, 3600].map(d => {
                   const p = summary?.powerCurve?.find(cp => cp.duration === d);
                   return (
@@ -203,7 +203,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                     </div>
                   );
                 })}
-              </div>
+              </div>}
             </div>
           </motion.div>
         )}

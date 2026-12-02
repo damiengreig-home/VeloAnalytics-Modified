@@ -24,7 +24,8 @@ interface UploadViewProps {
   setIsPointLocked: (locked: boolean) => void;
   history: any[];
   summary: ActivitySummary | null;
-  loadFromHistory?: (id: string) => Promise<any> | void;
+  loadFromHistory?: (id: string) => Promise<boolean>;
+  onActivityActivated?: () => void;
   onUserSelectRide?: () => void;
   pauseBatch?: (delayMs?: number) => void;
   resumeBatch?: () => void;
@@ -56,6 +57,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
   history,
   summary,
   loadFromHistory,
+  onActivityActivated,
   onUserSelectRide,
   pauseBatch,
   resumeBatch,
@@ -65,9 +67,9 @@ export const UploadView: React.FC<UploadViewProps> = ({
   onOpenGarminSync,
   onOpenQuickLog
 }) => {
-  if (!showUploadView && (summary || history.length > 0)) return null;
+  if (!showUploadView) return null;
 
-  const isModal = Boolean(summary || history.length > 0);
+  const isModal = true;
 
   const mainBox = (
     <div 
@@ -242,11 +244,10 @@ export const UploadView: React.FC<UploadViewProps> = ({
                       onUserSelectRide?.();
                       pauseBatch?.(0); // Indefinite pause: background yields 100% CPU to active ride!
                       if (item.historyId && loadFromHistory) {
-                        await loadFromHistory(item.historyId);
+                        if (!await loadFromHistory(item.historyId)) return;
                         setActivePoint(null);
                         setIsPointLocked(false);
                         setShowUploadView(false);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
                       } else if (item.summary && item.data) {
                         setSummary(item.summary);
                         setData(item.data);
@@ -260,7 +261,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                         setActivePoint(null);
                         setIsPointLocked(false);
                         setShowUploadView(false);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        onActivityActivated?.();
                       }
                     }}
                     className="ml-4 px-4 py-1.5 bg-orange-500/10 hover:bg-orange-500 text-orange-500 hover:text-black rounded-full text-[10px] font-bold uppercase tracking-widest border border-orange-500/20 transition-all shadow-lg hover:shadow-orange-500/20 cursor-pointer"

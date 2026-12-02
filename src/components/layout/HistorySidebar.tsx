@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   History, 
@@ -30,7 +30,12 @@ interface HistorySidebarProps {
   setSelectedHistoryIds: (ids: string[] | ((prev: string[]) => string[])) => void;
   history: HistoricalActivity[];
   sortedHistory: HistoricalActivity[];
-  summary: ActivitySummary | null;
+  currentActivityId: string | null;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  sportFilter: 'all' | SportCategory;
+  setSportFilter: (sport: 'all' | SportCategory) => void;
+  isLoading?: boolean;
   historySortOrder: 'newest' | 'oldest';
   setHistorySortOrder: (order: 'newest' | 'oldest' | ((prev: 'newest' | 'oldest') => 'newest' | 'oldest')) => void;
   handleCompare: () => void;
@@ -62,7 +67,12 @@ export const HistorySidebar = React.memo(({
   setSelectedHistoryIds,
   history,
   sortedHistory,
-  summary,
+  currentActivityId,
+  searchQuery,
+  setSearchQuery,
+  sportFilter,
+  setSportFilter,
+  isLoading = false,
   historySortOrder,
   setHistorySortOrder,
   handleCompare,
@@ -75,8 +85,7 @@ export const HistorySidebar = React.memo(({
   weightUnit = 'kg'
 }: HistorySidebarProps) => {
   const isMobileView = isOpen !== undefined;
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sportFilter, setSportFilter] = useState<'all' | SportCategory>('all');
+
 
   const filteredHistory = useMemo(() => {
     const bySport = sportFilter === 'all'
@@ -147,6 +156,7 @@ export const HistorySidebar = React.memo(({
       });
     });
   }, [sortedHistory, searchQuery, sportFilter]);
+  const allFilteredSelected = filteredHistory.length > 0 && filteredHistory.every(h => selectedHistoryIds.includes(h.id));
 
   return (
     <>
@@ -260,7 +270,7 @@ export const HistorySidebar = React.memo(({
                 <div className="relative">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-app-muted" />
                   <input 
-                    type="text"
+                    type="search" id="history-search" name="historySearch" aria-label="Search activity history"
                     placeholder="Search terms or 'sport:strength', 'score:90', 'watts:250'..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -268,6 +278,7 @@ export const HistorySidebar = React.memo(({
                   />
                   {searchQuery && (
                     <button 
+                      type="button" aria-label="Clear activity search"
                       onClick={() => setSearchQuery('')}
                       className="absolute right-4 top-1/2 -translate-y-1/2 p-0.5 hover:bg-app-bg rounded-full text-app-muted"
                     >
@@ -277,23 +288,16 @@ export const HistorySidebar = React.memo(({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-2 sm:gap-4 group cursor-pointer" 
-                    onClick={() => {
-                      if (selectedHistoryIds.length === filteredHistory.length && filteredHistory.length > 0) {
-                        setSelectedHistoryIds([]);
-                      } else {
-                        setSelectedHistoryIds(filteredHistory.map(h => h.id));
-                      }
-                    }}
-                  >
-                    <div className={cn(
-                      "w-4 h-4 sm:w-5 sm:h-5 rounded-md border flex items-center justify-center transition-all",
-                      selectedHistoryIds.length === filteredHistory.length && filteredHistory.length > 0 ? "bg-orange-500 border-orange-500" : "border-app-border bg-app-bg group-hover:border-app-text/30"
-                    )}>
-                      {selectedHistoryIds.length === filteredHistory.length && filteredHistory.length > 0 && <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-black" />}
-                    </div>
-                    <span className="text-[10px] uppercase tracking-widest text-app-muted font-bold group-hover:text-app-text">Select All</span>
-                  </div>
+                  <button type="button" aria-pressed={allFilteredSelected} disabled={filteredHistory.length === 0}
+                    className="flex items-center gap-2 sm:gap-4 group cursor-pointer py-2"
+                    onClick={() => setSelectedHistoryIds(prev => allFilteredSelected
+                      ? prev.filter(id => !filteredHistory.some(h => h.id === id))
+                      : [...new Set([...prev, ...filteredHistory.map(h => h.id)])])}>
+                    <span className={cn("w-5 h-5 rounded-md border flex items-center justify-center", allFilteredSelected ? "bg-orange-500 border-orange-500" : "border-app-border bg-app-bg")}>
+                      {allFilteredSelected && <Check className="w-3 h-3 text-black" />}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-widest text-app-muted font-bold">Select All</span>
+                  </button>
             
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {selectedHistoryIds.length >= 2 && (
@@ -326,13 +330,13 @@ export const HistorySidebar = React.memo(({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[60vh] md:max-h-[500px] overflow-y-auto pr-1 sm:pr-2 custom-scrollbar no-scrollbar scroll-smooth">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[60vh] md:max-h-[500px] overflow-y-auto pr-1 sm:pr-2 custom-scrollbar scroll-smooth">
                   {filteredHistory.length > 0 ? (
                     filteredHistory.map(h => {
                       const sport = h.sportCategory || 'cycling';
                       const meta = SPORT_CONFIG[sport] || SPORT_CONFIG.other;
                       const SportIcon = getSportIcon(sport);
-                      const isActive = summary?.startTime && h.date === formatLocalDate(summary.startTime) && h.name === summary.name;
+                      const isActive = h.id === currentActivityId;
 
                       let detailMetric = '';
                       if (sport === 'strength') {
@@ -363,7 +367,7 @@ export const HistorySidebar = React.memo(({
                       return (
                         <div 
                           key={h.id} 
-                          onClick={() => loadFromHistory(h.id)}
+                          onClick={() => { if (!isLoading) loadFromHistory(h.id); }}
                           className={cn(
                             "bg-app-bg/40 border rounded-2xl p-3 sm:p-4 flex items-center justify-between group cursor-pointer transition-all active:scale-[0.98]",
                             isActive
@@ -372,7 +376,7 @@ export const HistorySidebar = React.memo(({
                           )}
                         >
                           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                            <div 
+                            <button type="button" aria-label={`Select ${h.name} for comparison`} aria-pressed={selectedHistoryIds.includes(h.id)}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedHistoryIds(prev => 
@@ -385,7 +389,7 @@ export const HistorySidebar = React.memo(({
                               )}
                             >
                               {selectedHistoryIds.includes(h.id) && <Check className="w-3 h-3 text-black" />}
-                            </div>
+                            </button>
                             <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center shrink-0", meta.bgTintClass)}>
                               <SportIcon className="w-3.5 h-3.5" />
                             </div>
@@ -405,17 +409,19 @@ export const HistorySidebar = React.memo(({
                             </div>
                             <div className="flex items-center gap-1 sm:gap-2">
                               <button 
+                                type="button" disabled={isLoading} aria-label={`View ${h.name}`} aria-current={isActive ? 'true' : undefined}
                                 onClick={(e) => { e.stopPropagation(); loadFromHistory(h.id); }}
-                                className="px-2.5 sm:px-3 py-1 bg-orange-500/10 hover:bg-orange-500 text-orange-500 hover:text-black rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-widest transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 border border-orange-500/20"
+                                className="px-2.5 sm:px-3 py-1 bg-orange-500/10 hover:bg-orange-500 text-orange-500 hover:text-black rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-widest transition-all opacity-100 border border-orange-500/20"
                               >
                                 VIEW
                               </button>
                               <button 
+                                type="button" aria-label={`Delete ${h.name}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   removeFromHistory(h.id);
                                 }}
-                                className="p-1.5 sm:p-2 hover:bg-red-500/20 rounded-xl transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                                className="p-1.5 sm:p-2 hover:bg-red-500/20 rounded-xl transition-colors opacity-100"
                               >
                                 <Trash2 className="w-3.5 h-3.5 text-red-500" />
                               </button>
@@ -429,8 +435,8 @@ export const HistorySidebar = React.memo(({
                     <div className="w-12 h-12 bg-app-card rounded-full flex items-center justify-center mb-4 border border-app-border">
                       <Search className="w-6 h-6 text-app-muted" />
                     </div>
-                    <p className="text-[10px] uppercase tracking-widest font-bold mb-2">No matches found</p>
-                    <p className="text-[10px] text-app-muted max-w-[200px]">Try searching for a different date or activity name.</p>
+                    <p className="text-[10px] uppercase tracking-widest font-bold mb-2">{history.length ? 'No matches found' : 'No recorded activities'}</p>
+                    <p className="text-[10px] text-app-muted max-w-[200px]">{history.length ? 'Try searching for a different date or activity name.' : 'Import or log an activity to populate the catalogue.'}</p>
                   </div>
                 )}
               </div>
