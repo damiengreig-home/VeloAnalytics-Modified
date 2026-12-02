@@ -48,7 +48,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, observed 2026-12-02
         with:
-          node-version: 22
+          node-version: '24.23.0'
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2, observed 2026-12-02
 
@@ -57,9 +57,11 @@ jobs:
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, observed 2026-12-02
+        with:
+          toolchain: '1.100.1'
 
       - name: Install Frontend & Tauri CLI Dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Setup Tauri Project & Copy Native Templates
         run: |

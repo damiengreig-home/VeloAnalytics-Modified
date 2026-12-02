@@ -72,7 +72,7 @@ test('release workflow is restricted and has no configured publication step', ()
   assert.match(workflow, /github\.repository == 'damiengreig-home\/VeloAnalytics-Modified'/);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /inputs\.confirm_build == 'BUILD'/);
-  assert.match(workflow, /bun install --frozen-lockfile/);
+  assert.match(workflow, /bun install --frozen-lockfile --ignore-scripts/);
   assert.match(workflow, /actions\/upload-artifact@[a-f0-9]{40}\b/);
   assert.doesNotMatch(workflow, /contents: write|tauri-apps\/tauri-action|releaseDraft|gh release|secrets\./);
 });
@@ -93,7 +93,7 @@ test('manual build uses the installed Tauri CLI without npx fallback', () => {
   assert.doesNotMatch(workflow, /\bnpx\b/);
 });
 
-test('manual build pins action references and the qualified Bun version', () => {
+test('manual build pins action references and explicit toolchain versions', () => {
   const workflow = read('.github/workflows/release.yml');
   const references = [...workflow.matchAll(/^\s+uses:\s+(\S+)/gm)].map((match) => match[1]);
   assert.equal(references.length, 5);
@@ -101,4 +101,6 @@ test('manual build pins action references and the qualified Bun version', () => 
     assert.match(reference, /^[\w.-]+\/[\w.-]+@[a-f0-9]{40}$/);
   }
   assert.match(workflow, /^\s+bun-version: '1\.4\.5'$/m);
+  assert.match(workflow, /^\s+node-version: '24\.23\.0'$/m);
+  assert.match(workflow, /^\s+toolchain: '1\.100\.1'$/m);
 });

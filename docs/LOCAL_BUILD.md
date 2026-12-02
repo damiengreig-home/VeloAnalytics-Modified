@@ -8,11 +8,9 @@ This guide provides the necessary steps to compile and run VeloAnalytics Modifie
 
 You only need to perform these installations once per computer.
 
-- **Node.js:** Download and install the active LTS version from [nodejs.org](https://nodejs.org).
-- **Rust Toolchain:** Install Rust via [rustup.rs](https://rustup.rs) or run:
-  ```bash
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  ```
+- **Node.js:** Use the reviewed workflow pin [24.23.0 LTS](https://nodejs.org/en/blog/release/v24.23.0). Earlier owner validation on 24.14.1 predates the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/); upgrade before candidate executable validation.
+- **Bun:** Use version 1.4.5, matching the reviewed dependency-resolution evidence.
+- **Rust Toolchain:** For native work use [Rust 1.100.1](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/) via the official [rustup installer](https://rustup.rs/). Verify the installer and toolchain before executing native builds. Native qualification remains outstanding.
 
 ### Platform Prerequisites
 
@@ -33,13 +31,13 @@ Depending on your operating system, install the platform build tools:
   ```bash
   cd path/to/VeloAnalytics-Modified
   ```
-3. With Node.js 22 and Bun installed, install from the existing Bun lockfile:
+3. With the pinned Node.js and Bun versions installed, install from the authoritative Bun lockfile after the dependency candidate is reviewed:
   ```bash
-  bun install --frozen-lockfile
+  bun install --frozen-lockfile --ignore-scripts
   ```
 4. Run `npm run lint` and `npm run build` before desktop packaging. The Tauri CLI is already declared as a development dependency; do not install or upgrade it separately.
 
-The inherited npm lockfile has dependency declarations that differ from package.json; only its package identity is updated by VA-GOV-001. Do not use `npm ci` or regenerate either lockfile outside the reviewed VA-SEC-023 remediation. The Bun workspace declarations match package.json. The existing resolved graph contains known vulnerabilities; do not distribute builds or use affected integrations before security disposition. Development and preview bind to localhost by default; do not override this while remediation is pending.
+Bun is the owner-approved sole installation and lockfile authority. Do not use `npm install` or `npm ci`, regenerate the retired npm lockfile or grant lifecycle script trust. `npm run` invokes the installed local scripts only. The stale npm lockfile is to be removed atomically with the verified candidate manifest and Bun lockfile; until that change is present, the committed baseline still contains vulnerable resolutions. Review `bun audit --json` and its exit status against the exact lockfile before executable validation; an empty result is limited to registry coverage. No distribution or affected integration use before applicable security disposition. Development and preview bind to localhost by default.
 
 ---
 

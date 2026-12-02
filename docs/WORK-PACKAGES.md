@@ -58,6 +58,27 @@ Owner-provided Windows console evidence at revision `c02f459c51e88eb9e050645904c
 The independent vendor advisory [GHSA-p4f5-76q4-ffq7](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7) was not present in the returned Bun advisory payload. Both resolved Vite versions are within its affected ranges; application exposure depends on network-exposed development server operation. Its patched versions are included in the initial targets above. No registry-coverage equivalence or clean audit may be inferred. For Vite 8 the subsequent 8.2 and 8.3 release lines have their own patched floors; use a supported patched version in the declared 8.x range and verify the associated Rolldown fix. `@vis.gl/react-google-maps@1.8.0` directly requires Vite ^8.0.0; do not override it globally to Vite 6. `@google/genai@2.32.0` brings protobufjs and a second ws resolution. The remaining findings affect transitive build dependencies. Reachability and package integrity are not fully qualified. The approved targeted resolution must use the existing Bun lock as input, disable lifecycle scripts during lock-only resolution, inspect all changes, verify exact registry packages and audit again before any executable installation or candidate acceptance. Do not modify the existing owner checkout dependency files during evidence preparation.
 
 
+### Lock-only remediation candidate, 2026-12-02
+
+Owner-provided candidate resolution evidence, input revision `9ee82c15311cacac4d822d130b8de8f8a2d552c9` and Bun 1.4.5: eight source regression tests passed before resolution; all ten targeted package names updated within their existing major-version constraints. Candidate audit returned exit 0 and an empty object. The agent inspected the four-entry evidence archive without executing packages; the archive SHA-256 `B746337A601DFA8EA89B9FF0793D39691706A15816CD585F375062EF612B0E73` and internal candidate manifest and lock hashes matched the receipt. Candidate manifest SHA-256 `3B7286F10F1B5B9EFB884CAF113AF09FAECE335EFA47C53BDF8EA67216051D54`; lock SHA-256 `DED8EED1A10C567CD14FBD55653598C3DF60784755D99E7D2802136A88D729E7`. Resolution and audit completed at 2026-12-02T05:34:08Z (owner-provided timestamp). Exact candidate files are not yet committed at this checkpoint; preserve them byte-for-byte rather than regenerating the graph.
+
+| Package | Candidate resolved versions |
+| --- | --- |
+| `@babel/core` | 7.29.16 |
+| `@protobufjs/utf8` | 1.1.2 |
+| `baseline-browser-mapping` | 2.11.41 |
+| `browserslist` | 4.29.6 |
+| `nanoid` | 3.3.20 |
+| `postcss` | 8.5.34 |
+| `protobufjs` | 7.6.6 |
+| `source-map-js` | 1.3.0 |
+| `vite` | 6.4.6; 8.4.1 |
+| `ws` | 8.23.1 |
+
+Candidate workspace declarations align with manifest, Vite is development-only at root, packageManager is bun@1.4.5, no trustedDependencies are declared. All 506 individual lock entries have SHA-512 integrity descriptors (baseline 481 entries); a non-cryptographic line fingerprint comparison found 424 matching and 82 changed/new candidate entries, chiefly in the targeted families and related platform-specific build dependencies. The Bun console counts packages differently. The candidate Vite 8 graph resolves Rolldown 1.3.4, above the patched floor referenced by the November Vite advisory. The empty registry audit is not an independent provenance or reachability assessment, nor a native audit. All acceptance gates remain open pending exact commit, full diff, fresh frozen installation and focused regression/build checks. No lifecycle script trust granted.
+
+Build toolchain decision within D5: pin Node to [24.23.0 LTS](https://nodejs.org/en/blog/release/v24.23.0) to align the owner and workflow on the same maintained major; prior Node 24.14.1 lacks subsequent security patches ([November security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/)). Pin Rust to [1.100.1](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/) and retain Bun 1.4.5. Enforce frozen install with explicit script suppression; no new trust or automatic triggers. New pins are proposed qualification inputs, not tested runtime versions. Cargo lock and advisory review remain outstanding because Rust is unavailable in both environments. No workflow dispatch or publication.
+
 ---
 
 ## Future packages
