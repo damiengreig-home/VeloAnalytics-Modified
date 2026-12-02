@@ -54,3 +54,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Introduced Athlete, Activity and Activity History page composition with shared application lifecycle, URL-backed navigation, contextual settings and current-page section controls.
 - Separated historical catalogue, filters, comparison and charts from active activity presentation; guarded asynchronous selection and preserved background import/sync behaviour by design.
 - Improved navigation, upload and settings accessibility semantics, Help and focused regression coverage. Executable qualification and owner acceptance remain outstanding.
+
+- Corrected the duplicate Athlete equipment collection/panel prop identified by owner-local TypeScript validation; added focused regression coverage. Prior 22/22 tests passed, compilation failed; corrected candidate requires requalification.

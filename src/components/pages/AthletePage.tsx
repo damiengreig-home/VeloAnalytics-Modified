@@ -22,7 +22,7 @@ interface AthletePageProps {
   activityCount: number;
   physiology: Panel;
   zones: Panel;
-  equipment: Panel;
+  equipmentPanel: Panel;
   onEdit: (tab: EditTab) => void;
 }
 
@@ -83,7 +83,7 @@ export function AthletePage(p: AthletePageProps) {
           ))}
         </div>
       </SettingPanel>
-      <SettingPanel title="Equipment" icon={Bike} panel={p.equipment} tab="equipment" onEdit={p.onEdit}>
+      <SettingPanel title="Equipment" icon={Bike} panel={p.equipmentPanel} tab="equipment" onEdit={p.onEdit}>
         {p.equipment.length === 0 ? <p className="text-sm text-app-muted">No equipment configured.</p> : (
           <div className="grid md:grid-cols-2 gap-4">
             {p.equipment.map(bike => (

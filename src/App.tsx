@@ -1057,7 +1057,7 @@ export default function App() {
             equipment={settings.equipment} activeBikeId={settings.activeBikeId} activityCount={history.length}
             physiology={{ expanded: isAthletePhysiologyExpanded, setExpanded: setIsAthletePhysiologyExpanded }}
             zones={{ expanded: isAthleteZonesExpanded, setExpanded: setIsAthleteZonesExpanded }}
-            equipment={{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded }}
+            equipmentPanel={{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded }}
             onEdit={openSettings}
           />
         )}

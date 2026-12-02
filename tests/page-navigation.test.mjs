@@ -58,3 +58,19 @@ test('historical filters and comparison remain independent of the activity page'
   assert.match(app, /const \[volumeMetric, setVolumeMetric\] = useState/);
   assert.match(read('src/components/layout/Header.tsx'), /aria-current=/);
 });
+
+test('Athlete equipment collection and panel expansion use distinct props', () => {
+  const app = read('src/App.tsx');
+  const athlete = read('src/components/pages/AthletePage.tsx');
+  assert.equal((athlete.match(/^\s*equipment:\s*Equipment\[\];$/gm) || []).length, 1);
+  assert.doesNotMatch(athlete, /^\s*equipment:\s*Panel;/m);
+  assert.match(athlete, /^\s*equipmentPanel:\s*Panel;/m);
+  assert.match(athlete, /panel=\{p\.equipmentPanel\}/);
+  assert.match(athlete, /p\.equipment\.map\(/);
+  const invocation = app.match(/<AthletePage\b[\s\S]*?\/>/);
+  assert.ok(invocation);
+  assert.equal((invocation[0].match(/\bequipment\s*=/g) || []).length, 1);
+  assert.equal((invocation[0].match(/\bequipmentPanel\s*=/g) || []).length, 1);
+  assert.match(invocation[0], /equipment=\{settings\.equipment\}/);
+  assert.match(invocation[0], /equipmentPanel=\{\{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded \}\}/);
+});
