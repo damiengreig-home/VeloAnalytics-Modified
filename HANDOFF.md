@@ -6,7 +6,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork of VeloAnaly
 
 ## Current scope
 
-VA-GOV-001 implements application licence identity, offline attribution, distinct desktop identity and build-only release safeguards against verified baseline `6f5c4746a0455633291d6ab763eaa59306440fc5` (documentation PR #1 merged). The owner authorised implementation by instructing continuation after the D1–D5 recommendation. [ROADMAP](docs/ROADMAP.md) owns lifecycle and dependencies; [DECISIONS](docs/DECISIONS.md) records authority; [CHANGES](CHANGES.md) records material changes.
+VA-GOV-001 is owner-accepted and integrated by PR #2 at `9a25c4a074705be4053e5bf0205228e633943e14` (2026-12-02 13:07 AWST). VA-SEC-023 is the active authorised work package; the owner accepted D1–D6 Option A. The single writable branch is `feature/va-sec-023-dependency-security`. [ROADMAP](docs/ROADMAP.md) owns lifecycle and dependencies; [DECISIONS](docs/DECISIONS.md) records authority; [CHANGES](CHANGES.md) records material changes.
 
 ## Evidence and resumption
 
@@ -16,4 +16,6 @@ Inherited dependency risks: both baseline and candidate Bun lockfiles resolve pr
 
 The documentation baseline's two private FIT field inventories support unavailable PCO and position observations for the tested recordings. No private source files or personal telemetry are published. Independent decoder/application validation remains a later package dependency.
 
-Remaining VA-GOV-001 work: reconcile final-head documentation and outstanding browser/review gates; owner acceptance and merge remain separate. Next authorised action: complete VA-GOV-001 validation and review only. Recommend VA-SEC-023 next after closure and explicit assignment; neither VA-SEC-023 remediation nor VA-UI-002 is authorised by this checkpoint. Use a scoped feature branch, no worktrees and owner-only merge. See [AGENTS](AGENTS.md) for retrieval rules.
+VA-GOV-001 closure: owner acceptance and integration verified; outstanding platform/browser qualification limitations above remain. No post-merge CI result asserted.
+
+VA-SEC-023 initial safeguards: default development/preview loopback binding and installed Tauri CLI invocation; dependency declarations and both lockfiles are otherwise unchanged. The execution container cannot resolve GitHub and has no Bun or Cargo, so the full exact-graph audit and lockfile generation require owner-local execution. No executable validation or independent review claimed at this checkpoint. AOS reference revision `bb7555eacac3c81f35e04939fefd90c19c8b4193`; applicable guidance used manually, external native skills not invoked. Next authorised action: acquire baseline Bun advisory evidence, establish targeted versions and reviewed lockfile changes, resolve native dependencies and qualify build safeguards. Keep affected integrations and distribution restricted until disposition; do not dispatch release workflow. VA-UI-002 is not authorised here. Use one feature branch, no worktrees and owner-only merge. See [AGENTS](AGENTS.md).

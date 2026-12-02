@@ -11,7 +11,8 @@
 | 2026-12-02 | VA-GOV-001 D1–D5: retain product name VeloAnalytics Modified, distinct native identifier, preserve storage contracts with explicit export/import, manual build-only workflow and inherited 2.0.1 version | Owner instruction to continue following recommended proposal | Authorised |
 | 2026-12-02 | VA-GOV-001: use existing Bun lock for frozen installs; npm lock has inherited dependency drift; change package identity only in both lockfiles | Scoped engineering decision; no dependency upgrade authorised | Implemented |
 | 2026-12-02 | VA-GOV-001: remove upstream sitemap and verification/canonical metadata; retain upstream downloads as explicitly labelled references; no fork deployment | Scoped engineering decision | Implemented |
-
 | 2026-12-02 | Allocate VA-SEC-023 for dependency security audit and remediation; make it a prerequisite of VA-QA-014 | Owner requested security package; release dependency and priority proposed by agent | Recorded |
+| 2026-12-02 | VA-GOV-001 owner accepted; PR #2 integrated at 9a25c4a074705be4053e5bf0205228e633943e14; outstanding qualification limits retained | Owner confirmation and observed merge | Accepted |
+| 2026-12-02 | VA-SEC-023 D1–D6 Option A: authoritative Bun lock; targeted compatible remediation; retain used AI dependencies until separately scoped decommissioning; restricted scripts; locked native resolution and pinned build inputs; manual security review | Owner accepted all recommendations and instructed continuation | Authorised |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

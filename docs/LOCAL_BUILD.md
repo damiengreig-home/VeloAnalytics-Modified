@@ -39,7 +39,7 @@ Depending on your operating system, install the platform build tools:
   ```
 4. Run `npm run lint` and `npm run build` before desktop packaging. The Tauri CLI is already declared as a development dependency; do not install or upgrade it separately.
 
-The inherited npm lockfile has dependency declarations that differ from package.json; only its package identity is updated by VA-GOV-001. Do not use npm ci or regenerate lockfiles during this package. The Bun workspace declarations match package.json; frozen install and builds still need actual validation.
+The inherited npm lockfile has dependency declarations that differ from package.json; only its package identity is updated by VA-GOV-001. Do not use `npm ci` or regenerate either lockfile outside the reviewed VA-SEC-023 remediation. The Bun workspace declarations match package.json. The existing resolved graph contains known vulnerabilities; do not distribute builds or use affected integrations before security disposition. Development and preview bind to localhost by default; do not override this while remediation is pending.
 
 ---
 
@@ -65,7 +65,7 @@ cp -r native-macos/icons/* src-tauri/icons/
 > **Note:** For a complete walkthrough including native macOS Siri `AppIntents`, see `native-macos/STEP-BY-STEP-GUIDE.md`.
 
 ### Alternative: Manual Initialization
-If initializing from scratch with `npx tauri init`:
+If initializing from scratch with `npm run tauri -- init`:
 - **Window title:** `VeloAnalytics Modified`
 - **Frontend distribution (Assets):** `../dist`
 - **Dev server URL:** `http://localhost:3000` *(Vite runs on port 3000)*
@@ -81,12 +81,12 @@ These commands build locally and do not create a GitHub Release. The manual fork
 
 - **Development Mode (Live Reload):**
   ```bash
-  npx tauri dev
+  npm run tauri -- dev
   ```
 
 - **Production Desktop Build (.dmg, .msi / .exe, or .AppImage / .deb):**
   ```bash
-  npx tauri build
+  npm run tauri -- build
   ```
 
 > **Note:** The initial build will take several minutes to download and compile Rust crates. Subsequent incremental builds complete substantially faster.
@@ -99,6 +99,6 @@ To generate platform-specific icons from a master asset:
 1. Place a high-resolution square PNG (1024×1024) in your root folder named `app-icon.png`.
 2. Run the Tauri icon generator:
   ```bash
-  npx tauri icon app-icon.png
+  npm run tauri -- icon app-icon.png
   ```
 3. Tauri will automatically generate and place all required icon sizes across macOS, Windows, and Linux directories.

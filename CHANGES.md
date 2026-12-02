@@ -23,3 +23,10 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added focused source-level identity and workflow safeguard regression checks. Executable web and native validation remain separate from static source verification.
 
 - Recorded exact-revision web validation and allocated VA-SEC-023 to address inherited dependency security, lifecycle-script restrictions and reproducibility before release qualification. No dependency changes in this follow-up.
+
+### VA-SEC-023 dependency security (initial safeguards)
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Restricted Vite development and preview defaults to localhost; replaced workflow Tauri initialisation through npx with the installed CLI and aligned the local build guide.
+- Added focused source regression assertions for these safeguards. Dependency versions, lockfiles and existing analytical and storage contracts are unchanged at this checkpoint. Full advisory inventory, candidate dependency remediation and executable validation remain outstanding.
