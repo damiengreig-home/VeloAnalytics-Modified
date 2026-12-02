@@ -2,7 +2,7 @@
 
 Baseline introduced 2026-12-02. This document is the sole package allocator and lifecycle authority. Prefix VA is a documented short override for VeloAnalytics Modified; numbering is globally increasing across streams. Earlier conversational identifiers were proposals, not persisted allocations. Status vocabulary: Proposed, Authorised, In progress, Blocked, Implemented, Accepted, Deferred. A package is Accepted only after recorded owner acceptance; integration and deployment are separate milestones. The documentation baseline proposed all immediate packages and deferred future packages. Subsequent package status is recorded in the table; implementation authority is package-specific.
 
-Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT activity, DYN dynamics, ANA analytical modules, HIS history, QA acceptance, FUT future. Priority is implicit in dependency order; individual effort/cost to be estimated at assignment, not measured here. See [work packages](WORK-PACKAGES.md) for scope and exit gates; [decisions](DECISIONS.md) for authority.
+Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT activity, DYN dynamics, ANA analytical modules, HIS history, QA acceptance, FUT future, SEC dependency security. Priority is implicit in dependency order; individual effort/cost to be estimated at assignment, not measured here. See [work packages](WORK-PACKAGES.md) for scope and exit gates; [decisions](DECISIONS.md) for authority.
 
 ## Immediate delivery
 
@@ -21,9 +21,12 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-011 | Historical duration curves and zones | 008, 009, 010 | Proposed |
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
-| VA-QA-014 | Integrated acceptance and release qualification | 001–013 | Proposed |
+| VA-SEC-023 | Dependency security audit and remediation | 001 | Proposed |
+| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023 | Proposed |
 
 ---
+
+VA-SEC-023 is the next newly allocated identifier (following 022), not a renumbering of existing packages. Prioritise its assignment after VA-GOV-001 and before release qualification. Existing UI/analytical dependencies are unchanged; no distribution or use of affected integrations before security disposition.
 
 ## Future delivery
 

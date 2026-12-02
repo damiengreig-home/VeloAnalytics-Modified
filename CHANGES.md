@@ -21,3 +21,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Replaced tag-driven release publication with explicitly confirmed, main-branch, fork-only manual builds using read-only repository permissions and temporary, unqualified workflow artefacts. Bundled licence and change records; selected the existing Bun lockfile for frozen installs without dependency upgrades.
 - Clarified upstream download links, modified the undeployed landing page identity, removed upstream sitemap/site verification metadata and corrected desktop build, installation, migration and native integration guidance. No release or deployment performed.
 - Added focused source-level identity and workflow safeguard regression checks. Executable web and native validation remain separate from static source verification.
+
+- Recorded exact-revision web validation and allocated VA-SEC-023 to address inherited dependency security, lifecycle-script restrictions and reproducibility before release qualification. No dependency changes in this follow-up.
