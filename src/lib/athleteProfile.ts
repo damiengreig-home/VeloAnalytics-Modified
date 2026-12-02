@@ -1,0 +1,224 @@
+import type { ZoneDefinition } from '../types';
+
+export interface ProfileValues {
+  cp: number;
+  manualCP: number;
+  manualWPrime: number;
+  bodyMassKg: number;
+  maxHR: number;
+  restingHR: number;
+  cpMode: 'manual' | 'estimated';
+  powerZoneDefinitions: ZoneDefinition[];
+  hrZoneDefinitions: ZoneDefinition[];
+  thresholdRunPaceSecPerKm: number;
+  criticalSwimSpeedSecPer100m: number;
+}
+
+export type ProfileKind = keyof ProfileValues;
+export type ProfileRecord<K extends ProfileKind = ProfileKind> = {
+  [P in K]: {
+    id: string;
+    revision: number;
+    kind: P;
+    from: string;
+    to: string | null;
+    value: ProfileValues[P];
+    provenance: 'configured' | 'estimated';
+    sourceActivityId?: string;
+  }
+}[K];
+export type ProfileFallbacks = {
+  [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' };
+};
+export interface AthleteProfile {
+  schemaVersion: 1;
+  records: ProfileRecord[];
+  fallbacks: ProfileFallbacks;
+  fallbackTimeZone: string | null;
+}
+export type ResolvedValue<K extends ProfileKind> =
+  | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; sourceActivityId?: string }
+  | { value: ProfileValues[K]; provenance: 'legacy' | 'default' }
+  | { value: null; provenance: 'unknown' };
+
+const kinds: readonly ProfileKind[] = [
+  'cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR',
+  'cpMode', 'powerZoneDefinitions', 'hrZoneDefinitions',
+  'thresholdRunPaceSecPerKm', 'criticalSwimSpeedSecPer100m',
+];
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function isProfileDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (value.startsWith('0000-')) return false;
+  const time = Date.parse(value + 'T00:00:00.000Z');
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+export function isProfileTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim() || /^[+-]/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validValue(kind: ProfileKind, value: unknown): boolean {
+  if (kind === 'cpMode') return value === 'manual' || value === 'estimated';
+  if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
+    if (!Array.isArray(value) || value.length === 0) return false;
+    let previousMax = 0;
+    const names = new Set<string>();
+    for (const zone of value) {
+      if (!object(zone) || typeof zone.name !== 'string' || !zone.name.trim() ||
+        names.has(zone.name) || typeof zone.color !== 'string' ||
+        !/^#[0-9a-f]{6}$/i.test(zone.color) ||
+        typeof zone.percentMin !== 'number' || typeof zone.percentMax !== 'number' ||
+        !Number.isFinite(zone.percentMin) || !Number.isFinite(zone.percentMax) ||
+        zone.percentMin !== previousMax || zone.percentMax <= zone.percentMin ||
+        zone.percentMax > (kind === 'hrZoneDefinitions' ? 100 : 999)) return false;
+      names.add(zone.name);
+      previousMax = zone.percentMax;
+    }
+    return true;
+  }
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+export function emptyAthleteProfile(): AthleteProfile {
+  return { schemaVersion: 1, records: [], fallbacks: {}, fallbackTimeZone: null };
+}
+
+/** Validate the whole document before accepting it; do not silently repair corrupt history. */
+export function validateAthleteProfile(input: unknown): AthleteProfile {
+  if (!object(input) || input.schemaVersion !== 1 || !Array.isArray(input.records) ||
+    !object(input.fallbacks) ||
+    (input.fallbackTimeZone !== null && !isProfileTimeZone(input.fallbackTimeZone))) {
+    throw new Error('Invalid or unsupported athlete profile schema');
+  }
+  const ids = new Set<string>();
+  const records: ProfileRecord[] = [];
+  for (const record of input.records) {
+    if (!object(record) || typeof record.id !== 'string' || !record.id.trim() ||
+      ids.has(record.id) || typeof record.revision !== 'number' ||
+      !Number.isSafeInteger(record.revision) || record.revision < 1 ||
+      !kinds.includes(record.kind as ProfileKind) || !isProfileDate(record.from) ||
+      (record.to !== null && (!isProfileDate(record.to) || record.to <= record.from)) ||
+      (record.provenance !== 'configured' && record.provenance !== 'estimated') ||
+      (record.provenance === 'estimated' &&
+        (typeof record.sourceActivityId !== 'string' || !record.sourceActivityId.trim())) ||
+      (record.sourceActivityId !== undefined &&
+        (typeof record.sourceActivityId !== 'string' || !record.sourceActivityId.trim())) ||
+      !validValue(record.kind as ProfileKind, record.value)) {
+      throw new Error('Invalid athlete profile record');
+    }
+    ids.add(record.id);
+    records.push(structuredClone(record) as ProfileRecord);
+  }
+  records.sort((a, b) => a.kind.localeCompare(b.kind) || a.from.localeCompare(b.from));
+  for (let i = 1; i < records.length; i++) {
+    const previous = records[i - 1];
+    const next = records[i];
+    if (previous.kind === next.kind && (previous.to === null || previous.to > next.from)) {
+      throw new Error('Overlapping athlete profile intervals');
+    }
+  }
+  for (const [kind, fallback] of Object.entries(input.fallbacks)) {
+    if (!kinds.includes(kind as ProfileKind) || !object(fallback) ||
+      (fallback.provenance !== 'legacy' && fallback.provenance !== 'default') ||
+      !validValue(kind as ProfileKind, fallback.value)) {
+      throw new Error('Invalid athlete profile fallback');
+    }
+  }
+  return {
+    schemaVersion: 1,
+    records,
+    fallbacks: structuredClone(input.fallbacks) as ProfileFallbacks,
+    fallbackTimeZone: input.fallbackTimeZone as string | null,
+  };
+}
+
+export type ActivityProfileDate =
+  | { date: string; provenance: 'source_date' | 'source_timezone' | 'fallback_timezone'; timeZone?: string }
+  | { date: null; provenance: 'unknown' };
+
+/** Source local date wins; never infer a date from the browser's current timezone. */
+export function resolveActivityProfileDate(
+  start: Date | string,
+  context: { localDate?: string; timeZone?: string; fallbackTimeZone?: string | null },
+): ActivityProfileDate {
+  if (context.localDate !== undefined) {
+    return isProfileDate(context.localDate)
+      ? { date: context.localDate, provenance: 'source_date' }
+      : { date: null, provenance: 'unknown' };
+  }
+  // A date-time without an explicit UTC designator or offset is not an attributable instant.
+  if (typeof start === 'string' && !/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(start)) {
+    return { date: null, provenance: 'unknown' };
+  }
+  const instant = start instanceof Date ? start : new Date(start);
+  const timeZone = context.timeZone ?? context.fallbackTimeZone;
+  if (!Number.isFinite(instant.getTime()) || !isProfileTimeZone(timeZone)) {
+    return { date: null, provenance: 'unknown' };
+  }
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone, calendar: 'gregory', numberingSystem: 'latn',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(instant);
+  const part = (type: string) => parts.find(p => p.type === type)?.value;
+  const date = [part('year')?.padStart(4, '0'), part('month'), part('day')].join('-');
+  return isProfileDate(date)
+    ? { date, provenance: context.timeZone !== undefined ? 'source_timezone' : 'fallback_timezone', timeZone }
+    : { date: null, provenance: 'unknown' };
+}
+
+/** Resolve only a validated profile. A gap remains unknown unless an explicit fallback exists. */
+export function resolveProfileValue<K extends ProfileKind>(
+  profile: AthleteProfile, kind: K, date: string | null,
+): ResolvedValue<K> {
+  if (!isProfileDate(date)) return { value: null, provenance: 'unknown' };
+  const record = profile.records.find(r =>
+    r.kind === kind && r.from <= date && (r.to === null || date < r.to),
+  ) as ProfileRecord<K> | undefined;
+  if (record) {
+    return {
+      value: structuredClone(record.value) as ProfileValues[K],
+      provenance: record.provenance,
+      recordId: record.id,
+      revision: record.revision,
+      ...(record.sourceActivityId ? { sourceActivityId: record.sourceActivityId } : {}),
+    };
+  }
+  const fallback = profile.fallbacks[kind];
+  return fallback ? structuredClone(fallback) as ResolvedValue<K> : { value: null, provenance: 'unknown' };
+}
+
+/** Apply a validated edit as one replacement document, retaining the existing record identity. */
+export function putProfileRecord(profile: AthleteProfile, candidate: ProfileRecord): AthleteProfile {
+  const previous = profile.records.find(r => r.id === candidate.id);
+  if (previous && (previous.kind !== candidate.kind || candidate.revision !== previous.revision + 1)) {
+    throw new Error('Athlete profile revision conflict');
+  }
+  if (!previous && candidate.revision !== 1) throw new Error('New profile records start at revision 1');
+  return validateAthleteProfile({
+    ...profile,
+    records: [...profile.records.filter(r => r.id !== candidate.id), candidate],
+  });
+}
+
+/** Compare effective inputs, not the global profile revision, for targeted invalidation. */
+export function profileInputKey(profile: AthleteProfile, date: string | null, inputs: readonly ProfileKind[]): string {
+  return JSON.stringify([...new Set(inputs)].sort().map(kind => [kind, resolveProfileValue(profile, kind, date)]));
+}
+
+export function bodyMassToKg(value: number, unit: 'kg' | 'lbs'): number {
+  if (!Number.isFinite(value) || value <= 0 || (unit !== 'kg' && unit !== 'lbs')) {
+    throw new Error('Invalid body mass');
+  }
+  return unit === 'lbs' ? value * 0.45359237 : value;
+}

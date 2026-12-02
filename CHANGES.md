@@ -62,3 +62,10 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Corrected the equipment selector regression's JSX extraction after a false-negative owner-local result (24/25). Application source unchanged; executable qualification remains outstanding.
 
 - Recorded final owner-local 25/25 regression, lint, build and preservation PASS and completed targeted browser confirmation. Scoped web qualification complete; owner package acceptance and merge pending.
+
+### VA-ATH-004 effective-dated athlete configurations and summary
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Reconciled VA-UI-003 owner acceptance and integration; recorded VA-ATH-004 D1–D8 owner authority.
+- Added isolated typed temporal profile validation, effective-date resolution, explicit fallback provenance, record revision checks, input-key comparison and synthetic behavioural tests. Application integration and qualified execution remain outstanding.

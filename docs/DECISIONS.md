@@ -20,5 +20,7 @@
 | 2026-12-02 | VA-UI-002 owner accepted and PR #4 integrated at 26acfeb3a4cfeecdb5324e8267e9500fc5adb0de | Owner confirmation and observed merge | Accepted |
 | 2026-12-02 | VA-UI-003 D1–D7 Option A: incremental composition; URL-backed default History; current-page expansion; explicit successful-load navigation; contextual Athlete settings; historical curves/comparison in History; full-width catalogue | Owner explicitly approved D1–D7 and implementation | Authorised |
 | 2026-12-03 | VA-UI-003 scoped web qualification complete at 88f30e039904b0065762b557fcfa8061ab6bb46f; owner confirmed targeted V18 checks and instructed proceeding to review | Owner-local execution and browser confirmations; agent source review | Implemented |
+| 2026-12-03 | VA-UI-003 owner accepted; PR #5 integrated at c39ee43cd5a0594054e9653ed7c3b6acb344afd8 | Owner confirmation and verified merge | Accepted |
+| 2026-12-03 | VA-ATH-004 D1 A, D2 A, D3 A, D4 B, D5 A, D6 B, D7 A, D8 A: physiological and multisport profile; per-kind half-open date intervals; attributable activity local date with explicit fallback timezone; labelled legacy/default fallback; separate estimates; preserve existing W' fallback semantics; targeted invalidation; Athlete-page editing | Owner approved all recommendations and instructed proceeding | Authorised |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
