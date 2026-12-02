@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, observed 2026-12-02
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -46,19 +46,30 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf build-essential curl wget file libssl-dev libayatana-appindicator3-dev
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, observed 2026-12-02
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.23.0'
+          package-manager-cache: false
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2, observed 2026-12-02
 
         with:
           bun-version: '1.4.5'
+          no-cache: true
+
+      - name: Require preinstalled Rustup
+        run: command -v rustup
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, observed 2026-12-02
         with:
           toolchain: '1.100.1'
+
+      - name: Verify toolchain versions
+        run: |
+          test "$(node --version)" = 'v24.23.0'
+          test "$(bun --version)" = '1.4.5'
+          rustc --version | grep -E '^rustc 1\.100\.1([[:space:]]|$)'
 
       - name: Install Frontend & Tauri CLI Dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -102,7 +113,7 @@ jobs:
           cp LICENSE CHANGES.md build-artifacts/
 
       - name: Upload unqualified build artifacts (not a release)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, observed 2026-12-02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veloanalytics-modified-${{ matrix.platform }}-${{ github.run_number }}
           path: build-artifacts/

@@ -133,3 +133,13 @@ test('native build paths require the canonical lock and locked resolution', () =
   assert.ok(guard.includes("'metadata', '--locked'"));
   assert.ok(guard.includes("'tauri/custom-protocol'"));
 });
+
+test('manual workflow avoids automatic setup caching and unpinned Rustup bootstrap', () => {
+  const workflow = read('.github/workflows/release.yml');
+  assert.ok(workflow.includes('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'));
+  assert.ok(workflow.includes('actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'));
+  assert.ok(workflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'));
+  assert.match(workflow, /^\s+package-manager-cache: false$/m);
+  assert.match(workflow, /^\s+no-cache: true$/m);
+  assert.match(workflow, /run: command -v rustup[\s\S]*uses: dtolnay\/rust-toolchain@/);
+});
