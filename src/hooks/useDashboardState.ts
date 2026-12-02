@@ -14,9 +14,6 @@ export const useDashboardState = () => {
   const [isPmcExpanded, setIsPmcExpanded] = useState(true);
   const [isTrainingLoadExpanded, setIsTrainingLoadExpanded] = useState(true);
   const [isVolumeTrendsExpanded, setIsVolumeTrendsExpanded] = useState(true);
-  const [isSleepExpanded, setIsSleepExpanded] = useState(true);
-  const [isRecoveryStatusExpanded, setIsRecoveryStatusExpanded] = useState(true);
-  const [isHealthExpanded, setIsHealthExpanded] = useState(true);
   const [isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded] = useState(true);
   const [isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded] = useState(true);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
@@ -35,9 +32,6 @@ export const useDashboardState = () => {
     setIsPmcExpanded(expand);
     setIsTrainingLoadExpanded(expand);
     setIsVolumeTrendsExpanded(expand);
-    setIsSleepExpanded(expand);
-    setIsRecoveryStatusExpanded(expand);
-    setIsHealthExpanded(expand);
     setIsCyclingDynamicsExpanded(expand);
     setIsCyclingDynamicsChartsExpanded(expand);
     setIsHistoryExpanded(expand);
@@ -57,9 +51,6 @@ export const useDashboardState = () => {
     !isPmcExpanded && 
     !isTrainingLoadExpanded && 
     !isVolumeTrendsExpanded && 
-    !isSleepExpanded && 
-    !isRecoveryStatusExpanded && 
-    !isHealthExpanded && 
     !isCyclingDynamicsExpanded &&
     !isCyclingDynamicsChartsExpanded &&
     !isHistoryExpanded;
@@ -78,9 +69,6 @@ export const useDashboardState = () => {
     isPmcExpanded, setIsPmcExpanded,
     isTrainingLoadExpanded, setIsTrainingLoadExpanded,
     isVolumeTrendsExpanded, setIsVolumeTrendsExpanded,
-    isSleepExpanded, setIsSleepExpanded,
-    isRecoveryStatusExpanded, setIsRecoveryStatusExpanded,
-    isHealthExpanded, setIsHealthExpanded,
     isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded,
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     isHistoryExpanded, setIsHistoryExpanded,

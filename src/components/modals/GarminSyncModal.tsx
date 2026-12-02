@@ -37,7 +37,7 @@ import {
 interface GarminSyncModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenSettings: (tab?: 'general' | 'zones' | 'equipment' | 'intelligence' | 'garmin' | 'maintenance' | 'experimental') => void;
+  onOpenSettings: (tab?: 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance') => void;
   existingHistory: HistoricalActivity[];
   existingSleep: SleepMetric[];
   existingHrv: HRVMetric[];
@@ -151,7 +151,7 @@ export const GarminSyncModal: React.FC<GarminSyncModalProps> = ({
         const streamLabel = shouldSyncSleep && shouldSyncHrv ? 'sleep & HRV' : shouldSyncSleep ? 'sleep' : 'HRV';
         setProgress({
           phase: 'downloading',
-          message: `Fetching Garmin ${streamLabel} recovery metrics...`
+          message: `Fetching Garmin ${streamLabel} wellness records...`
         });
 
         const healthRes = await syncGarminHealth({
@@ -388,7 +388,7 @@ export const GarminSyncModal: React.FC<GarminSyncModalProps> = ({
                       <Moon className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-app-text">Health &amp; Recovery</div>
+                      <div className="text-xs font-bold text-app-text">Wellness Data</div>
                       <div className="text-[10px] text-app-muted uppercase tracking-widest">
                         Sleep Stages, Scores &amp; Overnight HRV
                       </div>

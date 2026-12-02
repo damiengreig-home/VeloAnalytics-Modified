@@ -12,9 +12,6 @@ import {
   Thermometer,
   Bike,
   ChevronDown,
-  Moon,
-  RefreshCw,
-  AlertTriangle,
   Dumbbell,
   Waves,
   Footprints,
@@ -27,12 +24,8 @@ import {
   ActivitySummary, 
   PMCDataPoint, 
   HistoricalActivity, 
-  Equipment,
-  SleepMetric,
-  HRVMetric,
-  AISettings
+  Equipment
 } from '../../types';
-import { calculateVeloReadiness, calculateStandardReadiness } from '../../services/wellnessService';
 import { SPORT_CONFIG, formatPace, normalizeStressSource } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
@@ -40,32 +33,24 @@ interface SummaryCardsProps {
   summary: ActivitySummary;
   data: any[];
   currentPMC: PMCDataPoint | null;
-  pmcData?: PMCDataPoint[];
   history: HistoricalActivity[];
   userWeight?: number | null;
   weightUnit?: 'kg' | 'lbs';
   equipment: Equipment[];
   currentActivityId: string | null;
   updateActivityBike: (id: string, bikeId: string) => void;
-  sleepData?: SleepMetric[];
-  hrvData?: HRVMetric[];
-  aiSettings?: AISettings;
 }
 
 export const SummaryCards = React.memo(({ 
   summary, 
   data, 
   currentPMC, 
-  pmcData = [],
   history,
   userWeight,
   weightUnit,
   equipment,
   currentActivityId,
   updateActivityBike,
-  sleepData = [],
-  hrvData = [],
-  aiSettings
 }: SummaryCardsProps) => {
   const currentActivityInHistory = currentActivityId ? history.find(h => h.id === currentActivityId) : null;
   const activityBikeId = currentActivityInHistory?.bikeId || (history.length > 0 ? history[0].bikeId : null);
@@ -96,61 +81,6 @@ export const SummaryCards = React.memo(({
       ? (summary.rpe ? `FOSTER RPE ${summary.rpe}/10` : 'FOSTER SESSION RPE')
       : `RI: ${(summary.relativeIntensity || 0).toFixed(2)}`;
 
-  const latestSleep = React.useMemo(() => {
-    if (sleepData.length === 0) return null;
-    
-    // Sort descending by date to get most recent first
-    const sorted = [...sleepData].sort((a, b) => b.date.localeCompare(a.date));
-    
-    // Always return absolute latest record for trend-based summary
-    return sorted[0];
-  }, [sleepData]);
-
-  const latestHRV = React.useMemo(() => {
-    if (!latestSleep || hrvData.length === 0) return null;
-    
-    // Align with the latest sleep date to match trend chart calculation logic
-    return hrvData.find(h => h.date === latestSleep.date) || null;
-  }, [hrvData, latestSleep]);
-
-  const latestPMC = React.useMemo(() => {
-    if (!latestSleep) return currentPMC;
-    
-    // Align with the latest sleep date
-    const onDate = pmcData.find(p => p.date === latestSleep.date);
-    if (onDate) return onDate;
-
-    if (pmcData.length === 0) return currentPMC;
-    
-    // Filter out predictive points to find the latest "real" state in history as fallback
-    const realPoints = pmcData.filter(p => !p.isPredictive);
-    if (realPoints.length > 0) {
-      return [...realPoints].sort((a, b) => b.date.localeCompare(a.date))[0];
-    }
-    
-    return currentPMC;
-  }, [pmcData, currentPMC, latestSleep]);
-
-  const standardReadiness = React.useMemo(() => {
-    if (!latestSleep) return null;
-    if (latestSleep.readinessScore && latestSleep.readinessScore > 0) return latestSleep.readinessScore;
-    return calculateStandardReadiness(
-      latestSleep,
-      latestHRV || null,
-      latestPMC?.sb || 0
-    );
-  }, [latestSleep, latestHRV, latestPMC]);
-
-  const veloReadiness = React.useMemo(() => {
-    if (!aiSettings?.useExperimentalReadiness || !latestSleep || !latestPMC) return null;
-    return calculateVeloReadiness(
-      latestSleep, 
-      latestHRV || null, 
-      latestPMC.sb, 
-      latestPMC.sts,
-      latestPMC.bikeScore || 0
-    );
-  }, [aiSettings?.useExperimentalReadiness, latestSleep, latestHRV, latestPMC]);
 
   const ef = React.useMemo(() => {
     if (!hasPower || !summary.xPower || !summary.avgHeartRate || summary.avgHeartRate === 0) return null;
@@ -590,97 +520,6 @@ export const SummaryCards = React.memo(({
             <div className="mt-2 sm:mt-4 flex items-center gap-2 text-[10px] text-app-muted font-bold uppercase tracking-widest">
               SB: {Math.round(currentPMC.sb || 0)}
             </div>
-          </div>
-        )}
-        {latestSleep && (
-          <div className="bg-app-bg border border-app-border rounded-2xl p-3 sm:p-4 md:p-6 hover:bg-app-card/80 transition-colors h-full flex flex-col min-h-[140px] sm:min-h-[160px] min-w-[160px] sm:min-w-0">
-            <div className="flex justify-between items-start mb-2 sm:mb-4">
-              <span className="text-[10px] uppercase tracking-widest text-app-muted font-bold">Sleep Trends</span>
-              <Moon className="w-3 h-3 sm:w-4 sm:h-4" style={{ color: METRIC_COLORS.sleepQuality.hex }} />
-            </div>
-            <div className="flex-1 flex flex-col justify-center">
-              <div className="flex items-baseline gap-1 sm:gap-2">
-                <span className="text-2xl sm:text-3xl md:text-4xl font-light tracking-tighter" style={{ color: METRIC_COLORS.sleepQuality.hex }}>{latestSleep.score}</span>
-              </div>
-            </div>
-            <div className="mt-2 sm:mt-4 flex items-center gap-2 text-[10px] text-app-muted font-bold uppercase tracking-widest">
-              DUR: {Math.floor(latestSleep.duration / 60)}h {latestSleep.duration % 60}m • {latestSleep.quality.toUpperCase()}
-            </div>
-          </div>
-        )}
-
-        {(latestHRV || latestSleep) && (
-          <div className="bg-app-bg border border-app-border rounded-2xl p-3 sm:p-4 md:p-6 hover:bg-app-card/80 transition-colors h-full flex flex-col min-h-[140px] sm:min-h-[160px] min-w-[200px] sm:min-w-0 relative group">
-            <div className="flex justify-between items-start mb-2 sm:mb-4">
-              <span className="text-[10px] uppercase tracking-widest text-app-muted font-bold">
-                Recovery Status
-              </span>
-              <RefreshCw className="w-3 h-3 sm:w-4 sm:h-4" style={{ color: METRIC_COLORS.hrv.hex }} />
-            </div>
-            <div className="flex-1 flex flex-col justify-center">
-              <div className="flex items-baseline gap-1 sm:gap-2">
-                <span
-                  className="text-2xl sm:text-3xl md:text-4xl font-light tracking-tighter"
-                  style={{ color: veloReadiness ? METRIC_COLORS.veloReadiness.hex : METRIC_COLORS.standardReadiness.hex }}
-                >
-                  {veloReadiness ? veloReadiness.score : (standardReadiness || '--')}
-                </span>
-                <span className="text-[10px] sm:text-xs text-app-muted font-bold uppercase tracking-widest flex items-center gap-1">
-                  {veloReadiness ? "VELO-READINESS" : "READINESS"}
-                </span>
-              </div>
-            </div>
-            <div className="mt-2 sm:mt-4 flex items-center gap-3 text-[10px] text-app-muted font-bold uppercase tracking-widest">
-              {latestHRV && (
-                <div className="flex items-center gap-1">
-                  HRV {latestHRV.overnightHRV} MS ({latestHRV.baselineMin} - {latestHRV.baselineMax})
-                </div>
-              )}
-              {veloReadiness && veloReadiness.penalties.length > 0 && (
-                <div className="flex items-center gap-1 text-red-500">
-                  <AlertTriangle className="w-2.5 h-2.5 animate-pulse" />
-                  STRESS
-                </div>
-              )}
-            </div>
-
-            {/* Velo Details Dropdown (Desktop Only View) */}
-            {veloReadiness && (
-              <div className="absolute top-[calc(100%+8px)] left-0 xl:left-auto xl:right-0 mb-2 p-4 bg-slate-900 border border-white/10 rounded-2xl w-64 shadow-2xl opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none backdrop-blur-xl">
-                <h4 className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: METRIC_COLORS.veloReadiness.hex }}>Velo Readiness Factors</h4>
-                <div className="space-y-1.5 mb-3">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Sleep (35%)</span>
-                    <span className="font-bold text-slate-100">{veloReadiness.contributors.sleep}</span>
-                  </div>
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Recovery (25%)</span>
-                    <span className="font-bold text-slate-100">{veloReadiness.contributors.recovery}</span>
-                  </div>
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">HRV (20%)</span>
-                    <span className="font-bold text-slate-100">{veloReadiness.contributors.hrv}</span>
-                  </div>
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Load/SB (20%)</span>
-                    <span className="font-bold text-slate-100">{veloReadiness.contributors.load}</span>
-                  </div>
-                </div>
-                {veloReadiness.penalties.length > 0 && (
-                  <div className="border-t border-white/5 pt-2">
-                    <h5 className="text-[9px] font-bold uppercase text-red-400 mb-1">Capped by deficit:</h5>
-                    <div className="space-y-1">
-                      {veloReadiness.penalties.map(p => (
-                        <div key={p} className="text-[9px] text-red-300 flex items-center gap-1">
-                          <AlertTriangle className="w-2.5 h-2.5" />
-                          {p}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>

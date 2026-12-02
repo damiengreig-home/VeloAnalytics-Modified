@@ -19,9 +19,6 @@ import { LapBreakdown } from './components/analysis/LapBreakdown';
 import { PmcAnalysis } from './components/analysis/PmcAnalysis';
 import { VolumeTrendsAnalysis } from './components/analysis/VolumeTrendsAnalysis';
 import { TrainingLoadAnalysis } from './components/analysis/TrainingLoadAnalysis';
-import { SleepAnalysis } from './components/analysis/recovery/SleepAnalysis';
-import { RecoveryAnalysis } from './components/analysis/recovery/RecoveryAnalysis';
-import { HealthAnalysis } from './components/analysis/recovery/HealthAnalysis';
 import { CyclingDynamicsSection } from './components/analysis/CyclingDynamicsSection';
 import { CyclingDynamicsCharts } from './components/analysis/CyclingDynamicsCharts';
 import { StrengthAnalysisSection } from './components/analysis/StrengthAnalysisSection';
@@ -36,9 +33,7 @@ import { syncGarminHealth } from './services/garmin/garminHealth';
 import { UploadView } from './components/views/UploadView';
 import { EmptyHistoryView } from './components/views/EmptyHistoryView';
 import { SectionHeader } from './components/ui/SectionHeader';
-import { SummaryCards } from './components/analysis/SummaryCards';
 import { HistorySidebar } from './components/layout/HistorySidebar';
-import { IntelligenceDrawer } from './components/analysis/IntelligenceDrawer';
 
 const ActivityMap = React.lazy(() => import('./components/map/ActivityMap').then(m => ({ default: m.ActivityMap })));
 
@@ -54,9 +49,6 @@ import { useDataRecalculator } from './hooks/useDataRecalculator';
 
 import { ActivityOverview } from './components/analysis/ActivityOverview';
 import { ExportProgress } from './components/ui/ExportProgress';
-import { SiriModal } from './integrations/apple/SiriModal';
-import { syncAppleSiriSnapshot, AppleSiriSnapshot } from './integrations/apple/appleBridge';
-import { calculateVeloReadiness, calculateStandardReadiness } from './services/wellnessService';
 
 import { 
   calculateLapSummary, 
@@ -90,7 +82,6 @@ export default function App() {
     pmcFocus, setPmcFocus,
     pmcSportFilter, setPmcSportFilter,
     currentPMC,
-    predictedPMC,
     trainingLoadRange, setTrainingLoadRange,
     volumeTrendsRange, setVolumeTrendsRange,
     trainingLoadData,
@@ -141,9 +132,6 @@ export default function App() {
     isPmcExpanded, setIsPmcExpanded,
     isTrainingLoadExpanded, setIsTrainingLoadExpanded,
     isVolumeTrendsExpanded, setIsVolumeTrendsExpanded,
-    isSleepExpanded, setIsSleepExpanded,
-    isRecoveryStatusExpanded, setIsRecoveryStatusExpanded,
-    isHealthExpanded, setIsHealthExpanded,
     isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded,
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     toggleAllPanels,
@@ -156,7 +144,7 @@ export default function App() {
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<string[]>([]);
   const [historySortOrder, setHistorySortOrder] = useState<'newest' | 'oldest'>('newest');
   const [showSettings, setShowSettings] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'intelligence' | 'garmin' | 'maintenance' | 'experimental'>('general');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance'>('general');
   const [showGarminSyncModal, setShowGarminSyncModal] = useState(false);
   const [showQuickLogModal, setShowQuickLogModal] = useState(false);
   const [isGarminSyncing, setIsGarminSyncing] = useState(false);
@@ -169,9 +157,6 @@ export default function App() {
   const [lapMode, setLapMode] = useState<'file' | '1km' | '5km' | '10km' | '1min' | '5min' | '10min'>('file');
   const [showUploadView, setShowUploadView] = useState(false);
   const [isHistorySidebarOpen, setIsHistorySidebarOpen] = useState(false);
-  const [showIntelligence, setShowIntelligence] = useState(false);
-  const [showSiriModal, setShowSiriModal] = useState(false);
-  const [siriSnapshot, setSiriSnapshot] = useState<AppleSiriSnapshot | null>(null);
   const [mapType, setMapType] = useState<'roadmap' | 'satellite' | 'terrain' | 'hybrid'>('roadmap');
   const [showTraffic, setShowTraffic] = useState(false);
   const [showBicycling, setShowBicycling] = useState(false);
@@ -411,7 +396,7 @@ export default function App() {
 
         const summaryMsg = activitiesImported > 0 || healthSynced > 0
           ? `${activitiesImported > 0 ? `${activitiesImported} ride${activitiesImported > 1 ? 's' : ''}` : ''}${activitiesImported > 0 && healthSynced > 0 ? ' & ' : ''}${healthSynced > 0 ? `${healthSynced} health records` : ''} imported.`
-          : 'All activities and recovery metrics are up to date.';
+          : 'All activities and wellness records are up to date.';
 
         setGarminAutoSyncToast({
           status: 'success',
@@ -635,207 +620,16 @@ export default function App() {
     }
   }, [currentActivityId, data.length > 0, fetchWeather]);
 
-  // Siri / Apple Intelligence Deep Link and Snapshot Synchronization
+  // Only the retained PMC navigation action is supported.
   React.useEffect(() => {
-    const handleOpenSiri = () => setShowSiriModal(true);
-    window.addEventListener('open-siri-modal', handleOpenSiri);
-
-    // Deep link query parameter parser (e.g. ?action=coach or ?action=siri)
     try {
-      const params = new URLSearchParams(window.location.search);
-      const action = params.get('action');
-      if (action === 'coach') {
-        setShowIntelligence(true);
-      } else if (action === 'siri') {
-        setShowSiriModal(true);
-      } else if (action === 'readiness') {
-        setIsRecoveryStatusExpanded(true);
-      } else if (action === 'pmc') {
+      if (new URLSearchParams(window.location.search).get('action') === 'pmc') {
         setIsPmcExpanded(true);
       }
-    } catch (e) {
-      // Ignore URL parsing errors in sandboxes
+    } catch {
+      // Ignore URL parsing errors in sandboxes.
     }
-
-    return () => {
-      window.removeEventListener('open-siri-modal', handleOpenSiri);
-    };
-  }, [setIsRecoveryStatusExpanded, setIsPmcExpanded]);
-
-  // Compute and sync Siri snapshot whenever wellness / PMC / activity history changes
-  React.useEffect(() => {
-    try {
-      // Sort descending by date to guarantee the most recent night is selected (matching SummaryCards and SleepAnalysis)
-      const latestSleep = settings.sleepHistory && settings.sleepHistory.length > 0 
-        ? [...settings.sleepHistory].sort((a, b) => b.date.localeCompare(a.date))[0] 
-        : null;
-      const alignedHRV = latestSleep ? (settings.hrvHistory?.find(h => h.date === latestSleep.date) || null) : null;
-      
-      // Align PMC metrics to the date of the latest sleep record, falling back to the latest real PMC point or currentPMC
-      const pmcOnDate = latestSleep && pmcData ? pmcData.find(p => p.date === latestSleep.date) : null;
-      const realPmcFallback = (!pmcOnDate && pmcData && pmcData.length > 0)
-        ? [...pmcData.filter(p => !p.isPredictive)].sort((a, b) => b.date.localeCompare(a.date))[0]
-        : null;
-      const latestPMC = pmcOnDate || realPmcFallback || currentPMC;
-
-      const currentSB = latestPMC?.sb || 0;
-      const currentSTS = latestPMC?.sts || 0;
-      const currentLTS = latestPMC?.lts || 0;
-      const currentBikeScore = latestPMC?.bikeScore || 0;
-
-      let standardScore = 80;
-      let standardStatus = "Prime / Optimal";
-      let veloScore: number | undefined = undefined;
-      let veloStatus: string | undefined = undefined;
-
-      const isExperimental = !!settings.aiSettings?.useExperimentalReadiness;
-      const modelName = isExperimental ? "Velo Readiness (Experimental 4-Pillar)" : "Standard (Garmin-aligned)";
-
-      if (latestSleep) {
-        // Always compute standard score
-        const rawScore = (latestSleep.readinessScore && latestSleep.readinessScore > 0) ? latestSleep.readinessScore : null;
-        standardScore = rawScore || calculateStandardReadiness(latestSleep, alignedHRV, currentSB);
-        standardStatus = standardScore >= 80 ? "Prime / Optimal" : standardScore >= 60 ? "Good" : standardScore >= 40 ? "Moderate" : "Low / Rest";
-
-        // Always compute experimental Velo Readiness score as well so both are available to Siri
-        const veloResult = calculateVeloReadiness(latestSleep, alignedHRV, currentSB, currentSTS, currentBikeScore);
-        veloScore = Math.round(veloResult.score);
-        veloStatus = veloScore >= 80 ? "Prime / Optimal" : veloScore >= 60 ? "Good" : veloScore >= 40 ? "Moderate" : "Low / Rest";
-      }
-
-      // Main displayed score based on user setting
-      const primaryScore = isExperimental && veloScore !== undefined ? veloScore : standardScore;
-      const primaryStatus = isExperimental && veloStatus ? veloStatus : standardStatus;
-
-      // Helper to safely format any date or timestamp representation
-      const safeFormatDate = (rawDate: any): string => {
-        if (!rawDate) return new Date().toISOString().split('T')[0];
-        try {
-          if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
-            return rawDate.toISOString().split('T')[0];
-          }
-          const d = new Date(rawDate);
-          if (!isNaN(d.getTime())) {
-            return d.toISOString().split('T')[0];
-          }
-          if (typeof rawDate === 'string') {
-            return rawDate.split('T')[0];
-          }
-        } catch {
-          // Fallback
-        }
-        return new Date().toISOString().split('T')[0];
-      };
-
-      // 1. Identify latest ride either from active open summary or historical records
-      let latestRideInfo: AppleSiriSnapshot['latestRide'] = undefined;
-      if (summary && summary.startTime) {
-        latestRideInfo = {
-          date: safeFormatDate(summary.startTime),
-          name: summary.name || 'Training Session',
-          sportCategory: summary.sportCategory || 'cycling',
-          distanceKm: Number(((summary.distance || 0) / 1000).toFixed(1)),
-          durationMinutes: Math.round((summary.duration || 0) / 60),
-          xPower: summary.xPower,
-          relativeIntensity: summary.relativeIntensity ? Number(summary.relativeIntensity.toFixed(2)) : undefined,
-          avgPower: summary.avgPower,
-          avgHeartRate: summary.avgHeartRate,
-          bikeScore: Math.round(summary.bikeScore || 0),
-          workKilojoules: summary.work
-        };
-      } else if (history && history.length > 0) {
-        const topHistory = history[0];
-        latestRideInfo = {
-          date: safeFormatDate(topHistory.date),
-          name: topHistory.name || 'Training Session',
-          sportCategory: topHistory.sportCategory || 'cycling',
-          distanceKm: Number(((topHistory.distance || 0) / 1000).toFixed(1)),
-          durationMinutes: Math.round((topHistory.duration || 0) / 60),
-          xPower: topHistory.xPower,
-          relativeIntensity: topHistory.relativeIntensity ? Number(topHistory.relativeIntensity.toFixed(2)) : undefined,
-          avgPower: topHistory.avgPower,
-          avgHeartRate: topHistory.avgHeartRate,
-          bikeScore: Math.round(topHistory.bikeScore || 0),
-          workKilojoules: topHistory.work
-        };
-      }
-
-      // 2. Compute Real 7-day and 28-day rolling training blocks from user's history
-      const now = new Date().getTime();
-      const msInDay = 86400000;
-      const sevenDaysAgo = now - 7 * msInDay;
-      const twentyEightDaysAgo = now - 28 * msInDay;
-
-      let rides7d = 0;
-      let dist7d = 0;
-      let dur7d = 0;
-      let bikeScore7d = 0;
-
-      let rides28d = 0;
-      let dist28d = 0;
-      let dur28d = 0;
-      let bikeScore28d = 0;
-
-      if (history && history.length > 0) {
-        history.forEach(act => {
-          if (act && act.date) {
-            const actTime = new Date(act.date).getTime();
-            if (!isNaN(actTime)) {
-              if (actTime >= sevenDaysAgo) {
-                rides7d++;
-                dist7d += (act.distance || 0);
-                dur7d += (act.duration || 0);
-                bikeScore7d += (act.bikeScore || 0);
-              }
-              if (actTime >= twentyEightDaysAgo) {
-                rides28d++;
-                dist28d += (act.distance || 0);
-                dur28d += (act.duration || 0);
-                bikeScore28d += (act.bikeScore || 0);
-              }
-            }
-          }
-        });
-      }
-
-      const snapshot: AppleSiriSnapshot = {
-        timestamp: new Date().toISOString(),
-        readinessScore: Math.round(standardScore),
-        readinessStatus: standardStatus,
-        readinessModel: "Standard (Garmin-aligned)",
-
-        veloReadinessScore: veloScore,
-        veloReadinessStatus: veloStatus,
-        isVeloReadinessEnabled: isExperimental,
-        activeScoreType: isExperimental ? 'veloReadiness' : 'standard',
-
-        stressBalance: Math.round(currentSB),
-        shortTermStress: Math.round(currentSTS),
-        longTermStress: Math.round(currentLTS),
-        sleepScore: latestSleep?.score,
-        sleepDurationHours: latestSleep ? Number((latestSleep.duration / 60).toFixed(1)) : undefined,
-        hrvOvernight: alignedHRV?.overnightHRV,
-        latestRide: latestRideInfo,
-        trainingBlock7Days: {
-          totalRides: rides7d,
-          totalKm: Number((dist7d / 1000).toFixed(1)),
-          totalHours: Number((dur7d / 3600).toFixed(1)),
-          totalBikeScore: Math.round(bikeScore7d)
-        },
-        trainingBlock28Days: {
-          totalRides: rides28d,
-          totalKm: Number((dist28d / 1000).toFixed(1)),
-          totalHours: Number((dur28d / 3600).toFixed(1)),
-          totalBikeScore: Math.round(bikeScore28d)
-        }
-      };
-
-      setSiriSnapshot(snapshot);
-      syncAppleSiriSnapshot(snapshot);
-    } catch (err) {
-      console.debug('[SnapshotSync] Non-blocking calculation error caught safely:', err);
-    }
-  }, [settings.sleepHistory, settings.hrvHistory, pmcData, currentPMC, summary, history, settings.aiSettings?.useExperimentalReadiness]);
+  }, [setIsPmcExpanded]);
 
   // Calculations: detect which telemetry channels actually exist in the active file's points
   const activeSport = summary?.sportCategory || 'cycling';
@@ -1111,9 +905,6 @@ export default function App() {
         toggleHistorySidebar={() => setIsHistorySidebarOpen(!isHistorySidebarOpen)}
         onActivityHistoryClick={handleActivityHistoryClick}
         isHistorySidebarOpen={isHistorySidebarOpen}
-        showIntelligence={showIntelligence}
-        setShowIntelligence={setShowIntelligence}
-        onSiriClick={() => setShowSiriModal(true)}
         onSyncGarminClick={() => setShowGarminSyncModal(true)}
         onQuickLogClick={() => setShowQuickLogModal(true)}
         isGarminSyncing={isGarminSyncing}
@@ -1171,7 +962,6 @@ export default function App() {
                   summary={summary}
                   data={data}
                   currentPMC={currentPMC}
-                  pmcData={pmcData}
                   history={history}
                   userWeight={userWeight}
                   weightUnit={weightUnit}
@@ -1180,9 +970,6 @@ export default function App() {
                   updateActivityBike={updateActivityBike}
                   isExpanded={isOverviewExpanded}
                   onToggle={() => setIsOverviewExpanded(!isOverviewExpanded)}
-                  sleepData={settings.sleepHistory}
-                  hrvData={settings.hrvHistory}
-                  aiSettings={settings.aiSettings}
                 />
 
                 <div className="grid grid-cols-1 gap-4 sm:gap-8">
@@ -1322,28 +1109,6 @@ export default function App() {
                       availableSports={availablePmcSports}
                     />
 
-                    <SleepAnalysis 
-                      data={settings.sleepHistory}
-                      isExpanded={isSleepExpanded}
-                      setIsExpanded={setIsSleepExpanded}
-                      hrvHistory={settings.hrvHistory}
-                      pmcData={pmcData}
-                      aiSettings={settings.aiSettings}
-                    />
-
-                    <RecoveryAnalysis 
-                      hrvData={settings.hrvHistory}
-                      sleepData={settings.sleepHistory}
-                      isExpanded={isRecoveryStatusExpanded}
-                      setIsExpanded={setIsRecoveryStatusExpanded}
-                      aiSettings={settings.aiSettings}
-                    />
-
-                    <HealthAnalysis 
-                      sleepData={settings.sleepHistory}
-                      isExpanded={isHealthExpanded}
-                      setIsExpanded={setIsHealthExpanded}
-                    />
                   </div>
                 </div>
               </div>
@@ -1460,28 +1225,6 @@ export default function App() {
 
       <AboutModal showAboutModal={showAboutModal} setShowAboutModal={setShowAboutModal} />
 
-      <IntelligenceDrawer 
-        isOpen={showIntelligence}
-        onClose={() => setShowIntelligence(false)}
-        aiSettings={settings.aiSettings}
-        updateAiSettings={settings.updateAiSettings}
-        summary={summary}
-        currentPMC={currentPMC}
-        predictedPMC={predictedPMC}
-        pmcData={pmcData}
-        history={history}
-        sleepHistory={settings.sleepHistory}
-        hrvHistory={settings.hrvHistory}
-        cp={cp || 250}
-        wPrime={manualWPrime || 15000}
-        pmcIncludedSports={pmcIncludedSports}
-      />
-
-      <SiriModal 
-        isOpen={showSiriModal}
-        onClose={() => setShowSiriModal(false)}
-        snapshot={siriSnapshot}
-      />
 
       <ExportProgress 
         active={exportStatus.active} 
