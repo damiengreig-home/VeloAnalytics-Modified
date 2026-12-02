@@ -232,7 +232,9 @@ const FAQ_DATA: FAQCategory[] = [
     items: [
       {
         question: "How do I navigate the three pages?",
-        answer: "Activity History is the default page for browsing, filtering and comparing recorded activities, and reviewing historical charts. Select an activity to open Activity for individual ride analysis. Athlete displays the current profile, zone definitions and equipment, with links to the corresponding settings. The header retains shared controls and expands or collapses the sections on the current page."
+        beginnerAnswer: "Activity History is the default page for browsing, filtering and comparing recorded activities. Select an activity to open Activity for individual ride analysis. Athlete displays your profile, zones and equipment.",
+        technicalAnswer: "The three pages share application state. Contextual settings links open the corresponding settings tab, and header expansion controls apply to the current page.",
+        keywords: ["navigation", "athlete", "activity", "history", "pages"]
       },
       {
         question: "How do I upload activities?",
