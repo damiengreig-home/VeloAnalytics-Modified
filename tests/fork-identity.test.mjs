@@ -73,7 +73,7 @@ test('release workflow is restricted and has no configured publication step', ()
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /inputs\.confirm_build == 'BUILD'/);
   assert.match(workflow, /bun install --frozen-lockfile/);
-  assert.match(workflow, /actions\/upload-artifact@v4/);
+  assert.match(workflow, /actions\/upload-artifact@[a-f0-9]{40}\b/);
   assert.doesNotMatch(workflow, /contents: write|tauri-apps\/tauri-action|releaseDraft|gh release|secrets\./);
 });
 
@@ -91,4 +91,14 @@ test('manual build uses the installed Tauri CLI without npx fallback', () => {
   const workflow = read('.github/workflows/release.yml');
   assert.match(workflow, /npm run tauri -- init --ci/);
   assert.doesNotMatch(workflow, /\bnpx\b/);
+});
+
+test('manual build pins action references and the qualified Bun version', () => {
+  const workflow = read('.github/workflows/release.yml');
+  const references = [...workflow.matchAll(/^\s+uses:\s+(\S+)/gm)].map((match) => match[1]);
+  assert.equal(references.length, 5);
+  for (const reference of references) {
+    assert.match(reference, /^[\w.-]+\/[\w.-]+@[a-f0-9]{40}$/);
+  }
+  assert.match(workflow, /^\s+bun-version: '1\.4\.5'$/m);
 });

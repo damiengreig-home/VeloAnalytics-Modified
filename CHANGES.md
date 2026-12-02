@@ -30,3 +30,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Restricted Vite development and preview defaults to localhost; replaced workflow Tauri initialisation through npx with the installed CLI and aligned the local build guide.
 - Added focused source regression assertions for these safeguards. Dependency versions, lockfiles and existing analytical and storage contracts are unchanged at this checkpoint. Full advisory inventory, candidate dependency remediation and executable validation remain outstanding.
+- Recorded the owner-local baseline audit and advisory inventory; pinned all five existing workflow action references to the commits resolved from their previous tags and pinned Bun 1.4.5. No dependency versions or lockfiles changed. Action pinning does not establish the security of action implementation; remaining toolchain and native resolution work is open.
