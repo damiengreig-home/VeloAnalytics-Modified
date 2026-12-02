@@ -1,6 +1,6 @@
 {
   "name": "VeloAnalytics Modified",
-  "description": "Local-first multisport & cycling performance analytics for .FIT files with GPS mapping, W' balance, XC skiing, strength tracking, and AI coaching.",
+  "description": "Local-first multisport & cycling performance analytics for .FIT files with GPS mapping, W' balance, XC skiing, strength tracking.",
   "requestFramePermissions": [
     "geolocation"
   ],
