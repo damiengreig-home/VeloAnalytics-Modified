@@ -207,3 +207,9 @@ All metric colors are defined in `src/constants/metricColors.ts` (`METRIC_COLORS
 - **Coggan Attribution:** The conceptual framework of power-based training metrics (NP, IF, TSS) is acknowledged to Dr. Andrew Coggan and Hunter Allen.
 - **Skiba Attribution:** The W' balance dynamic continuous integral and exponential recovery model is attributed to Dr. Philip Skiba et al.
 - **Author & Copyright:** Copyright © Bruce H. Kraus. All rights reserved.
+
+---
+
+## 18. Modified fork operating instructions
+
+The original design, methodology and attribution rules above remain intact. For work in this fork, also read [fork operating instructions](docs/agents/OPERATING.md) and reconcile [HANDOFF.md](HANDOFF.md). The fork adapter references canonical Agent Operating Standards (AOS) without copying their contents. Licence and project-specific constraints remain binding; skills do not grant authority.

@@ -1,4 +1,16 @@
-# VeloAnalytics
+# VeloAnalytics Modified
+
+This software is based on VeloAnalytics, originally created by Bruce H. Kraus.
+Original source: https://github.com/NordicFlyer1/VeloAnalytics
+This is a Modified Version. See CHANGES.md for a description of changes.
+
+This independently maintained, non-commercial fork is not endorsed by the original author. The following upstream description and release history are retained for attribution and historical context; proposed fork functionality is not yet implemented. Links to upstream releases and landing page refer to the original software.
+
+- [Fork review](docs/REVIEW.md)
+- [Proposed design](docs/DESIGN.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Work packages](docs/WORK-PACKAGES.md)
+- [Changes](CHANGES.md)
 
 > **High-Performance Multisport & Cycling Analytics & Physiological Modeling**  
 > A standalone, local-first engine for high-resolution `.FIT` file analysis, W' Balance (W'bal) modeling, open-science multisport training load, XC skiing, strength & sets tracking, and AI coaching.
