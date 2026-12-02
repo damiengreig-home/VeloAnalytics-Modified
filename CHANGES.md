@@ -45,3 +45,20 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Disabled snapshot publication and native intent/AI/voice command entry points and retired the unused app-level Gemini capability declaration; preserved historical files and dependency graphs. Native runtime qualification and owner acceptance remain outstanding.
 
 - Recorded successful scoped web qualification and owner-local regression/build evidence; tracked non-blocking form accessibility, chart sizing, zone duration and build observations for subsequent packages. Pending owner acceptance and integration.
+
+### VA-UI-003 three-page navigation and shared state
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Reconciled VA-UI-002 owner acceptance and integration.
+- Introduced Athlete, Activity and Activity History page composition with shared application lifecycle, URL-backed navigation, contextual settings and current-page section controls.
+- Separated historical catalogue, filters, comparison and charts from active activity presentation; guarded asynchronous selection and preserved background import/sync behaviour by design.
+- Improved navigation, upload and settings accessibility semantics, Help and focused regression coverage. Executable qualification and owner acceptance remain outstanding.
+
+- Corrected the duplicate Athlete equipment collection/panel prop identified by owner-local TypeScript validation; added focused regression coverage. Prior 22/22 tests passed, compilation failed; corrected candidate requires requalification.
+
+- Labelled the Activity equipment selector and restored visible keyboard focus; corrected the existing manual W' settings unit label to joules, consistent with the unchanged numeric contract. Added focused regression tests; corrected candidate requalification outstanding.
+
+- Corrected the equipment selector regression's JSX extraction after a false-negative owner-local result (24/25). Application source unchanged; executable qualification remains outstanding.
+
+- Recorded final owner-local 25/25 regression, lint, build and preservation PASS and completed targeted browser confirmation. Scoped web qualification complete; owner package acceptance and merge pending.

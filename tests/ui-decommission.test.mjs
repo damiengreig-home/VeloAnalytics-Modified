@@ -7,11 +7,12 @@ const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf
 test('dashboard and header have no retired components, actions or snapshot effects', () => {
   const app = read('src/App.tsx');
   const header = read('src/components/layout/Header.tsx');
-  assert.doesNotMatch(app, /\b(?:SleepAnalysis|RecoveryAnalysis|HealthAnalysis|IntelligenceDrawer|SiriModal|syncAppleSiriSnapshot|showIntelligence|showSiriModal|open-siri-modal)\b/);
+  const active = [app, read('src/components/pages/ActivityPage.tsx'), read('src/components/pages/ActivityHistoryPage.tsx'), read('src/components/pages/AthletePage.tsx'), read('src/lib/navigation.ts'), read('src/hooks/usePageNavigation.ts')].join('\n');
+  assert.doesNotMatch(active, /\b(?:SleepAnalysis|RecoveryAnalysis|HealthAnalysis|IntelligenceDrawer|SiriModal|syncAppleSiriSnapshot|showIntelligence|showSiriModal|open-siri-modal)\b/);
   assert.doesNotMatch(header, /Velo Coach|Apple Siri|showIntelligence|onSiriClick/);
-  assert.match(app, /new URLSearchParams\(window.location.search\)\.get\('action'\) === 'pmc'/);
+  assert.match(read('src/lib/navigation.ts'), /params\.get\('action'\) === 'pmc'/);
   for (const component of ['ActivityOverview', 'ActivityMap', 'HistorySidebar', 'SettingsModal', 'GarminSyncModal', 'PmcAnalysis']) {
-    assert.match(app, new RegExp('<' + component + '\\b'));
+    assert.match(active, new RegExp('<' + component + '\\b'));
   }
   assert.match(app, /settings\.aiSettings\.openWeatherMapApiKey/);
 });

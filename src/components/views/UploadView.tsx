@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Upload, Loader2, CheckCircle2, XCircle, Activity, X, Pause, Play, RefreshCw, PlusCircle, FolderOpen } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { FileStatus, ActivitySummary, CyclingDataPoint } from '../../types';
@@ -22,12 +22,11 @@ interface UploadViewProps {
   setEstimatedCp: (cp: number | null) => void;
   setActivePoint: (point: number | null) => void;
   setIsPointLocked: (locked: boolean) => void;
-  history: any[];
-  summary: ActivitySummary | null;
-  loadFromHistory?: (id: string) => Promise<any> | void;
+  selectionError: string | null;
+  isLoadingActivity: boolean;
+  loadFromHistory?: (id: string) => Promise<boolean>;
+  onActivityActivated?: () => void;
   onUserSelectRide?: () => void;
-  pauseBatch?: (delayMs?: number) => void;
-  resumeBatch?: () => void;
   togglePauseResume?: () => void;
   isBatchPaused?: boolean;
   isProcessingBatch?: boolean;
@@ -53,29 +52,53 @@ export const UploadView: React.FC<UploadViewProps> = ({
   setEstimatedCp,
   setActivePoint,
   setIsPointLocked,
-  history,
-  summary,
+  selectionError,
+  isLoadingActivity,
   loadFromHistory,
+  onActivityActivated,
   onUserSelectRide,
-  pauseBatch,
-  resumeBatch,
   togglePauseResume,
   isBatchPaused,
   isProcessingBatch,
   onOpenGarminSync,
   onOpenQuickLog
 }) => {
-  if (!showUploadView && (summary || history.length > 0)) return null;
-
-  const isModal = Boolean(summary || history.length > 0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!showUploadView) return;
+    const dialog = dialogRef.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog?.focus();
+    const handleKeys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setShowUploadView(false);
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const elements = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]):not([type="hidden"]), [href], [tabindex="0"]'))
+        .filter(element => element.getClientRects().length > 0);
+      const first = elements[0], last = elements[elements.length - 1];
+      if (!first || !last) { event.preventDefault(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) {
+        event.preventDefault(); first.focus();
+      }
+    };
+    dialog?.addEventListener('keydown', handleKeys);
+    return () => {
+      dialog?.removeEventListener('keydown', handleKeys);
+      if (previous?.isConnected && (document.activeElement === document.body || dialog?.contains(document.activeElement))) previous.focus();
+    };
+  }, [showUploadView, setShowUploadView]);
+  if (!showUploadView) return null;
 
   const mainBox = (
     <div 
       className={cn(
         "border-2 border-dashed rounded-3xl p-8 sm:p-14 flex flex-col items-center justify-center transition-all duration-300 relative w-full text-app-text",
-        isModal 
-          ? "max-w-2xl bg-app-card border-app-border shadow-2xl animate-in zoom-in-95 duration-200" 
-          : "mt-12 bg-app-card",
+        "max-w-2xl bg-app-card border-app-border shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto",
         isDragging 
           ? "border-orange-500 bg-orange-500/15 dark:bg-orange-500/5 scale-[1.01]" 
           : "border-app-border/40"
@@ -104,27 +127,27 @@ export const UploadView: React.FC<UploadViewProps> = ({
         }
       }}
     >
-      {isModal && (
-        <button 
+      <button 
           onClick={() => setShowUploadView(false)}
           className="absolute top-5 right-5 p-2 rounded-full hover:bg-app-bg text-app-muted hover:text-app-text transition-colors cursor-pointer"
-          title="Close queue"
+          type="button" aria-label="Close upload queue" title="Close queue"
         >
           <X className="w-5 h-5" />
         </button>
-      )}
       <div className="w-20 h-20 bg-app-bg border border-app-border rounded-full flex items-center justify-center mb-6 shadow-sm">
         <Upload className="w-10 h-10 text-orange-500" />
       </div>
-      <h2 className="text-2xl font-bold tracking-tight text-app-text mb-2">Drop your activity files</h2>
+      <h2 id="upload-dialog-title" className="text-2xl font-bold tracking-tight text-app-text mb-2">Drop your activity files</h2>
       <p className="text-app-muted mb-8 max-w-md text-center text-sm">
         Support for Garmin <span className="text-app-text font-semibold">.fit</span>, <span className="text-app-text font-semibold">.csv</span>, and <span className="text-app-text font-semibold">.zip</span> archives.
       </p>
+      {selectionError && <p role="alert" className="text-sm text-red-500 mb-3">{selectionError}</p>}
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <label className="px-6 py-3 min-w-[172px] rounded-full border border-app-border bg-app-card hover:bg-black/5 dark:hover:bg-white/5 hover:border-orange-500/30 text-app-text text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm whitespace-nowrap active:scale-95">
+        <button type="button" onClick={() => inputRef.current?.click()} className="px-6 py-3 min-w-[172px] rounded-full border border-app-border bg-app-card hover:bg-black/5 dark:hover:bg-white/5 hover:border-orange-500/30 text-app-text text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm whitespace-nowrap active:scale-95">
           <FolderOpen className="w-3.5 h-3.5 text-orange-500 shrink-0" />
           <span>Select Files</span>
-          <input 
+        </button>
+          <input ref={inputRef} id="upload-files" name="activityFiles" aria-label="Select activity files"
             type="file" 
             className="hidden" 
             accept=".fit,.csv,.zip" 
@@ -137,7 +160,6 @@ export const UploadView: React.FC<UploadViewProps> = ({
               e.target.value = '';
             }} 
           />
-        </label>
         {onOpenGarminSync && (
           <button
             type="button"
@@ -237,17 +259,15 @@ export const UploadView: React.FC<UploadViewProps> = ({
                   )}
                 </div>
                 {item.status === 'completed' && (
-                  <button 
+                  <button type="button" disabled={isLoadingActivity} aria-label={`View ${item.name}`}
                     onClick={async () => {
-                      onUserSelectRide?.();
-                      pauseBatch?.(0); // Indefinite pause: background yields 100% CPU to active ride!
                       if (item.historyId && loadFromHistory) {
-                        await loadFromHistory(item.historyId);
+                        if (!await loadFromHistory(item.historyId)) return;
                         setActivePoint(null);
                         setIsPointLocked(false);
                         setShowUploadView(false);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
                       } else if (item.summary && item.data) {
+                        onUserSelectRide?.();
                         setSummary(item.summary);
                         setData(item.data);
                         setIsEditingName(false);
@@ -260,7 +280,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                         setActivePoint(null);
                         setIsPointLocked(false);
                         setShowUploadView(false);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        onActivityActivated?.();
                       }
                     }}
                     className="ml-4 px-4 py-1.5 bg-orange-500/10 hover:bg-orange-500 text-orange-500 hover:text-black rounded-full text-[10px] font-bold uppercase tracking-widest border border-orange-500/20 transition-all shadow-lg hover:shadow-orange-500/20 cursor-pointer"
@@ -279,9 +299,8 @@ export const UploadView: React.FC<UploadViewProps> = ({
     </div>
   );
 
-  if (isModal) {
-    return (
-      <div 
+  return (
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="upload-dialog-title" tabIndex={-1}
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
         onClick={(e) => {
           if (e.target === e.currentTarget) setShowUploadView(false);
@@ -289,8 +308,5 @@ export const UploadView: React.FC<UploadViewProps> = ({
       >
         {mainBox}
       </div>
-    );
-  }
-
-  return mainBox;
+  );
 };

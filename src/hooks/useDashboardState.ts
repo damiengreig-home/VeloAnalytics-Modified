@@ -18,42 +18,10 @@ export const useDashboardState = () => {
   const [isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded] = useState(true);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
 
-  const toggleAllPanels = (expand: boolean) => {
-    setIsOverviewExpanded(expand);
-    setIsStrengthExpanded(expand);
-    setIsSwimExpanded(expand);
-    setIsChartExpanded(expand);
-    setIsMapExpanded(expand);
-    setIsDetailsExpanded(expand);
-    setIsLapsExpanded(expand);
-    setIsWPrimeExpanded(expand);
-    setIsPowerCurveExpanded(expand);
-    setIsZonesExpanded(expand);
-    setIsPmcExpanded(expand);
-    setIsTrainingLoadExpanded(expand);
-    setIsVolumeTrendsExpanded(expand);
-    setIsCyclingDynamicsExpanded(expand);
-    setIsCyclingDynamicsChartsExpanded(expand);
-    setIsHistoryExpanded(expand);
-  };
-
-  const areAllPanelsCollapsed = 
-    !isOverviewExpanded && 
-    !isStrengthExpanded &&
-    !isSwimExpanded &&
-    !isChartExpanded && 
-    !isMapExpanded && 
-    !isDetailsExpanded && 
-    !isLapsExpanded && 
-    !isWPrimeExpanded && 
-    !isPowerCurveExpanded && 
-    !isZonesExpanded && 
-    !isPmcExpanded && 
-    !isTrainingLoadExpanded && 
-    !isVolumeTrendsExpanded && 
-    !isCyclingDynamicsExpanded &&
-    !isCyclingDynamicsChartsExpanded &&
-    !isHistoryExpanded;
+  const [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded] = useState(true);
+  const [isAthleteZonesExpanded, setIsAthleteZonesExpanded] = useState(true);
+  const [isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded] = useState(true);
+  const [isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] = useState(true);
 
   return {
     isOverviewExpanded, setIsOverviewExpanded,
@@ -72,7 +40,9 @@ export const useDashboardState = () => {
     isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded,
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     isHistoryExpanded, setIsHistoryExpanded,
-    toggleAllPanels,
-    areAllPanelsCollapsed
+    isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded,
+    isAthleteZonesExpanded, setIsAthleteZonesExpanded,
+    isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded,
+    isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded
   };
 };

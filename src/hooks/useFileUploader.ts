@@ -55,7 +55,8 @@ export const useFileUploader = (
     batchCalculateWPrimeBalance?: any;
   },
   flushHistoryBuffer?: () => void,
-  loadFromHistory?: (id: string) => Promise<any> | void
+  loadFromHistory?: (id: string) => Promise<any> | void,
+  onForegroundActivityActivated?: () => void
 ) => {
   const [isProcessingBatch, setIsProcessingBatch] = useState(false);
   const [isBatchPaused, setIsBatchPaused] = useState(false);
@@ -344,7 +345,7 @@ export const useFileUploader = (
     }
   };
 
-  const handleFileUpload = async (files: FileList | File[] | null) => {
+  const handleFileUpload = async (files: FileList | File[] | null, foreground = true) => {
     if (!files || files.length === 0) return;
     
     // Process input files, unpacking any .zip archives into individual File objects
@@ -412,7 +413,7 @@ export const useFileUploader = (
     await new Promise(r => setTimeout(r, 16));
 
     let lastCompletedActivityId: string | null = null;
-    userLockedViewRef.current = false;
+    if (foreground) userLockedViewRef.current = false;
 
     for (const fileItem of newFiles) {
       const { file, id } = fileItem;
@@ -465,8 +466,9 @@ export const useFileUploader = (
 
         // Immediately persist to IndexedDB. In batch mode, debounce season-level PMC/MMP recalculations!
         const activityId = await addToHistory(summary, points, file, { debounceCommit: isBatch });
+        if (!activityId) throw new Error('Activity has no valid catalogue identity.');
 
-        if (!isBatch) {
+        if (!isBatch && !userLockedViewRef.current) {
           // Single file upload: immediate save and dashboard activation
           setCurrentActivityId(activityId);
           setSummary(summary);
@@ -476,6 +478,7 @@ export const useFileUploader = (
           setIsEditingName(false);
           setEditedName('');
           setOriginalFile(file);
+          if (foreground) onForegroundActivityActivated?.();
         } else {
           lastCompletedActivityId = activityId;
         }

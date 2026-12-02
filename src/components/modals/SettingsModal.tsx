@@ -295,10 +295,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Thresholds */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                   <div className="space-y-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Critical Power (CP)</label>
+                    <label htmlFor="settings-cp" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Critical Power (CP)</label>
                     <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
                       <Zap className="w-4 h-4 text-orange-500" />
-                      <input 
+                      <input id="settings-cp" name="cp" 
                         type="number" 
                         value={cp || ''} 
                         placeholder="250"
@@ -325,10 +325,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Max Heart Rate</label>
+                    <label htmlFor="settings-max-hr" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Max Heart Rate</label>
                     <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-red-500/50 transition-colors">
                       <Activity className="w-4 h-4 text-red-500" />
-                      <input 
+                      <input id="settings-max-hr" name="maxHR" 
                         type="number" 
                         value={maxHR} 
                         onChange={(e) => setMaxHR(parseInt(e.target.value) || 0)}
@@ -339,10 +339,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual CP Override</label>
+                    <label htmlFor="settings-manual-cp" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual CP Override</label>
                     <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors opacity-80 focus-within:opacity-100">
                       <Zap className="w-4 h-4 text-orange-500/50" />
-                      <input 
+                      <input id="settings-manual-cp" name="manualCP" 
                         type="number" 
                         placeholder={cpWPrime?.cp ? Math.round(cpWPrime.cp || 0).toString() : "Estimated"}
                         value={manualCP ?? ''} 
@@ -354,25 +354,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual W' Override</label>
+                    <label htmlFor="settings-manual-wprime" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual W' Override</label>
                     <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-purple-500/50 transition-colors opacity-80 focus-within:opacity-100">
                       <Zap className="w-4 h-4 text-purple-500/50" />
-                      <input 
+                      <input id="settings-manual-wprime" name="manualWPrime" 
                         type="number" 
                         placeholder={cpWPrime?.wPrime ? Math.round(cpWPrime.wPrime || 0).toString() : "Estimated"}
                         value={manualWPrime ?? ''} 
                         onChange={(e) => setManualWPrime(e.target.value ? parseInt(e.target.value) : null)}
                         className="bg-transparent w-full text-sm font-bold focus:outline-none"
                       />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">KJ</span>
+                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">J</span>
                     </div>
                   </div>
 
                   <div className="space-y-2 sm:col-span-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Body Weight</label>
+                    <label htmlFor="settings-weight" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Body Weight</label>
                     <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-blue-500/50 transition-colors">
                       <User className="w-4 h-4 text-blue-500" />
-                      <input 
+                      <input id="settings-weight" name="userWeight" 
                         type="number"
                         step="0.1"
                         placeholder="Weight"
@@ -424,10 +424,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-2 sm:col-span-2">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Metric Smoothing (Sec)</label>
+                    <label htmlFor="settings-smoothing" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Metric Smoothing (Sec)</label>
                     <div className="flex items-center gap-3 bg-app-bg/30 border border-app-border rounded-full px-6 py-4">
                       <Eye className="w-4 h-4 text-indigo-500" />
-                      <input 
+                      <input id="settings-smoothing" name="smoothingWindow" 
                         type="range"
                         min="1"
                         max="30"
@@ -448,9 +448,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Resting HR</label>
+                          <label htmlFor="settings-resting-hr" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Resting HR</label>
                           <div className="flex items-center gap-2 bg-app-bg/50 border border-app-border rounded-full px-4 py-2.5 focus-within:border-red-500/50 transition-colors">
-                            <input
+                            <input id="settings-resting-hr" name="restingHR"
                               type="number"
                               min={30}
                               max={110}
@@ -665,7 +665,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-4">
                           <div className="flex items-center gap-2 bg-app-bg/50 p-1 rounded-full border border-app-border px-3 h-9">
-                            <input 
+                            <input id={`settings-power-zone-${i}-min`} name={`settings-power-zone-${i}-min`} aria-label={`Power zone ${i+1} minimum percentage`} 
                               type="number" 
                               value={z.percentMin} 
                               onChange={(e) => {
@@ -676,7 +676,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
                             />
                             <span className="text-app-muted font-bold text-[10px]">% —</span>
-                            <input 
+                            <input id={`settings-power-zone-${i}-max`} name={`settings-power-zone-${i}-max`} aria-label={`Power zone ${i+1} maximum percentage`} 
                               type="number" 
                               value={z.percentMax} 
                               onChange={(e) => {
@@ -715,7 +715,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-4">
                           <div className="flex items-center gap-2 bg-app-bg/50 p-1 rounded-full border border-app-border px-3 h-9">
-                            <input 
+                            <input id={`settings-hr-zone-${i}-min`} name={`settings-hr-zone-${i}-min`} aria-label={`Heart rate zone ${i+1} minimum percentage`} 
                               type="number" 
                               value={z.percentMin} 
                               onChange={(e) => {
@@ -726,7 +726,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
                             />
                             <span className="text-app-muted font-bold text-[10px]">% —</span>
-                            <input 
+                            <input id={`settings-hr-zone-${i}-max`} name={`settings-hr-zone-${i}-max`} aria-label={`Heart rate zone ${i+1} maximum percentage`} 
                               type="number" 
                               value={z.percentMax} 
                               onChange={(e) => {

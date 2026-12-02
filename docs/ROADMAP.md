@@ -9,8 +9,8 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | ID | Outcome | Dependencies | Status |
 | --- | --- | --- | --- |
 | VA-GOV-001 | Application licence identity and release safeguards | None | Accepted |
-| VA-UI-002 | Decommission specified UI surfaces | 001 | Implemented |
-| VA-UI-003 | Three-page navigation and shared state | 002 | Proposed |
+| VA-UI-002 | Decommission specified UI surfaces | 001 | Accepted |
+| VA-UI-003 | Three-page navigation and shared state | 002 | Implemented |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Proposed |
 | VA-CHT-005 | Reusable multi-metric multi-axis chart composition | 003 | Proposed |
 | VA-ACT-006 | Activity page, details and retained functionality | 003, 005 | Proposed |

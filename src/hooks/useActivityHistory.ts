@@ -684,7 +684,10 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     return ids;
   }, [settings.cp, settings.activeBikeId]);
 
+  const loadGenerationRef = useRef(0);
+  const cancelPendingLoad = useCallback(() => { loadGenerationRef.current++; }, []);
   const loadFromHistory = useCallback(async (id: string) => {
+    const generation = ++loadGenerationRef.current;
     let activity = history.find(h => h.id === id);
     let stored: any = null;
 
@@ -791,12 +794,6 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         readySummary.aerobicDecoupling = calculateAerobicDecoupling(restoredData);
       }
 
-      setCurrentActivityId(id);
-      setSummary(readySummary);
-      setData(restoredData);
-      setCpWPrime(cpWPrimeResult);
-      setEstimatedCp(cpWPrimeResult?.cp ? Math.round(cpWPrimeResult.cp) : (activity.cp ? Math.round(activity.cp) : null));
-      
       const reconstructedFile = await reconstructStoredFile(
         stored || {
           originalFile: originalFileBlob,
@@ -804,6 +801,13 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         },
         restoredSummary.name
       );
+      // Commit the complete selection only after asynchronous work succeeds.
+      if (loadGenerationRef.current !== generation) return false;
+      setCurrentActivityId(id);
+      setSummary(readySummary);
+      setData(restoredData);
+      setCpWPrime(cpWPrimeResult);
+      setEstimatedCp(cpWPrimeResult?.cp ? Math.round(cpWPrimeResult.cp) : (activity.cp ? Math.round(activity.cp) : null));
       setOriginalFile(reconstructedFile);
       return true;
     }
@@ -900,6 +904,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     }
 
     setHistory(prev => [...prev, entry]);
+    cancelPendingLoad();
     setCurrentActivityId(id);
     setSummary(activitySummary);
     setData(points);
@@ -908,7 +913,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     setOriginalFile(null);
 
     return id;
-  }, [settings.activeBikeId]);
+  }, [settings.activeBikeId, cancelPendingLoad]);
 
   const updateActivitySummary = useCallback(async (
     id: string,
@@ -978,7 +983,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     addBatchToHistory,
     addManualActivity,
     flushHistoryBuffer,
-    loadFromHistory,
+    loadFromHistory, cancelPendingLoad,
     removeFromHistory,
     removeMultipleFromHistory,
     updateActivityName,
