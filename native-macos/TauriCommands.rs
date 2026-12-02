@@ -1,10 +1,6 @@
-// Tauri Rust Command Extension for Siri Sync
-// 
-// Add these functions into your `src-tauri/src/main.rs` or `src-tauri/src/lib.rs` file.
+// Historical Tauri Siri snapshot extension. Retained as a disabled compatibility entry point.
 
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct VeloRideSnapshot {
@@ -51,21 +47,7 @@ pub struct AppleSiriSnapshot {
 }
 
 #[tauri::command]
-pub fn sync_siri_snapshot(snapshot: AppleSiriSnapshot) -> Result<bool, String> {
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(data_dir) = dirs_next::data_dir() {
-            // Write only to the modified fork’s isolated snapshot directory
-            for bundle_id in &["com.damiengreig.veloanalytics.modified"] {
-                let dir = data_dir.join(bundle_id);
-                let _ = fs::create_dir_all(&dir);
-                let file_path = dir.join("siri_snapshot.json");
-                if let Ok(json) = serde_json::to_string_pretty(&snapshot) {
-                    let _ = fs::write(file_path, json);
-                }
-            }
-            return Ok(true);
-        }
-    }
+pub fn sync_siri_snapshot(_snapshot: AppleSiriSnapshot) -> Result<bool, String> {
+    // Retired: do not write or delete any snapshot file.
     Ok(false)
 }

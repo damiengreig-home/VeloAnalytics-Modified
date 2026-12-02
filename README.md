@@ -13,7 +13,7 @@ This independently maintained, non-commercial fork is not endorsed by the origin
 - [Changes](CHANGES.md)
 
 > **High-Performance Multisport & Cycling Analytics & Physiological Modeling**  
-> A standalone, local-first engine for high-resolution `.FIT` file analysis, W' Balance (W'bal) modeling, open-science multisport training load, XC skiing, strength & sets tracking, and AI coaching.
+> A standalone, local-first engine for high-resolution `.FIT` file analysis, W' Balance (W'bal) modeling, open-science multisport training load, XC skiing, and strength & sets tracking.
 
 [Upstream landing page](https://NordicFlyer1.github.io/VeloAnalytics/) • [Upstream releases & downloads](https://github.com/NordicFlyer1/VeloAnalytics/releases) • [Source-Available License](LICENSE)
 
@@ -21,7 +21,7 @@ This independently maintained, non-commercial fork is not endorsed by the origin
 
 ## Overview
 
-The original VeloAnalytics application is a high-precision, local-first multisport and cycling analysis suite built for athletes and performance practitioners who demand mathematical transparency and complete data sovereignty.
+VeloAnalytics Modified is a high-precision, local-first multisport and cycling analysis suite built for athletes and performance practitioners who demand mathematical transparency and complete data sovereignty.
 
 - **100% Local & Private:** All `.FIT` file parsing, mathematical recalculations, and database records remain exclusively on your device. Telemetry is processed locally and never transmitted to external servers.
 - **Open-Science Multisport Training Load:** Unified 100 pts/hr threshold scaling across every sport—**BikeScore™** (cycling power), **PaceLoad** (running Minetti GAP & swimming CSS³), **HRSS** (Banister HR-Reserve TRIMP for XC skiing & cardio), and **sRPE** (Foster CR-10 for strength & Quick-Log)—with adaptive per-sport filtering across PMC, Training Load, and Volume Trends.
@@ -29,8 +29,7 @@ The original VeloAnalytics application is a high-precision, local-first multispo
 - **W' Balance & Anaerobic Battery:** Dynamic recovery and expenditure tracking modeled on Critical Power (`CP`) and Skiba mathematical equations with fatigue non-stationarity adjustments.
 - **Power Duration Curve:** High-resolution Mean Maximal Power (MMP) analysis from 1-second sprints to multi-hour endurance efforts, featuring multi-ride comparative overlays.
 - **Cycling Dynamics & Biomechanical Modeling:** Dedicated multi-channel telemetry timelines and polar vector crank dials for Left/Right Balance, Platform Center Offset (`PCO`), Power Phase (`PP`), Peak Power Phase (`PPP`), seated vs. standing transitions, and torque effectiveness.
-- **Velo Coach & Multisport Coaching Context ("Sport CV"):** Context-aware coaching across local (`Apple FM`, `oMLX`, `Ollama`, `LM Studio`) and cloud (`Gemini`, `OpenAI`, `Anthropic`, `Groq`) providers, enriched with your primary sports, strength training goal, training phase, movement-pattern summaries, and custom athlete notes.
-- **Interactive Route Telemetry & Wellness:** Synchronized cross-scrubbing between power/pace, altitude, cadence, and GPS tracks alongside Garmin Connect sync for multisport `.FIT` files, overnight HRV, sleep stages, SpO₂, and respiration rate.
+- **Interactive Route Telemetry & Wellness Data Management:** Synchronized cross-scrubbing between power/pace, altitude, cadence, and GPS tracks; Garmin Connect activity and wellness ingestion plus CSV exports. Wellness analysis and AI coaching are retired in this Modified Version.
 - **Native Desktop & Web:** Available as a standalone native desktop application for macOS (Apple Silicon & Intel), Windows, and Linux via Tauri v2, as well as a client-side web application.
 
 ---
@@ -52,12 +51,13 @@ No qualified VeloAnalytics Modified desktop release is available. The original a
 - [Desktop Installation Guide (macOS, Windows, Linux)](docs/DESKTOP_INSTALL.md)
 - [macOS Desktop & Gatekeeper Guide](docs/MACOS_INSTALL.md)
 - [Local Build Guide (Tauri & Rust)](docs/LOCAL_BUILD.md)
-- [Intelligence & Siri Setup Guide](docs/INTELLIGENCE.md)
-- [macOS Native Siri & AppIntents Relay](native-macos/STEP-BY-STEP-GUIDE.md)
+- [Maps, Weather & Data Portability](docs/INTELLIGENCE.md)
 
 ---
 
 ## Upstream release history
+
+These entries describe the original upstream releases, including historical features retired in this Modified Version. See CHANGES.md for the current fork's behaviour.
 
 <details open>
 <summary><strong>v2.0.1</strong> — Unified Metric Color Palette, Garmin/Golden Cheetah Telemetry Fixes &amp; UI Polish</summary>

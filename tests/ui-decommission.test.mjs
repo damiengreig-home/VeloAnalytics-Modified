@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+
+test('dashboard and header have no retired components, actions or snapshot effects', () => {
+  const app = read('src/App.tsx');
+  const header = read('src/components/layout/Header.tsx');
+  assert.doesNotMatch(app, /\b(?:SleepAnalysis|RecoveryAnalysis|HealthAnalysis|IntelligenceDrawer|SiriModal|syncAppleSiriSnapshot|showIntelligence|showSiriModal|open-siri-modal)\b/);
+  assert.doesNotMatch(header, /Velo Coach|Apple Siri|showIntelligence|onSiriClick/);
+  assert.match(app, /new URLSearchParams\(window.location.search\)\.get\('action'\) === 'pmc'/);
+  for (const component of ['ActivityOverview', 'ActivityMap', 'HistorySidebar', 'SettingsModal', 'GarminSyncModal', 'PmcAnalysis']) {
+    assert.match(app, new RegExp('<' + component + '\\b'));
+  }
+  assert.match(app, /settings\.aiSettings\.openWeatherMapApiKey/);
+});
+
+test('retired panels do not participate in dashboard expansion or summary', () => {
+  assert.doesNotMatch(read('src/hooks/useDashboardState.ts'), /(?:Sleep|RecoveryStatus|Health)Expanded/);
+  for (const path of ['src/components/analysis/ActivityOverview.tsx', 'src/components/analysis/SummaryCards.tsx']) {
+    assert.doesNotMatch(read(path), /sleepData|hrvData|[Rr]eadiness/);
+  }
+  assert.match(read('src/components/analysis/SummaryCards.tsx'), /Performance \(PMC\)/);
+});
+
+test('retained settings and wellness CSV exports remain reachable', () => {
+  const settings = read('src/components/modals/SettingsModal.tsx');
+  assert.doesNotMatch(settings, /useVoiceCoach|activeTab === 'intelligence'|activeTab === 'experimental'|useExperimentalReadiness|open-siri-modal/);
+  const general = settings.slice(settings.indexOf("activeTab === 'general'"), settings.indexOf("activeTab === 'zones'"));
+  for (const key of ['googleMapsApiKey', 'openWeatherMapApiKey']) {
+    assert.ok(general.includes('aiSettings.' + key));
+    assert.ok(general.includes('updateAiSettings({ ' + key));
+  }
+  const maintenance = settings.slice(settings.indexOf("activeTab === 'maintenance'"));
+  for (const name of ['parseSleepCSV', 'parseHRVCSV', 'exportSleepToCSV', 'exportHRVToCSV', 'exportToCSV', 'Export Health CSV', 'PulseOX (%)', 'Respiration (BPM)']) {
+    assert.ok(maintenance.includes(name), name);
+  }
+  for (const tab of ['general', 'zones', 'equipment', 'garmin', 'maintenance']) {
+    assert.ok(settings.includes("activeTab === '" + tab + "'"), tab);
+  }
+});
+
+test('active Help no longer advertises retired features', () => {
+  const faq = read('src/components/modals/FAQSection.tsx');
+  assert.doesNotMatch(faq, /name: "(?:AI Intelligence|Apple & Siri|Velo Coach & Voice Intelligence|Wellness & Recovery)"/);
+  assert.doesNotMatch(faq, /Settings > Intelligence|question: "What is the Experimental Velo Readiness/);
+  assert.match(faq, /General tab in Settings, under Maps & Weather/);
+  assert.doesNotMatch(read('src/components/modals/AboutModal.tsx'), /Velo Readiness|Sport CV coaching/);
+});
+
+test('application metadata no longer requests the retired Gemini capability', () => {
+  const metadata = JSON.parse(read('metadata.json'));
+  assert.ok(!(metadata.majorCapabilities || []).includes('MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API'));
+  assert.ok(metadata.requestFramePermissions.includes('geolocation'));
+});

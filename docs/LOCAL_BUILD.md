@@ -61,7 +61,7 @@ mkdir -p src-tauri/icons
 cp -r native-macos/icons/* src-tauri/icons/
 ```
 
-> **Note:** For a complete walkthrough including native macOS Siri `AppIntents`, see `native-macos/STEP-BY-STEP-GUIDE.md`.
+Apple Siri, App Intents and native AI/voice commands are retired. See [native integration retirement](../native-macos/STEP-BY-STEP-GUIDE.md).
 
 The native build scripts check the generated manifest and lock against the canonical templates and verify Cargo metadata with `--locked` and the production `tauri/custom-protocol` feature. Do not regenerate the native lock as part of a build. Select Rust 1.100.1 for the active shell. Native release qualification is separate; the canonical lock must be present before this procedure can succeed.
 

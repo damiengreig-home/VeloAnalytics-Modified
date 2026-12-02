@@ -1,9 +1,8 @@
 // Complete, drop-in replacement for `src-tauri/src/lib.rs`
-// Generated for VeloAnalytics Modified macOS desktop app with Siri integration and zero-Origin local AI streaming.
+// VeloAnalytics Modified desktop app. Siri, local AI and speech commands are not registered.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs;
 use std::io::Write;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -108,21 +107,8 @@ enum LocalAiStreamEvent {
 }
 
 #[tauri::command]
-fn sync_siri_snapshot(snapshot: AppleSiriSnapshot) -> Result<bool, String> {
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(data_dir) = dirs_next::data_dir() {
-            for bundle_id in &["com.damiengreig.veloanalytics.modified"] {
-                let dir = data_dir.join(bundle_id);
-                let _ = fs::create_dir_all(&dir);
-                let file_path = dir.join("siri_snapshot.json");
-                if let Ok(json) = serde_json::to_string_pretty(&snapshot) {
-                    let _ = fs::write(file_path, json);
-                }
-            }
-            return Ok(true);
-        }
-    }
+fn sync_siri_snapshot(_snapshot: AppleSiriSnapshot) -> Result<bool, String> {
+    // Retired: do not write or delete any snapshot file.
     Ok(false)
 }
 
@@ -414,14 +400,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .invoke_handler(tauri::generate_handler![
-            sync_siri_snapshot,
-            local_ai_chat_stream,
-            cancel_local_ai_stream,
-            list_native_voices,
-            speak_native_speech,
-            stop_native_speech
-        ])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(

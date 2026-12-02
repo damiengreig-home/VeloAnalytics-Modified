@@ -1,6 +1,6 @@
 # Garmin Connect Personal API Integration Guide
 
-VeloAnalytics integrates directly with Garmin's **Personal Developer Program API**, enabling 1-click on-demand synchronization for your multisport activities (`.FIT` files including cycling, XC skiing, running, swimming, strength sets, rowing, and hiking) and health recovery metrics (Sleep Stages, Sleep Scores, and Overnight HRV).
+VeloAnalytics integrates directly with Garmin's **Personal Developer Program API**, enabling 1-click on-demand synchronization for your multisport activities (`.FIT` files including cycling, XC skiing, running, swimming, strength sets, rowing, and hiking) and wellness records (Sleep Stages, Sleep Scores, and Overnight HRV).
 
 ---
 
@@ -50,7 +50,7 @@ Garmin provides a personal API token interface allowing individual athletes and 
 - Click **Sync Garmin** to initiate the download:
   - VeloAnalytics checks which workouts are already saved locally using a 3-tier duplicate detection system (`activityId`, file name, and timestamp proximity).
   - New `.FIT` files are downloaded directly, classified by sport (`Cycling`, `XC Skiing`, `Running`, `Swimming`, `Strength`, `Rowing`, `Hiking`, or `Cross-Train`), and fed into the Web Worker parsing queue.
-  - Sleep stages, sleep scores, and overnight HRV trends are upserted into your local recovery history.
+  - Sleep stages, sleep scores, and overnight HRV records are merged into local wellness storage. Settings > Maintenance provides CSV export; retired wellness charts are not available.
 
 ---
 

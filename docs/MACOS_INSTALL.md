@@ -16,4 +16,4 @@ Before switching, use Settings > Maintenance in the original installation to exp
 
 ## Native integration
 
-The fork-specific Siri cache path is `~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json`. Native App Intents and the distinct `veloanalytics-modified://` scheme are not runtime-qualified or registered by this package. The native coach intent opens the fork by bundle identity without forwarding private prompts; coach drawer routing remains unqualified. See the [native build guide](../native-macos/STEP-BY-STEP-GUIDE.md). No Siri or intelligence feature removal is undertaken in this package.
+Apple Siri, App Intents and voice/AI invocation are retired in VA-UI-002. The historical fork-specific cache is not deleted. Existing installed binaries and externally configured shortcuts are not changed by source edits; disable legacy shortcuts independently if applicable. Native builds remain unqualified. See the [native integration retirement note](../native-macos/STEP-BY-STEP-GUIDE.md).

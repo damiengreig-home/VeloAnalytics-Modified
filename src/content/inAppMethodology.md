@@ -100,35 +100,12 @@ Every sport in VeloAnalytics normalizes training dose onto the common **100 poin
 
 - **Garmin-Aligned Table**: Organizes recorded `.FIT` set messages and manual templates into chronological active `Sets` (`1..N`), `Exercise`, conditional `Time` and `Rest` columns, `Reps`, `Weight` (`KG` or `LBS`), `Volume`, and `Action` controls.
 - **Tonnage Formula**: `Total Tonnage = Σ(Reps × Weight)` across all active sets.
-- **Coaching Context**: Classifies exercises into biomechanical movement patterns (`lowerCompound`, `upperPull`, `upperPush`, `coreStability`, `conditioning`) inside Velo Coach alongside your **Multisport Coaching Context ("Sport CV")**.
 
 ---
 
-## 3. Wellness & Autonomic Recovery
+## 3. Wellness Data Management
 
-### Sleep, HRV, and Garmin Connect Integration
-
-- **Direct Garmin Connect Personal API Sync**: Direct 1-click sync imports multisport workouts in native `.FIT` format alongside granular sleep architecture (Deep, Light, REM, Awake) and overnight HRV data directly into local storage.
-- **Overnight HRV (RMSSD)**: Evaluated continuously against your personal rolling **7-day baseline** to identify autonomic balance and systemic readiness.
-- **Automated Ingestion & Merging**: Ingests 1-day, 7-day, 4-week, and 1-year Garmin Connect CSV exports cleanly with non-destructive date deduplication.
-
-### Experimental Velo Readiness (Opt-in)
-
-Approximates physiological readiness using a multi-pillar foundation modified by **Non-Linear Multiplicative Inhibitors**:
-
-- **Weighted Base**: `(Sleep × 0.35) + (Recovery × 0.25) + (HRV × 0.20) + (Load × 0.20)`
-- **Pillar Suppression**: `Final = (Base × 0.30) + (Base × 0.70 × (WorstPillar ÷ 100))`
-- **Non-Linear Suppressors**:
-  - `HRV Warning`: Overnight HRV below 7-day baseline minimum suppresses overall readiness.
-  - `Sleep Debt`: Sleep under 6 hours incurs a flat 15-point deduction.
-  - `Recovery Caps`: Estimated recovery > 48h compresses score toward 25; > 24h caps score at 55.
-  - `ACWR Guard`: Acute:Chronic Workload Ratio > 1.4 caps score at 40 to protect against overtraining.
-  - `Load Spike Guard`: Single-session Training Load > 5.0× CTL drops the load pillar to 0 to prevent illness flare-ups during recovery.
-
-### Health & Systemic Metrics (PulseOX & Respiration)
-
-- **PulseOX (Oxygen Saturation)**: Percentage of oxygen-saturated hemoglobin in the blood. Sustained drops below personal baselines (typically 94–99% at sea level) signal respiratory strain or altitude adaptation.
-- **Resting Respiration Rate**: Measured in breaths per minute. Elevated resting respiration indicates sympathetic nervous system dominance, often preceding HRV drops during early illness or overtraining.
+Garmin Connect sync and the existing Sleep and HRV CSV parsers remain available for data ingestion. Settings > Maintenance provides CSV exports of Sleep, HRV and health records. Wellness charts and readiness analysis are retired in this Modified Version. Original historical analytical methodology remains in the source documentation.
 
 ---
 

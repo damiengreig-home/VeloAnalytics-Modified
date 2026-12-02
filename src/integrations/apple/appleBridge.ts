@@ -1,14 +1,6 @@
-/**
- * Apple macOS & Siri Integration Bridge
- * 
- * Safely bridges VeloAnalytics metrics (Readiness, Stress Balance / Form, Latest Ride, 
- * and 7-Day / 28-Day BikeScore Training Blocks) to macOS Apple Intelligence, Siri, 
- * Spotlight, and Apple Shortcuts.
- * 
- * Safe by design:
- * - Uses source-available VeloAnalytics metrics: BikeScore™, xPower, RI, SB / STS / LTS.
- * - If running in Browser / Web: Emits clipboard / URL actions safely with zero side effects.
- * - If running in Tauri Desktop on macOS: Writes snapshot to local file cache via Tauri IPC.
+/** Historical Apple snapshot models and shortcut payload definitions.
+ * Snapshot publication is disabled in VeloAnalytics Modified.
+ * This module is retained for compatibility; no UI invokes it.
  */
 
 export interface AppleSiriSnapshot {
@@ -63,43 +55,9 @@ export interface AppleSiriSnapshot {
   };
 }
 
-/**
- * Sync state with macOS Siri / Shortcuts cache.
- * Completely safe: will gracefully do nothing if not in a Tauri desktop environment.
- * Supports both Tauri v1 and Tauri v2 IPC APIs.
- */
-export async function syncAppleSiriSnapshot(snapshot: AppleSiriSnapshot): Promise<boolean> {
-  try {
-    // Check if running inside Tauri on macOS (supports Tauri v1 and v2 __TAURI__ and __TAURI_INTERNALS__)
-    if (typeof window !== 'undefined') {
-      const tauriGlobal = (window as any).__TAURI__;
-      const tauriInternals = (window as any).__TAURI_INTERNALS__;
-      
-      const invokeFn = tauriGlobal?.core?.invoke 
-        || tauriGlobal?.invoke 
-        || tauriInternals?.invoke;
-
-      if (typeof invokeFn === 'function') {
-        try {
-          await invokeFn('sync_siri_snapshot', { snapshot });
-        } catch (ipcErr) {
-          // Silently ignore if custom Tauri command is not registered in current binary
-        }
-        return true;
-      }
-    }
-    
-    // Also save in localStorage for web shortcut reader
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('velo_siri_snapshot', JSON.stringify(snapshot));
-    }
-    
-    return true;
-  } catch (err) {
-    // Fail silently so it never breaks app execution
-    console.debug('[AppleBridge] Snapshot sync skipped or failed:', err);
-    return false;
-  }
+/** Retired compatibility entry point: no browser or native snapshot publication. */
+export async function syncAppleSiriSnapshot(_snapshot: AppleSiriSnapshot): Promise<boolean> {
+  return false;
 }
 
 /**

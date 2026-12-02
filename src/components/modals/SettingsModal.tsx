@@ -2,18 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Settings, Zap, Activity, Info, Bike, Plus, Trash2, Check, User, 
-  Target, Eye, EyeOff, Brain, Key, Cpu, Globe, MessageSquare, Sparkles,
-  Moon, RefreshCw, FlaskConical, ExternalLink, AlertCircle, CheckCircle2,
-  Radio, Loader2, Volume2, Mic, Database, Play, Square
+  Eye, EyeOff, Globe,
+  Moon, RefreshCw, ExternalLink, AlertCircle, CheckCircle2,
+  Radio, Loader2, Database
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
-import { useVoiceCoach } from '../../hooks/useVoiceCoach';
 import { 
   RidingPosition, SurfaceType, Equipment, ZoneDefinition, 
   HistoricalActivity, AISettings, SleepMetric, HRVMetric,
-  AIProvider, SystemPromptPreset, PmcIncludedSports, MultisportThresholds, SportCategory
+  PmcIncludedSports, MultisportThresholds, SportCategory
 } from '../../types';
 import {
   ALL_SPORTS_ORDER,
@@ -21,17 +20,8 @@ import {
   DEFAULT_PMC_INCLUDED_SPORTS,
   DEFAULT_MULTISPORT_THRESHOLDS
 } from '../../services/sportUtils';
-import {
-  DEFAULT_MULTISPORT_COACHING_CONTEXT,
-  DEFAULT_PROMPT_PRESETS,
-  STRENGTH_GOAL_OPTIONS,
-  TRAINING_PHASE_OPTIONS,
-  getDefaultPresetIdForProvider,
-  getDefaultPromptForProvider,
-  getStrengthGoalMeta,
-  getTrainingPhaseMeta
-} from '../../services/promptPresets';
-import { parseSleepCSV, parseHRVCSV } from '../../services/wellnessService';
+import { parseSleepCSV, parseHRVCSV, exportSleepToCSV, exportHRVToCSV } from '../../services/wellnessService';
+import { exportToCSV } from '../../lib/csvExport';
 import { 
   getGarminApiKey, 
   setGarminApiKey, 
@@ -82,7 +72,7 @@ interface SettingsModalProps {
   hrvHistory: HRVMetric[];
   setHrvHistory: (data: HRVMetric[] | ((prev: HRVMetric[]) => HRVMetric[])) => void;
 
-  // AI Props
+  // Persisted map and weather settings (existing AISettings storage contract)
   aiSettings: AISettings;
   updateAiSettings: (updates: Partial<AISettings>) => void;
 
@@ -100,7 +90,7 @@ interface SettingsModalProps {
   setMultisportThresholds?: React.Dispatch<React.SetStateAction<MultisportThresholds>>;
 }
 
-type Tab = 'general' | 'zones' | 'equipment' | 'intelligence' | 'garmin' | 'maintenance' | 'experimental';
+type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance';
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   showSettings,
@@ -185,22 +175,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [showSettings, initialTab]);
 
-  const {
-    availableVoices,
-    isSpeaking: isTestingVoice,
-    speakingMessageId: testingVoiceId,
-    speak: speakTestVoice,
-    stopSpeaking: stopTestVoice,
-  } = useVoiceCoach({
-    preferredVoiceURI: aiSettings.preferredVoiceURI || '',
-    voiceRate: aiSettings.voiceRate ?? 1.0,
-  });
-
-  useEffect(() => {
-    if (!showSettings) {
-      stopTestVoice();
-    }
-  }, [showSettings, stopTestVoice]);
 
   // Garmin Connect Settings State
   const [garminApiKey, setGarminApiKeyState] = useState(() => getGarminApiKey());
@@ -263,184 +237,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return (bike.startingMileage + historicalDist) / 1000; // Return in KM
   };
 
-  // Editable Coach Prompt Presets State
-  const [isCreatingPreset, setIsCreatingPreset] = useState(false);
-  const [newPresetName, setNewPresetName] = useState('');
-  const [isRenamingPreset, setIsRenamingPreset] = useState(false);
-  const [renamePresetValue, setRenamePresetValue] = useState('');
-
-  const activeProvider: AIProvider = aiSettings.provider;
-  const providerDisplayName =
-    activeProvider === 'omlx'
-      ? 'oMLX'
-      : activeProvider === 'apple-fm'
-      ? 'Apple FM'
-      : activeProvider === 'lm-studio'
-      ? 'LM Studio'
-      : activeProvider === 'openai'
-      ? 'OpenAI'
-      : activeProvider.charAt(0).toUpperCase() + activeProvider.slice(1);
-
-  const promptPresets: SystemPromptPreset[] =
-    aiSettings.promptPresets && aiSettings.promptPresets.length > 0
-      ? aiSettings.promptPresets
-      : DEFAULT_PROMPT_PRESETS;
-
-  const activeProviderPrompt =
-    aiSettings.providerPrompts?.[activeProvider] ??
-    aiSettings.systemPrompt ??
-    getDefaultPromptForProvider(activeProvider);
-
-  const activePresetId = aiSettings.activePresetByProvider?.[activeProvider];
-  const selectedPreset =
-    promptPresets.find((p) => p.id === activePresetId) ||
-    promptPresets.find((p) => p.prompt.trim() === activeProviderPrompt.trim()) ||
-    null;
-
-  const isPromptModifiedFromPreset = Boolean(
-    selectedPreset && selectedPreset.prompt !== activeProviderPrompt
-  );
-
-  const isBuiltinPreset = (id: string) =>
-    DEFAULT_PROMPT_PRESETS.some((p) => p.id === id);
-
-  const handlePromptChange = (newPrompt: string) => {
-    updateAiSettings({
-      systemPrompt: newPrompt,
-      providerPrompts: {
-        ...(aiSettings.providerPrompts || {}),
-        [activeProvider]: newPrompt
-      }
-    });
-  };
-
-  const handleSelectPreset = (preset: SystemPromptPreset) => {
-    setIsCreatingPreset(false);
-    setIsRenamingPreset(false);
-    updateAiSettings({
-      systemPrompt: preset.prompt,
-      providerPrompts: {
-        ...(aiSettings.providerPrompts || {}),
-        [activeProvider]: preset.prompt
-      },
-      activePresetByProvider: {
-        ...(aiSettings.activePresetByProvider || {}),
-        [activeProvider]: preset.id
-      }
-    });
-  };
-
-  const handleUpdateSelectedPreset = () => {
-    if (!selectedPreset) return;
-    const updatedPresets = promptPresets.map((p) =>
-      p.id === selectedPreset.id ? { ...p, prompt: activeProviderPrompt } : p
-    );
-    updateAiSettings({
-      promptPresets: updatedPresets
-    });
-  };
-
-  const handleCreatePreset = () => {
-    const trimmedName = newPresetName.trim();
-    if (!trimmedName) return;
-    const newId = `custom-${Date.now()}`;
-    const created: SystemPromptPreset = {
-      id: newId,
-      name: trimmedName,
-      description: `Custom preset (${providerDisplayName})`,
-      prompt: activeProviderPrompt
-    };
-    updateAiSettings({
-      promptPresets: [...promptPresets, created],
-      activePresetByProvider: {
-        ...(aiSettings.activePresetByProvider || {}),
-        [activeProvider]: newId
-      }
-    });
-    setNewPresetName('');
-    setIsCreatingPreset(false);
-  };
-
-  const handleRenameSelectedPreset = () => {
-    const trimmed = renamePresetValue.trim();
-    if (!selectedPreset || !trimmed) return;
-    const updatedPresets = promptPresets.map((p) =>
-      p.id === selectedPreset.id ? { ...p, name: trimmed } : p
-    );
-    updateAiSettings({ promptPresets: updatedPresets });
-    setIsRenamingPreset(false);
-    setRenamePresetValue('');
-  };
-
-  const handleDeleteSelectedPreset = () => {
-    if (!selectedPreset || promptPresets.length <= 1 || isBuiltinPreset(selectedPreset.id)) return;
-    const remaining = promptPresets.filter((p) => p.id !== selectedPreset.id);
-    const fallbackPreset =
-      remaining.find((p) => p.id === getDefaultPresetIdForProvider(activeProvider)) || remaining[0];
-    updateAiSettings({
-      promptPresets: remaining,
-      activePresetByProvider: {
-        ...(aiSettings.activePresetByProvider || {}),
-        [activeProvider]: fallbackPreset.id
-      }
-    });
-  };
-
-  const handleResetProviderPrompt = () => {
-    const defaultPresetId = getDefaultPresetIdForProvider(activeProvider);
-    const factoryPreset = DEFAULT_PROMPT_PRESETS.find((p) => p.id === defaultPresetId);
-    const currentMatchingPreset = promptPresets.find((p) => p.id === defaultPresetId);
-    const targetPrompt =
-      factoryPreset?.prompt || getDefaultPromptForProvider(activeProvider);
-
-    // If user modified a built-in preset, keep their custom preset edits unless they pick Reset;
-    // reset the active provider's prompt to the factory default for this provider.
-    const nextPresets =
-      currentMatchingPreset && factoryPreset && currentMatchingPreset.prompt !== factoryPreset.prompt
-        ? promptPresets
-        : promptPresets;
-
-    setIsCreatingPreset(false);
-    setIsRenamingPreset(false);
-
-    updateAiSettings({
-      promptPresets: nextPresets,
-      systemPrompt: targetPrompt,
-      providerPrompts: {
-        ...(aiSettings.providerPrompts || {}),
-        [activeProvider]: targetPrompt
-      },
-      activePresetByProvider: {
-        ...(aiSettings.activePresetByProvider || {}),
-        [activeProvider]:
-          factoryPreset && currentMatchingPreset?.prompt === factoryPreset.prompt
-            ? defaultPresetId
-            : 'custom'
-      }
-    });
-  };
-
-  const handleRestoreBuiltinPreset = () => {
-    if (!selectedPreset) return;
-    const factoryPreset = DEFAULT_PROMPT_PRESETS.find((p) => p.id === selectedPreset.id);
-    if (!factoryPreset) return;
-    const updatedPresets = promptPresets.map((p) =>
-      p.id === factoryPreset.id ? { ...factoryPreset } : p
-    );
-    updateAiSettings({
-      promptPresets: updatedPresets,
-      systemPrompt: factoryPreset.prompt,
-      providerPrompts: {
-        ...(aiSettings.providerPrompts || {}),
-        [activeProvider]: factoryPreset.prompt
-      }
-    });
-  };
-
-  useEffect(() => {
-    setIsCreatingPreset(false);
-    setIsRenamingPreset(false);
-  }, [activeProvider]);
 
   if (!showSettings) return null;
 
@@ -469,7 +265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Tab Navigation - Aligned to Help Modal Capsule style */}
         <div className="px-6 sm:px-8 py-5 border-b border-app-border bg-app-card/30">
           <ScrollableCapsules className="self-start w-fit">
-            {(['general', 'zones', 'equipment', 'intelligence', 'garmin', 'maintenance', 'experimental'] as const).map((tab) => (
+            {(['general', 'zones', 'equipment', 'garmin', 'maintenance'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -798,6 +594,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   )}
                 </div>
+                {/* External API Keys 
+                    Implementation Note: These keys follow a priority waterfall.
+                    1. Settings Panel (Local Storage)
+                    2. Build-time ENV variables (VITE_*)
+                */}
+                <div className="space-y-6 pt-4 border-t border-app-border/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Globe className="w-4 h-4 text-orange-500" />
+                    <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">Maps & Weather</h3>
+                  </div>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Google Maps API Key</label>
+                      <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
+                        <Globe className="w-4 h-4 text-orange-500" />
+                        <input 
+                          type="password" 
+                          placeholder="VITE_GOOGLE_MAPS_API_KEY fallback..."
+                          value={aiSettings.googleMapsApiKey || ''} 
+                          onChange={(e) => updateAiSettings({ googleMapsApiKey: e.target.value })}
+                          className="bg-transparent w-full text-sm font-bold focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                     <div className="space-y-2">
+                      <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">OpenWeatherMap API Key</label>
+                      <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
+                        <Plus className="w-4 h-4 text-orange-500" />
+                        <input 
+                          type="password" 
+                          placeholder="VITE_OPENWEATHERMAP_API_KEY fallback..."
+                          value={aiSettings.openWeatherMapApiKey || ''} 
+                          onChange={(e) => updateAiSettings({ openWeatherMapApiKey: e.target.value })}
+                          className="bg-transparent w-full text-sm font-bold focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-app-muted font-medium ml-1">
+                    These keys prioritize the Settings Panel (Local Storage). If empty, the app falls back to build-time environment variables defined in your .env or the Vercel dashboard.
+                  </p>
+                </div>
               </motion.div>
             )}
 
@@ -1081,912 +919,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </div>
                   ))}
-                </div>
-              </motion.div>
-            )}
-            {activeTab === 'intelligence' && (
-              <motion.div
-                key="intelligence"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-8"
-              >
-                <div className="flex flex-col gap-6">
-                  {/* Provider Selection */}
-                  <div className="space-y-4">
-                    <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">AI Provider</label>
-                    <ScrollableCapsules>
-                      {(['gemini', 'openai', 'anthropic', 'groq', 'ollama', 'lm-studio', 'omlx', 'apple-fm'] as const).map(p => (
-                        <button
-                           key={p}
-                           onClick={() => updateAiSettings({ provider: p })}
-                           className={cn(
-                             "px-6 py-2.5 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0",
-                             aiSettings.provider === p ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" : "text-app-muted hover:text-app-text"
-                           )}
-                         >
-                           {p === 'gemini' && <Globe className="w-3.5 h-3.5" />}
-                           {p === 'openai' && <Sparkles className="w-3.5 h-3.5" />}
-                           {p === 'anthropic' && <Brain className="w-3.5 h-3.5" />}
-                           {p === 'groq' && <Zap className="w-3.5 h-3.5" />}
-                           {p === 'ollama' && <Cpu className="w-3.5 h-3.5" />}
-                           {p === 'lm-studio' && <Brain className="w-3.5 h-3.5" />}
-                           {p === 'omlx' && <Cpu className="w-3.5 h-3.5" />}
-                           {p === 'apple-fm' && <Sparkles className="w-3.5 h-3.5" />}
-                           <span>{p === 'omlx' ? 'oMLX' : p === 'apple-fm' ? 'Apple FM' : p.replace('-', ' ')}</span>
-                         </button>
-                      ))}
-                    </ScrollableCapsules>
-                  </div>
-
-                  {/* Cloud API Key Settings */}
-                  {['gemini', 'openai', 'anthropic', 'groq'].includes(aiSettings.provider) && (
-                    <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                      <div className="space-y-2">
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">
-                          {aiSettings.provider.toUpperCase()} API Key
-                        </label>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Key className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="password" 
-                            placeholder={`Enter ${aiSettings.provider} key...`}
-                            value={
-                              aiSettings.provider === 'gemini' ? aiSettings.geminiApiKey :
-                              aiSettings.provider === 'openai' ? aiSettings.openaiApiKey :
-                              aiSettings.provider === 'anthropic' ? aiSettings.anthropicApiKey :
-                              aiSettings.groqApiKey
-                            } 
-                            onChange={(e) => {
-                              const key = e.target.value;
-                              if (aiSettings.provider === 'gemini') updateAiSettings({ geminiApiKey: key });
-                              else if (aiSettings.provider === 'openai') updateAiSettings({ openaiApiKey: key });
-                              else if (aiSettings.provider === 'anthropic') updateAiSettings({ anthropicApiKey: key });
-                              else updateAiSettings({ groqApiKey: key });
-                            }}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Model Name</label>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Brain className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="text" 
-                            placeholder={
-                              aiSettings.provider === 'gemini' ? "gemini-3.8-flash" :
-                              aiSettings.provider === 'openai' ? "gpt-4o" : 
-                              aiSettings.provider === 'anthropic' ? "claude-3-5-sonnet-20240620" :
-                              "llama-3.3-70b-versatile"
-                            }
-                            value={
-                              aiSettings.provider === 'gemini' ? aiSettings.geminiModel :
-                              aiSettings.provider === 'openai' ? aiSettings.openaiModel :
-                              aiSettings.provider === 'anthropic' ? aiSettings.anthropicModel :
-                              aiSettings.groqModel
-                            } 
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (aiSettings.provider === 'gemini') updateAiSettings({ geminiModel: val });
-                              else if (aiSettings.provider === 'openai') updateAiSettings({ openaiModel: val });
-                              else if (aiSettings.provider === 'anthropic') updateAiSettings({ anthropicModel: val });
-                              else updateAiSettings({ groqModel: val });
-                            }}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-app-muted font-medium ml-1">Private tokens used to communicate directly with AI vendors over HTTPS.</p>
-                    </div>
-                  )}
-
-                  {/* Local Server Settings */}
-                  {['ollama', 'lm-studio', 'omlx', 'apple-fm'].includes(aiSettings.provider) && (
-                    <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                      {aiSettings.provider === 'apple-fm' && (
-                        <div className="bg-app-bg/50 border border-app-border rounded-2xl p-4 sm:p-5 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold uppercase tracking-widest text-orange-500">
-                              Mac-Only Feature • macOS 27+ Apple Silicon
-                            </span>
-                            <span className="text-[10px] font-mono text-app-muted">
-                              fm serve → 127.0.0.1:1976
-                            </span>
-                          </div>
-                          <p className="text-xs text-app-text/90 leading-relaxed">
-                            Connects Velo Coach to Apple&apos;s built-in Foundation Models CLI (<code className="font-mono text-orange-400">fm serve</code>). Choose <span className="font-bold">system</span> for 100% offline on-device coaching (~4K context with automatic Compact Context Mode; pair with <span className="font-semibold">Local Analyst (8GB)</span>) or <span className="font-bold">pcc</span> for Apple Private Cloud Compute (~32K full-context window; pair with <span className="font-semibold">Cloud Senior Coach</span>).
-                          </p>
-                          <div className="text-[10px] text-app-muted leading-relaxed space-y-1">
-                            <p>
-                              <strong className="text-app-text">Quick Start:</strong> Open Terminal on your Mac, run <code className="font-mono text-app-text">fm serve</code> (check models with <code className="font-mono text-app-text">fm models</code>), then use the VeloAnalytics macOS Desktop app—which routes loopback calls through Rust without browser cross-site blocks.
-                            </p>
-                            <p>
-                              <strong className="text-app-text">Note:</strong> When <code className="font-mono text-app-text">system</code> is selected, Velo Coach automatically compacts JSON telemetry (3-day wellness slice, 5 recent rides, full 7d/28d totals, and a 4-message sliding window) to fit inside 4,096 tokens. Siri/Shortcuts below delivers fast fixed lookups from <code className="font-mono text-app-text">siri_snapshot.json</code>.
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between ml-1">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold">Local Server URL</label>
-                          <button 
-                            onClick={() => {
-                              if (aiSettings.provider === 'ollama') {
-                                updateAiSettings({ 
-                                  ollamaUrl: 'http://127.0.0.1:11434',
-                                  ollamaModel: 'gemma3:4b'
-                                });
-                              } else if (aiSettings.provider === 'omlx') {
-                                updateAiSettings({
-                                  omlxUrl: 'http://127.0.0.1:8000',
-                                  omlxModel: 'mlx-community/gemma-3-4b-it-4bit',
-                                  omlxApiKey: ''
-                                });
-                              } else if (aiSettings.provider === 'apple-fm') {
-                                updateAiSettings({
-                                  appleFmUrl: 'http://127.0.0.1:1976',
-                                  appleFmModel: 'system'
-                                });
-                              } else {
-                                updateAiSettings({ 
-                                  lmStudioUrl: 'http://127.0.0.1:1234',
-                                  lmStudioModel: 'phi-4-mini-instruct'
-                                });
-                              }
-                            }}
-                            className="text-[9px] text-orange-500 hover:text-orange-600 font-bold uppercase tracking-widest transition-colors"
-                          >
-                            Reset Default
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Globe className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="text" 
-                            placeholder={
-                              aiSettings.provider === 'ollama' ? "http://127.0.0.1:11434" :
-                              aiSettings.provider === 'omlx' ? "http://127.0.0.1:8000" :
-                              aiSettings.provider === 'apple-fm' ? "http://127.0.0.1:1976" :
-                              "http://127.0.0.1:1234"
-                            }
-                            value={
-                              aiSettings.provider === 'ollama' ? aiSettings.ollamaUrl :
-                              aiSettings.provider === 'omlx' ? (aiSettings.omlxUrl ?? 'http://127.0.0.1:8000') :
-                              aiSettings.provider === 'apple-fm' ? (aiSettings.appleFmUrl ?? 'http://127.0.0.1:1976') :
-                              aiSettings.lmStudioUrl
-                            } 
-                            onChange={(e) => {
-                              if (aiSettings.provider === 'ollama') updateAiSettings({ ollamaUrl: e.target.value });
-                              else if (aiSettings.provider === 'omlx') updateAiSettings({ omlxUrl: e.target.value });
-                              else if (aiSettings.provider === 'apple-fm') updateAiSettings({ appleFmUrl: e.target.value });
-                              else updateAiSettings({ lmStudioUrl: e.target.value });
-                            }}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                        <p className="text-[10px] text-app-muted font-medium ml-1">
-                          {aiSettings.provider === 'omlx'
-                            ? 'Apple Silicon MLX local inference server with continuous KV prefix caching and live token streaming.'
-                            : aiSettings.provider === 'apple-fm'
-                            ? 'Default port 1976 for macOS fm serve. Native Tauri desktop builds bypass browser cross-site blocks automatically; web browsers require a local CORS-stripping reverse proxy.'
-                            : 'Private connection to your local machine hardware with live token streaming.'}
-                        </p>
-                      </div>
-
-                      {aiSettings.provider === 'apple-fm' && (
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">
-                            Apple FM Target
-                          </label>
-                          <div className="inline-flex bg-app-bg/50 p-1 rounded-full border border-app-border gap-1">
-                            {([
-                              { id: 'system', label: 'system (On-Device)' },
-                              { id: 'pcc', label: 'pcc (Apple Cloud)' }
-                            ] as const).map((target) => {
-                              const currentModel = (aiSettings.appleFmModel ?? 'system').trim();
-                              const isActive = currentModel === target.id;
-                              return (
-                                <button
-                                  key={target.id}
-                                  type="button"
-                                  onClick={() => updateAiSettings({ appleFmModel: target.id })}
-                                  className={cn(
-                                    "px-4 py-2 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all whitespace-nowrap",
-                                    isActive
-                                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                      : "text-app-muted hover:text-app-text"
-                                  )}
-                                >
-                                  {target.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between ml-1">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold">Local Model ID</label>
-                          <button 
-                            onClick={() => {
-                              if (aiSettings.provider === 'ollama') {
-                                updateAiSettings({ 
-                                  ollamaUrl: 'http://127.0.0.1:11434',
-                                  ollamaModel: 'gemma3:4b'
-                                });
-                              } else if (aiSettings.provider === 'omlx') {
-                                updateAiSettings({
-                                  omlxUrl: 'http://127.0.0.1:8000',
-                                  omlxModel: 'mlx-community/gemma-3-4b-it-4bit',
-                                  omlxApiKey: ''
-                                });
-                              } else if (aiSettings.provider === 'apple-fm') {
-                                updateAiSettings({
-                                  appleFmUrl: 'http://127.0.0.1:1976',
-                                  appleFmModel: 'system'
-                                });
-                              } else {
-                                updateAiSettings({ 
-                                  lmStudioUrl: 'http://127.0.0.1:1234',
-                                  lmStudioModel: 'phi-4-mini-instruct'
-                                });
-                              }
-                            }}
-                            className="text-[9px] text-orange-500 hover:text-orange-600 font-bold uppercase tracking-widest transition-colors"
-                          >
-                            Reset Default
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Cpu className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="text" 
-                            placeholder={
-                              aiSettings.provider === 'ollama' ? "gemma3:4b" :
-                              aiSettings.provider === 'omlx' ? "mlx-community/gemma-3-4b-it-4bit" :
-                              aiSettings.provider === 'apple-fm' ? "system" :
-                              "phi-4-mini-instruct"
-                            }
-                            value={
-                              aiSettings.provider === 'ollama' ? aiSettings.ollamaModel :
-                              aiSettings.provider === 'omlx' ? (aiSettings.omlxModel ?? 'mlx-community/gemma-3-4b-it-4bit') :
-                              aiSettings.provider === 'apple-fm' ? (aiSettings.appleFmModel ?? 'system') :
-                              aiSettings.lmStudioModel
-                            } 
-                            onChange={(e) => {
-                              if (aiSettings.provider === 'ollama') updateAiSettings({ ollamaModel: e.target.value });
-                              else if (aiSettings.provider === 'omlx') updateAiSettings({ omlxModel: e.target.value });
-                              else if (aiSettings.provider === 'apple-fm') updateAiSettings({ appleFmModel: e.target.value });
-                              else updateAiSettings({ lmStudioModel: e.target.value });
-                            }}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      {aiSettings.provider === 'omlx' && (
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">oMLX API Key (Optional)</label>
-                          <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                            <Key className="w-4 h-4 text-orange-500" />
-                            <input
-                              type="password"
-                              placeholder="Leave blank if oMLX server auth is disabled..."
-                              value={aiSettings.omlxApiKey || ''}
-                              onChange={(e) => updateAiSettings({ omlxApiKey: e.target.value })}
-                              className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                            />
-                          </div>
-                          <p className="text-[10px] text-app-muted font-medium ml-1">
-                            Works offline in Tauri desktop or local dev; if calling from an HTTPS browser deployment, ensure CORS is enabled in oMLX.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Multisport Coaching Context */}
-                  {(() => {
-                    const coaching = aiSettings.multisportCoaching || DEFAULT_MULTISPORT_COACHING_CONTEXT;
-                    const activeSports = coaching.primarySports?.length
-                      ? coaching.primarySports
-                      : DEFAULT_MULTISPORT_COACHING_CONTEXT.primarySports;
-                    const activeStrengthMeta = getStrengthGoalMeta(coaching.strengthGoal);
-                    const activePhaseMeta = getTrainingPhaseMeta(coaching.trainingPhase);
-
-                    const updateCoaching = (patch: Partial<typeof coaching>) => {
-                      updateAiSettings({
-                        multisportCoaching: {
-                          ...coaching,
-                          primarySports: activeSports,
-                          ...patch,
-                        },
-                      });
-                    };
-
-                    const togglePrimarySport = (sport: SportCategory) => {
-                      const exists = activeSports.includes(sport);
-                      if (exists && activeSports.length <= 1) return;
-                      const nextSports = exists
-                        ? activeSports.filter((s) => s !== sport)
-                        : ALL_SPORTS_ORDER.filter((s) => s === sport || activeSports.includes(s));
-                      updateCoaching({ primarySports: nextSports });
-                    };
-
-                    return (
-                      <div className="p-5 sm:p-6 rounded-3xl bg-app-bg/40 border border-app-border space-y-5">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">
-                              Multisport Coaching Context
-                            </h3>
-                            <p className="text-[10px] text-app-muted mt-0.5 leading-relaxed">
-                              Injected automatically into every local &amp; cloud Coach query so AI understands your sports, why you lift, and your current season phase.
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Active Disciplines */}
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold block">
-                            Primary Training Disciplines
-                          </label>
-                          <ScrollableCapsules>
-                            {ALL_SPORTS_ORDER.map((sport) => {
-                              const meta = SPORT_CONFIG[sport];
-                              const isSelected = activeSports.includes(sport);
-                              return (
-                                <button
-                                  key={sport}
-                                  type="button"
-                                  onClick={() => togglePrimarySport(sport)}
-                                  className={cn(
-                                    "flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer",
-                                    isSelected
-                                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                      : "text-app-muted hover:text-app-text"
-                                  )}
-                                >
-                                  {!isSelected && (
-                                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.color }} />
-                                  )}
-                                  <span>{meta.shortLabel}</span>
-                                </button>
-                              );
-                            })}
-                          </ScrollableCapsules>
-                        </div>
-
-                        {/* Strength Purpose */}
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold block">
-                            Purpose of Strength Training
-                          </label>
-                          <ScrollableCapsules>
-                            {STRENGTH_GOAL_OPTIONS.map((opt) => {
-                              const active = coaching.strengthGoal === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => updateCoaching({ strengthGoal: opt.id })}
-                                  title={opt.label}
-                                  className={cn(
-                                    "px-3.5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer",
-                                    active
-                                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                      : "text-app-muted hover:text-app-text"
-                                  )}
-                                >
-                                  {opt.shortLabel}
-                                </button>
-                              );
-                            })}
-                          </ScrollableCapsules>
-                          <p className="text-[10px] text-app-muted leading-relaxed pl-1">
-                            <span className="font-bold text-app-text">{activeStrengthMeta.label}:</span> {activeStrengthMeta.compactHint}
-                          </p>
-                        </div>
-
-                        {/* Training Phase */}
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold block">
-                            Current Training Phase
-                          </label>
-                          <ScrollableCapsules>
-                            {TRAINING_PHASE_OPTIONS.map((opt) => {
-                              const active = coaching.trainingPhase === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => updateCoaching({ trainingPhase: opt.id })}
-                                  title={opt.label}
-                                  className={cn(
-                                    "px-3.5 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer",
-                                    active
-                                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                      : "text-app-muted hover:text-app-text"
-                                  )}
-                                >
-                                  {opt.shortLabel}
-                                </button>
-                              );
-                            })}
-                          </ScrollableCapsules>
-                          <p className="text-[10px] text-app-muted leading-relaxed pl-1">
-                            <span className="font-bold text-app-text">{activePhaseMeta.label}:</span> {activePhaseMeta.description}
-                          </p>
-                        </div>
-
-                        {/* Athlete Goals / Notes */}
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold block">
-                            Athlete Goals &amp; Sport Context Notes (Optional)
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={coaching.athleteNotes || ''}
-                            onChange={(e) => updateCoaching({ athleteNotes: e.target.value })}
-                            placeholder="e.g. Winter skate/classic XC skiing + summer gravel cycling; gym 2x/week for double-poling power, hip stability, and bone resilience without trashing key endurance intervals."
-                            className="w-full bg-app-bg/60 border border-app-border rounded-2xl px-4 py-3 text-xs text-app-text focus:outline-none focus:border-orange-500/50 resize-y min-h-[64px] leading-relaxed"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* System Prompt (Per-Provider + User-Editable Presets) */}
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 ml-1">
-                      <div className="flex items-center gap-2">
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold">
-                          Coach Persona — {providerDisplayName}
-                        </label>
-                        <span className="text-[9px] text-app-muted uppercase tracking-wider font-bold opacity-75">
-                          (Per-Provider)
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleResetProviderPrompt}
-                        className="text-[9px] text-orange-500 hover:text-orange-600 font-bold uppercase tracking-widest transition-colors"
-                        title={`Reset ${providerDisplayName} prompt to recommended default`}
-                      >
-                        Reset Default
-                      </button>
-                    </div>
-
-                    {/* Editable Preset Capsule Bar */}
-                    <ScrollableCapsules innerClassName="items-center">
-                      {promptPresets.map((preset) => {
-                        const isActive = selectedPreset?.id === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => handleSelectPreset(preset)}
-                            title={preset.description || preset.name}
-                            className={cn(
-                              "px-4 py-2 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0",
-                              isActive
-                                ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                : "text-app-muted hover:text-app-text"
-                            )}
-                          >
-                            <span>{preset.name}</span>
-                            {isActive && isPromptModifiedFromPreset && (
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-black/75"
-                                title="Edited for this provider (not yet saved back to preset)"
-                              />
-                            )}
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsRenamingPreset(false);
-                          setNewPresetName('');
-                          setIsCreatingPreset(true);
-                        }}
-                        className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest rounded-full text-orange-500 hover:text-orange-400 transition-all flex items-center gap-1 whitespace-nowrap shrink-0"
-                        title="Save the current prompt text as a new editable preset"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Save As</span>
-                      </button>
-                    </ScrollableCapsules>
-
-                    {/* Inline Save-As / Rename Bar */}
-                    {isCreatingPreset && (
-                      <div className="flex flex-wrap items-center gap-2 bg-app-bg/50 border border-orange-500/40 rounded-full px-4 py-2">
-                        <input
-                          type="text"
-                          value={newPresetName}
-                          onChange={(e) => setNewPresetName(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleCreatePreset();
-                            if (e.key === 'Escape') setIsCreatingPreset(false);
-                          }}
-                          placeholder="New preset name (e.g., Qwen3 8GB Race)..."
-                          className="bg-transparent flex-1 min-w-[160px] text-xs font-bold focus:outline-none"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={handleCreatePreset}
-                          disabled={!newPresetName.trim()}
-                          className="px-3.5 py-1.5 rounded-full bg-orange-500 text-black text-[10px] font-bold uppercase tracking-widest disabled:opacity-40"
-                        >
-                          Save Preset
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsCreatingPreset(false)}
-                          className="px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-app-muted hover:text-app-text"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-
-                    {isRenamingPreset && selectedPreset && (
-                      <div className="flex flex-wrap items-center gap-2 bg-app-bg/50 border border-orange-500/40 rounded-full px-4 py-2">
-                        <input
-                          type="text"
-                          value={renamePresetValue}
-                          onChange={(e) => setRenamePresetValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleRenameSelectedPreset();
-                            if (e.key === 'Escape') setIsRenamingPreset(false);
-                          }}
-                          placeholder="Preset name..."
-                          className="bg-transparent flex-1 min-w-[160px] text-xs font-bold focus:outline-none"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={handleRenameSelectedPreset}
-                          disabled={!renamePresetValue.trim()}
-                          className="px-3.5 py-1.5 rounded-full bg-orange-500 text-black text-[10px] font-bold uppercase tracking-widest disabled:opacity-40"
-                        >
-                          Save Name
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsRenamingPreset(false)}
-                          className="px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-app-muted hover:text-app-text"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Active Preset Toolbar (Only shown cleanly as a slim action row) */}
-                    {selectedPreset && !isCreatingPreset && !isRenamingPreset && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-[10px]">
-                        <span className="text-app-muted font-medium">
-                          {isPromptModifiedFromPreset
-                            ? `Edited from "${selectedPreset.name}" — active for ${providerDisplayName}.`
-                            : selectedPreset.description || `Using "${selectedPreset.name}" preset for ${providerDisplayName}.`}
-                        </span>
-                        <div className="flex items-center gap-3 shrink-0">
-                          {isPromptModifiedFromPreset && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={handleUpdateSelectedPreset}
-                                className="inline-flex items-center gap-1 text-orange-500 hover:text-orange-400 font-bold uppercase tracking-widest transition-colors"
-                                title={`Overwrite "${selectedPreset.name}" preset with these edits`}
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Update Preset</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleSelectPreset(selectedPreset)}
-                                className="text-app-muted hover:text-app-text font-bold uppercase tracking-widest transition-colors"
-                              >
-                                Revert
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRenamePresetValue(selectedPreset.name);
-                              setIsRenamingPreset(true);
-                            }}
-                            className="text-app-muted hover:text-app-text font-bold uppercase tracking-widest transition-colors"
-                          >
-                            Rename
-                          </button>
-                          {isBuiltinPreset(selectedPreset.id) &&
-                            DEFAULT_PROMPT_PRESETS.find((p) => p.id === selectedPreset.id)?.prompt !== selectedPreset.prompt && (
-                              <button
-                                type="button"
-                                onClick={handleRestoreBuiltinPreset}
-                                className="inline-flex items-center gap-1 text-app-muted hover:text-orange-500 font-bold uppercase tracking-widest transition-colors"
-                                title="Restore built-in preset original text"
-                              >
-                                <RefreshCw className="w-3 h-3" />
-                                <span>Restore</span>
-                              </button>
-                            )}
-                          {!isBuiltinPreset(selectedPreset.id) && promptPresets.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={handleDeleteSelectedPreset}
-                              className="inline-flex items-center gap-1 text-red-400 hover:text-red-500 font-bold uppercase tracking-widest transition-colors"
-                              title="Delete custom preset"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Delete</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex gap-3 bg-app-bg/50 border border-app-border rounded-3xl px-5 py-4 focus-within:border-orange-500/50 transition-colors">
-                      <MessageSquare className="w-4 h-4 text-orange-500 shrink-0 mt-1" />
-                      <textarea 
-                        rows={12}
-                        value={activeProviderPrompt} 
-                        onChange={(e) => handlePromptChange(e.target.value)}
-                        className="bg-transparent w-full text-sm font-medium focus:outline-none resize-y min-h-[260px] leading-relaxed custom-scrollbar"
-                        placeholder={`Define how Velo Coach responds when using ${providerDisplayName}...`}
-                      />
-                    </div>
-                    <p className="text-[10px] text-app-muted font-medium ml-1">
-                      Saved independently per AI provider and included in Config JSON backups. Edit any preset freely or save your own for specific local/cloud models.
-                    </p>
-                  </div>
-
-                  {/* Wellness Context Window */}
-                  <div className="space-y-4">
-                    <div className="flex flex-col gap-1 ml-1">
-                      <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold">Wellness Context Window</label>
-                      <p className="text-[9px] text-app-muted font-medium uppercase tracking-tight">Number of days of Sleep and HRV data sent to the Coach</p>
-                    </div>
-                    <div className="flex bg-app-bg/50 p-1 rounded-full border border-app-border w-fit">
-                      {[7, 14, 21, 28].map((days) => (
-                        <button
-                          key={days}
-                          onClick={() => updateAiSettings({ wellnessContextDays: days })}
-                          className={cn(
-                            "px-6 py-2 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all",
-                            (aiSettings.wellnessContextDays || 7) === days 
-                              ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                              : "text-app-muted hover:text-app-text"
-                          )}
-                        >
-                          {days} Days
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* External API Keys 
-                      Implementation Note: These keys follow a priority waterfall.
-                      1. Settings Panel (Local Storage)
-                      2. Build-time ENV variables (VITE_*)
-                  */}
-                  <div className="space-y-6 pt-4 border-t border-app-border/30">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Globe className="w-4 h-4 text-orange-500" />
-                      <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">External Infrastructure</h3>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Google Maps API Key</label>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Globe className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="password" 
-                            placeholder="VITE_GOOGLE_MAPS_API_KEY fallback..."
-                            value={aiSettings.googleMapsApiKey || ''} 
-                            onChange={(e) => updateAiSettings({ googleMapsApiKey: e.target.value })}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">OpenWeatherMap API Key</label>
-                        <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                          <Plus className="w-4 h-4 text-orange-500" />
-                          <input 
-                            type="password" 
-                            placeholder="VITE_OPENWEATHERMAP_API_KEY fallback..."
-                            value={aiSettings.openWeatherMapApiKey || ''} 
-                            onChange={(e) => updateAiSettings({ openWeatherMapApiKey: e.target.value })}
-                            className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-app-muted font-medium ml-1">
-                      These keys prioritize the Settings Panel (Local Storage). If empty, the app falls back to build-time environment variables defined in your .env or the Vercel dashboard.
-                    </p>
-                  </div>
-
-                  {/* Voice & Verbal Interaction Section */}
-                  <div className="space-y-4 pt-4 border-t border-app-border/30">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Volume2 className="w-4 h-4 text-orange-500" />
-                        <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">Voice & Verbal Interaction</h3>
-                      </div>
-                      <span className="text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                        Speech-to-Text • Text-to-Speech
-                      </span>
-                    </div>
-
-                    <div className="p-5 rounded-3xl bg-app-bg/30 border border-app-border space-y-5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-bold text-app-text">Auto-Speak Verbal Insights</p>
-                          <p className="text-[11px] text-app-muted leading-relaxed">
-                            Automatically read coach clinical responses aloud using synthesized voice when received.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => updateAiSettings({ autoSpeakResponses: !aiSettings.autoSpeakResponses })}
-                          className={cn(
-                            "w-12 h-6 rounded-full transition-colors relative border border-app-border shrink-0 ml-4",
-                            aiSettings.autoSpeakResponses ? "bg-orange-500 border-orange-500" : "bg-app-bg/50"
-                          )}
-                          title={aiSettings.autoSpeakResponses ? "Disable Auto-Speak" : "Enable Auto-Speak"}
-                        >
-                          <div className={cn(
-                            "w-4 h-4 rounded-full bg-white transition-transform absolute top-0.5",
-                            aiSettings.autoSpeakResponses ? "right-1" : "left-1"
-                          )} />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-app-border/40 items-end">
-                        <div className="md:col-span-2 space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">
-                            Coach Voice
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <select
-                              value={aiSettings.preferredVoiceURI || ''}
-                              onChange={(e) => {
-                                stopTestVoice();
-                                updateAiSettings({ preferredVoiceURI: e.target.value });
-                              }}
-                              className="flex-1 bg-app-bg/60 border border-app-border rounded-full px-4 py-2.5 text-xs font-semibold text-app-text focus:outline-none focus:border-orange-500/60 truncate"
-                            >
-                              <option value="">
-                                Auto (Best Available{availableVoices[0] ? ` · ${availableVoices[0].name}` : ''})
-                              </option>
-                              {availableVoices.map((v) => (
-                                <option key={v.uri} value={v.uri}>
-                                  {v.name} ({v.qualityLabel} · {v.lang})
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (isTestingVoice && testingVoiceId === 'settings-voice-test') {
-                                  stopTestVoice();
-                                } else {
-                                  speakTestVoice(
-                                    'Resting heart rate is 48 beats per minute, Fitness is 72, and X-Power reached 265 Watts.',
-                                    'settings-voice-test',
-                                    {
-                                      voiceURI: aiSettings.preferredVoiceURI || '',
-                                      rate: aiSettings.voiceRate ?? 1.0,
-                                    }
-                                  );
-                                }
-                              }}
-                              className={cn(
-                                "px-4 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all flex items-center gap-1.5 shrink-0 cursor-pointer border",
-                                isTestingVoice && testingVoiceId === 'settings-voice-test'
-                                  ? "bg-orange-500 text-black border-orange-500 shadow-lg shadow-orange-500/20"
-                                  : "bg-app-bg/60 border-app-border text-app-text hover:border-orange-500/40 hover:text-orange-500"
-                              )}
-                              title={isTestingVoice ? "Stop voice preview" : "Preview selected coach voice"}
-                            >
-                              {isTestingVoice && testingVoiceId === 'settings-voice-test' ? (
-                                <>
-                                  <Square className="w-3 h-3 fill-current" />
-                                  <span>Stop</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="w-3 h-3 fill-current" />
-                                  <span>Test</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">
-                            Speech Speed
-                          </label>
-                          <div className="flex bg-app-bg/50 p-1 rounded-full border border-app-border">
-                            {[
-                              { value: 0.9, label: '0.9x' },
-                              { value: 1.0, label: '1.0x' },
-                              { value: 1.1, label: '1.1x' },
-                            ].map((opt) => {
-                              const currentRate = aiSettings.voiceRate ?? 1.0;
-                              const isActive = Math.abs(currentRate - opt.value) < 0.03;
-                              return (
-                                <button
-                                  key={opt.label}
-                                  type="button"
-                                  onClick={() => updateAiSettings({ voiceRate: opt.value })}
-                                  className={cn(
-                                    "flex-1 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer tabular-nums",
-                                    isActive
-                                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                                      : "text-app-muted hover:text-app-text"
-                                  )}
-                                >
-                                  {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-
-                      <p className="text-[10px] text-app-muted font-medium">
-                        Uses clean native macOS speech in VeloAnalytics Desktop (bypassing WebKit resampling) and pinned high-quality voices in Web browsers at natural 1.0x timing.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Apple Intelligence & Siri Section */}
-                  <div className="space-y-4 pt-4 border-t border-app-border/30">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-orange-500" />
-                        <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">Apple Intelligence & Siri (macOS)</h3>
-                      </div>
-                      <span className="text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                        Siri • Type-to-Siri • Spotlight
-                      </span>
-                    </div>
-
-                    <div className="p-5 rounded-3xl bg-app-bg/30 border border-app-border space-y-4">
-                      <p className="text-xs text-app-muted leading-relaxed">
-                        Access your Velo Readiness, Form (SB), and AI Coaching assistant directly through macOS Siri, Type-to-Siri, Spotlight search (<kbd className="px-1.5 py-0.5 rounded bg-app-card border border-app-border text-[10px]">⌘ Space</kbd>), or the Apple Shortcuts app.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          onClick={() => {
-                            window.dispatchEvent(new CustomEvent('open-siri-modal'));
-                          }}
-                          className="flex items-center gap-2 py-2 px-5 rounded-full bg-orange-500 hover:bg-orange-600 text-black text-[10px] font-bold uppercase tracking-widest transition-all shadow-md shadow-orange-500/20"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>View Siri Setup & Shortcuts</span>
-                        </button>
-                        <span className="text-[10px] text-app-muted font-medium">
-                          Works in Safari, Chrome & Tauri Desktop
-                        </span>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </motion.div>
             )}
@@ -2294,7 +1226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="flex flex-col gap-2">
                     <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-app-muted">Wellness Data (Garmin Exports)</h3>
                     <p className="text-[11px] text-app-muted leading-relaxed">
-                      Import your Sleep and HRV CSV exports from Garmin Connect. These files provide recovery context for your coaching analysis.
+                      Import your Sleep and HRV CSV exports from Garmin Connect, or export the locally stored wellness records. Wellness analysis panels are not available in this fork.
                     </p>
                   </div>
 
@@ -2457,6 +1389,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </div>
                   </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button type="button" disabled={sleepHistory.length === 0} onClick={() => exportSleepToCSV(sleepHistory)} className="bg-app-card border border-app-border px-4 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest disabled:opacity-50">
+                      Export Sleep CSV
+                    </button>
+                    <button type="button" disabled={hrvHistory.length === 0} onClick={() => exportHRVToCSV(hrvHistory)} className="bg-app-card border border-app-border px-4 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest disabled:opacity-50">
+                      Export HRV CSV
+                    </button>
+                    <button type="button" disabled={sleepHistory.length === 0} onClick={async () => {
+                      const exportData = [...sleepHistory]
+                        .sort((a, b) => b.date.localeCompare(a.date))
+                        .map(d => ({
+                          Date: d.date,
+                          'PulseOX (%)': d.pulseOx,
+                          'Respiration (BPM)': d.respiration
+                        }));
+                      await exportToCSV(exportData, `Velo_HealthData_${new Date().getTime()}.csv`);
+                    }} className="bg-app-card border border-app-border px-4 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest disabled:opacity-50">
+                      Export Health CSV
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-6">
@@ -2586,87 +1538,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </motion.div>
             )}
 
-            {activeTab === 'experimental' && (
-              <motion.div
-                key="experimental"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-8"
-              >
-                <div className="flex flex-col gap-2 px-2">
-                  <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-app-muted">Laboratory Settings</h3>
-                  <p className="text-[11px] text-app-muted leading-relaxed">
-                    Test cutting-edge features that are currently in development. These algorithms are hypothesized abstractions and may change frequently.
-                  </p>
-                </div>
-
-                <div className="space-y-6 bg-app-bg/30 border border-app-border rounded-3xl p-6 sm:p-8">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 rounded-2xl bg-orange-500/10 flex items-center justify-center">
-                      <FlaskConical className="w-5 h-5 text-orange-500" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold tracking-tight text-app-text">Custom Velo Readiness</h3>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500/80">Experimental Algorithm</p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div className="bg-app-card/50 border border-app-border/50 rounded-2xl p-5 space-y-4">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-app-text">Enable Hypothesized Weights</span>
-                          <p className="text-[9px] text-app-muted font-medium mt-1 uppercase tracking-tight max-w-[400px] leading-relaxed">
-                            Uses Pillar Suppression logic: (Base * 0.30) + (Base * 0.70 * SuppressionRatio). One "Red" metric suppresses the score without completely zeroing it out.
-                          </p>
-                        </div>
-                        <button 
-                          onClick={() => updateAiSettings({ useExperimentalReadiness: !aiSettings.useExperimentalReadiness })}
-                          className={cn(
-                            "w-10 h-5 rounded-full transition-all relative shrink-0",
-                            aiSettings.useExperimentalReadiness ? "bg-orange-500" : "bg-app-border"
-                          )}
-                        >
-                          <div className={cn(
-                            "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all",
-                            aiSettings.useExperimentalReadiness ? "left-5.5" : "left-0.5"
-                          )} />
-                        </button>
-                      </div>
-                      
-                      <div className="pt-4 border-t border-app-border/30">
-                        <h4 className="text-[9px] font-bold uppercase tracking-widest text-app-muted mb-3">Formula Components</h4>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-app-muted uppercase font-bold">Sleep</span>
-                            <span className="text-xs font-bold text-app-text">35%</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-app-muted uppercase font-bold">Recovery</span>
-                            <span className="text-xs font-bold text-app-text">25%</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-app-muted uppercase font-bold">HRV</span>
-                            <span className="text-xs font-bold text-app-text">20%</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-app-muted uppercase font-bold">Load</span>
-                            <span className="text-xs font-bold text-app-text">20%</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-orange-500/5 border border-orange-500/10">
-                      <p className="text-[10px] text-orange-500/80 font-medium leading-relaxed italic">
-                        "This algorithm prioritizes recovery constraints and physiological suppression (HRV) over raw sleep duration. High training load is treated as a negative for readiness."
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
           </AnimatePresence>
         </ScrollableBody>
         

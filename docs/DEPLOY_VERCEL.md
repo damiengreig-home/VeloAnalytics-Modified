@@ -8,7 +8,7 @@ This inherited guide describes hosting **VeloAnalytics Modified** on your own pr
 
 Before Vercel can host your app, the code needs to live in a GitHub repository:
 1. Go to [GitHub.com](https://github.com) and create a free account if you do not have one.
-2. In Google AI Studio, choose **Export to GitHub**. This creates a private or public repository in your account.
+2. Use the existing VeloAnalytics Modified GitHub repository. No deployment is authorised by this guide.
 
 ---
 
@@ -29,11 +29,10 @@ Before Vercel can host your app, the code needs to live in a GitHub repository:
 
 ## 4. Configure Environment Variables & Proxy
 
-VeloAnalytics is a local-first application. You can enter all your API keys directly inside the in-app **Settings** panel (stored privately in browser `localStorage`). However, if you want build-time default fallbacks for your deployment:
+VeloAnalytics is a local-first application. Enter map and weather keys in **Settings > General > Maps & Weather** and Garmin credentials in **Settings > Garmin Connect** (stored privately in browser `localStorage`). However, if you want build-time default fallbacks for your deployment:
 
 1. Expand the **Environment Variables** section in the Vercel project configuration.
-2. Refer to `.env.example` in the repository for supported keys:
-  - **AI Providers:** `VITE_GEMINI_API_KEY`, `VITE_OPENAI_API_KEY`, `VITE_ANTHROPIC_API_KEY`, `VITE_GROQ_API_KEY`
+2. Refer to `.env.example` in the repository for retained mapping/weather and basic-auth keys. AI provider keys are legacy configuration only and should not be populated:
   - **Mapping & Weather:** `VITE_GOOGLE_MAPS_API_KEY`, `VITE_OPENWEATHERMAP_API_KEY`
   - **Basic Authentication (Optional):** `BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`
 3. Enter the variable **Name** and **Value**, then click **Add**.

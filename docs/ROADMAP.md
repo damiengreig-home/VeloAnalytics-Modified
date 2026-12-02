@@ -9,7 +9,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | ID | Outcome | Dependencies | Status |
 | --- | --- | --- | --- |
 | VA-GOV-001 | Application licence identity and release safeguards | None | Accepted |
-| VA-UI-002 | Decommission specified UI surfaces | 001 | Proposed |
+| VA-UI-002 | Decommission specified UI surfaces | 001 | Implemented |
 | VA-UI-003 | Three-page navigation and shared state | 002 | Proposed |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Proposed |
 | VA-CHT-005 | Reusable multi-metric multi-axis chart composition | 003 | Proposed |
@@ -21,7 +21,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-011 | Historical duration curves and zones | 008, 009, 010 | Proposed |
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
-| VA-SEC-023 | Dependency security audit and remediation | 001 | Implemented |
+| VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023 | Proposed |
 
 ---

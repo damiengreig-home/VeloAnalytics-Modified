@@ -217,103 +217,13 @@ const FAQ_DATA: FAQCategory[] = [
     ]
   },
   {
-    name: "AI Intelligence",
+    name: "Maps & Weather",
     items: [
       {
-        question: "How do I use Siri, Type to Siri, and Spotlight with VeloAnalytics?",
-        beginnerAnswer: "You can ask Siri with your voice or type directly using Command + Spacebar (⌘ Space) by saying or typing: 'What is my Velo Readiness?', 'What was my last ride?', 'How much did I ride this week?', 'Check my 28-day training load', or 'Ask Velo Coach'. You can also search 'velo readiness' directly in Spotlight!",
-        technicalAnswer: "VeloAnalytics Modified synchronizes an AppleSiriSnapshot payload into macOS AppIntents containing your Readiness score, latest ride metrics, and rolling 7-day and 28-day historical aggregates. In the desktop Tauri build, this writes to the local Application Support cache (~/Library/Application Support/com.damiengreig.veloanalytics.modified/) where native Swift AppIntents read the state with zero cloud latency. In browser mode, you can copy or download the JSON schema into the Apple Shortcuts.app.",
-        keywords: ["siri", "apple", "mac", "voice", "type to siri", "spotlight", "shortcuts", "readiness", "coach", "hotkey", "last ride", "week", "28 days", "command space"]
-      },
-      {
-        question: "Can Siri tell me about my latest ride and rolling weekly/monthly mileage?",
-        beginnerAnswer: "Yes! Siri can read your most recent ride (date, distance, xPower, BikeScore™) and calculate your real rolling 7-day and 28-day training blocks (total rides, kilometers, hours, and BikeScore™) directly from your activity history.",
-        technicalAnswer: "The AppleBridge aggregates the user's IndexedDB activity history across 7-day and 28-day sliding windows, formatting them into open-source VeloRideSnapshot and VeloTrainingBlock payloads available to both Web Shortcuts and native AppIntents (GetVeloLatestRideIntent & GetVeloTrainingLoadIntent).",
-        keywords: ["latest ride", "workout", "7 days", "week", "28 days", "month", "mileage", "distance", "bikescore", "xpower", "hours", "siri", "shortcuts"]
-      },
-      {
-        question: "Does Siri work if I type instead of using my voice?",
-        beginnerAnswer: "Yes! macOS treats typing and voice Siri identically. If you prefer typing silently, simply press Command + Spacebar (⌘ Space) and type 'Velo Readiness' or 'Ask Velo Coach'.",
-        technicalAnswer: "Under macOS Sequoia and Sonoma, Apple's AppIntents subsystem unifies voice input, keyboard-driven Type-to-Siri / Spotlight queries under the same AppShortcut protocol.",
-        keywords: ["type", "typing", "keyboard", "silent", "type to siri", "text", "macbook", "command", "space"]
-      },
-      {
-        question: "How do I set up Siri in the Browser vs. Tauri Desktop App?",
-        beginnerAnswer: "In the Web App: Go to Settings > Intelligence > Apple Intelligence & Siri, click 'View Siri Setup', and copy the payload into Apple Shortcuts. In Tauri Desktop: Simply run the app, or drag VeloAppIntents.swift into your Xcode build following the step-by-step guide in /native-macos/STEP-BY-STEP-GUIDE.md.",
-        technicalAnswer: "For Web: The app supports deep linking (e.g. ?action=coach, ?action=readiness) and exports ready-to-import Shortcuts JSON payloads. For Tauri: Native Swift bindings in /native-macos/VeloAppIntents.swift and Rust IPC handlers in /native-macos/TauriCommands.rs provide fully local, offline AppIntent resolution.",
-        keywords: ["setup", "tauri", "browser", "xcode", "shortcuts", "guide", "swift", "rust", "desktop", "mac"]
-      },
-      {
         question: "How do I set up External API Keys (Maps/Weather)?",
-        beginnerAnswer: "You can paste your Google Maps and OpenWeatherMap keys directly into the Intelligence tab in Settings. This lets you see maps and weather stats for your rides.",
+        beginnerAnswer: "You can paste your Google Maps and OpenWeatherMap keys directly into the General tab in Settings, under Maps & Weather. This lets you see maps and weather stats for your rides.",
         technicalAnswer: "VeloAnalytics implements a priority-based waterfall for secrets. It first looks in the Settings Panel (localStorage). If empty, it falls back to build-time environment variables (VITE_GOOGLE_MAPS_API_KEY, VITE_OPENWEATHERMAP_API_KEY). This allows for easy local development while maintaining flexible BYOK (Bring Your Own Key) capabilities.",
         keywords: ["api", "keys", "google maps", "weather", "secrets", "environment"]
-      },
-      {
-        question: "What is the Velo Coach?",
-        beginnerAnswer: "The coach has a complete view of your multisport fitness 'engine'. It sees your Critical Power, anaerobic battery (W'), and your Personal Coaching Profile ('Sport CV')—including your primary sports, strength training goal, training phase, and custom notes—plus session metrics across cycling, XC skiing, running, swimming, and strength (including movement patterns and tonnage), 7-day and 28-day volume rollups, sleep, HRV trends, and 6-week fitness base.",
-        technicalAnswer: "The coach context (buildCoachContext) serializes a structured JSON schema containing: 1) Multisport Coaching Profile ('Sport CV': primarySports, strengthGoal, trainingPhase, athleteNotes); 2) Thresholds (CP/W', threshold pace, CSS, max/resting HR); 3) Active session telemetry (cycling xPower/BikeScore/RI, XC ski or run Pace/Speed/HRSS/Pa:HR, or strength tonnage/sets/movement-pattern breakdown without cycling-zero clutter); 4) Pre-computed rolling 7-day and 28-day block rollups including sportBreakdown; 5) Wellness timelines (Sleep stages, HRV baselines); 6) Performance indices (LTS, STS, SB) with 14-day projections; and 7) Up to 40 recent activities.",
-        keywords: ["intelligence", "coach", "data", "access", "privacy", "metrics", "cp", "wprime", "xpower", "kj", "ascent", "json", "7 days", "28 days", "7d", "28d", "weeklyavg", "training block", "rollup", "history", "40", "sport cv", "multisport", "coaching context", "strength"]
-      },
-      {
-        question: "Can I use different system prompts and editable presets for local vs. cloud AI models?",
-        beginnerAnswer: "Yes! Under Settings > Intelligence > Coach Persona, each AI provider saves its own system prompt automatically. Local options (Apple FM, oMLX, Ollama, LM Studio) default to a concise 'Local Analyst (8GB)' prompt, while cloud APIs (Gemini, OpenAI, Claude, Groq) default to 'Cloud Senior Coach'. Every preset is completely editable: modify text in place, click 'Update Preset' or 'Rename', create new ones with 'Save As', restore built-in defaults, or delete custom presets.",
-        technicalAnswer: "AISettings stores independent per-provider prompts in providerPrompts and user-editable templates in promptPresets (plus activePresetByProvider). Local providers default to a zero-math narrative translator anchored on pre-computed trainingBlock7Days, trainingBlock28Days, readiness, and activityContext fields to minimize arithmetic drift on smaller on-device models (including Apple FM system and 4B-14B local weights). Cloud providers—and Apple FM when switched to pcc—pair well with the multi-week Cloud Senior Coach synthesis prompt. All per-provider overrides and custom presets persist in localStorage and export/import inside Config JSON bundles.",
-        keywords: ["preset", "presets", "system prompt", "persona", "per-provider", "local", "8gb", "apple fm", "omlx", "ollama", "lm studio", "gemini", "openai", "anthropic", "groq", "edit", "custom", "save as", "rename", "reset", "restore"]
-      },
-      {
-        question: "How do I ask questions with my voice and hear verbal responses?",
-        beginnerAnswer: "Click the microphone icon in the Velo Coach input bar to speak your question directly. Your words appear live on screen. To hear responses read aloud, click the speaker icon on any message, or turn on the 'Voice: Auto' toggle in the drawer header for automatic hands-free reading.",
-        technicalAnswer: "Voice interaction is powered natively by the browser Web Speech API (SpeechRecognition and SpeechSynthesis). It is 100% private, free, and runs entirely on your device with zero cloud audio API costs. It works universally across all online providers (Gemini, OpenAI, Claude, Groq) and local offline models (Apple FM, oMLX, Ollama, LM Studio). When Auto-Speak is enabled, Velo Coach streams text live first and begins speaking cleanly once the full response completes.",
-        keywords: ["voice", "speech", "microphone", "speak", "read aloud", "audio", "verbal", "hands free", "coach"]
-      },
-      {
-        question: "Is my performance data sent to AI companies?",
-        beginnerAnswer: "Only when you use the 'Velo Coach' feature. Your raw ride files are never sent; only a summary of your stats in a standard data format is shared with the AI provider (like Google or OpenAI) to generate your coaching response.",
-        technicalAnswer: "Data is processed locally. When a chat message is sent, the app generates a structured JSON summary and sends it via client-side HTTPS to the selected AI vendor. If using Apple FM (system), oMLX, Ollama, or LM Studio, telemetry never leaves your Mac; if using Apple FM (pcc), prompts route through Apple's encrypted Private Cloud Compute. Your raw binary .FIT files never leave your device.",
-        keywords: ["security", "privacy", "sharing", "google", "openai", "anthropic", "groq", "apple fm", "pcc", "json"]
-      },
-      {
-        question: "How do I export the data that is sent to the AI?",
-        beginnerAnswer: "You can download the exact context file that our AI Coach sees! Open the Velo Coach sidebar and click the 'Download' icon in the header. This saves a JSON file to your computer.",
-        technicalAnswer: "The 'Export Internal AI Context' feature serializes the active Coaching Context (the exact JSON blob provided to the LLM) into a download. This is useful for cross-referencing your calculated metrics, debugging prompts, or performing offline analysis with other research tools.",
-        keywords: ["export", "download", "ai", "context", "json", "data", "debug"]
-      },
-      {
-        question: "How do I use Groq for faster AI responses?",
-        beginnerAnswer: "Groq is a high-speed AI provider that works with your own API key. It's often much faster than other cloud options. You can set it up in the Intelligence tab by selecting 'Groq' and pasting your key.",
-        technicalAnswer: "Groq uses specialized LPU (Language Processing Unit) hardware to provide industry-leading inference speeds. VeloAnalytics connects to Groq's OpenAI-compatible API endpoint using your provided key and model selection (e.g., Llama 3.3).",
-        keywords: ["groq", "fast", "llama", "speed", "performance"]
-      },
-      {
-        question: "How do I set up Apple FM (Apple Foundation Models) on macOS?",
-        beginnerAnswer: "Apple FM is a Mac-only feature that connects Velo Coach directly to Apple Intelligence via macOS's built-in 'fm serve' command—no API keys or extra model downloads required. Open Terminal on your Mac, run 'fm serve', pick 'Apple FM' in Settings > Intelligence, choose 'system (On-Device)' or 'pcc (Apple Cloud)', and chat in the VeloAnalytics macOS Desktop app.",
-        technicalAnswer: "Requires an Apple Silicon Mac running macOS 27 or later with Apple Intelligence enabled. Run `fm models` to verify available targets (`system` for AFM 3 Core on-device with a strict 4,096-token limit, offline and unlimited; `pcc` for AFM 3 Cloud Private Cloud Compute with ~32K context and Apple daily quotas), then start the local OpenAI-compatible listener with `fm serve` (default http://127.0.0.1:1976). When `system` is active, `buildCoachContext()` and `callLocalAIStream()` automatically engage Compact Context Mode (minified JSON, 3-day wellness slice, 5 recent rides while keeping full 7d/28d rollups, and a sliding 4-message conversation window) so multi-turn chats stay under 4,096 tokens without lowering your 28-day Lookback setting. In the VeloAnalytics Tauri macOS app, local AI calls route through `@tauri-apps/plugin-http` on the Rust side with zero WebView Origin headers, avoiding `fm serve`'s built-in 403 cross-site block.",
-        keywords: ["apple fm", "apple foundation models", "fm serve", "fm models", "system", "pcc", "private cloud compute", "macos", "mac only", "apple silicon", "1976", "403", "cross-site", "cors", "tauri", "compact", "context size"]
-      },
-      {
-        question: "What is the difference between Apple FM (system / pcc) and Siri in VeloAnalytics?",
-        beginnerAnswer: "Siri gives instant, pre-written metric readouts outside the app (like 'What is my Velo Readiness?'), while Apple FM powers the interactive AI cycling coach inside Velo Coach so you can ask follow-up questions about your rides, HRV, and training blocks.",
-        technicalAnswer: "Siri integration (`SiriModal`, `appleBridge.ts`, `VeloAppIntents.swift`) reads the atomic `siri_snapshot.json` cache and formats deterministic Swift dialog strings in under 50 ms without LLM inference. Apple FM (`apple-fm` provider via `fm serve`) runs full LLM reasoning over Velo Coach's JSON telemetry context: `system` runs offline on Apple Silicon (~4K context with automatic Compact Context Mode; best paired with Local Analyst (8GB)), whereas `pcc` runs on Apple's Private Cloud Compute (~32K full-context window with 40-ride history and up to 28-day wellness lookback; best paired with Cloud Senior Coach).",
-        keywords: ["apple fm", "siri", "difference", "pcc", "system", "apple intelligence", "appintents", "snapshot", "coach", "compact"]
-      },
-      {
-        question: "Can I use my own local LLM (Apple FM, oMLX, Ollama, or LM Studio)?",
-        beginnerAnswer: "Yes! If you run AI locally on your Mac or PC, you can connect VeloAnalytics to Apple FM (macOS 27+), oMLX (Apple Silicon MLX), Ollama, or LM Studio in Settings > Intelligence. This keeps 100% of your coaching conversations offline on your own machine.",
-        technicalAnswer: "VeloAnalytics supports OpenAI-compatible local `/v1/chat/completions` endpoints: Apple FM (`fm serve`, default http://127.0.0.1:1976, Mac-only), oMLX (default http://127.0.0.1:8000, with optional Bearer API key support and continuous KV prefix caching on Apple Silicon), Ollama (http://127.0.0.1:11434), and LM Studio (http://127.0.0.1:1234). Athlete telemetry context is placed in the system prompt so oMLX can reuse its KV prefix cache across follow-up turns. Native Tauri desktop builds connect via Rust HTTP (`@tauri-apps/plugin-http`) over loopback with zero browser CORS or cross-site blocks; HTTPS browser deployments require CORS enabled (or a local reverse proxy for `fm serve`).",
-        keywords: ["apple fm", "fm serve", "omlx", "mlx", "ollama", "lm-studio", "local", "privacy", "offline", "apple silicon", "kv cache", "cors"]
-      },
-      {
-        question: "Does Velo Coach stream AI responses in real time?",
-        beginnerAnswer: "Yes! Responses appear word-by-word as the AI thinks across every supported provider—including Apple FM, oMLX, Ollama, LM Studio, Gemini, OpenAI, Anthropic, and Groq. You can also click the red Stop button anytime to halt a long answer.",
-        technicalAnswer: "streamCoachResponse() implements true token-level streaming across all 8 providers: Gemini uses generateContentStream(), Anthropic parses Server-Sent Events (content_block_delta), and OpenAI, Groq, Apple FM, oMLX, Ollama, and LM Studio stream OpenAI-compatible SSE chunks (`stream: true`) with AbortController cancellation and automatic JSON fallback if a local server returns a single payload.",
-        keywords: ["stream", "streaming", "tokens", "live", "stop", "abort", "sse", "apple fm", "omlx", "latency", "speed"]
-      },
-      {
-        question: "How do I ask about a specific ride from the past?",
-        beginnerAnswer: "Just tell the coach which ride you mean! You can say 'Analyze my MyWhoosh ride' or use the date like 'How was my ride on 2026_04_13?'.",
-        technicalAnswer: "The coach context includes an index of historical rides with their 'originalFileName'. Because the app follows a YYYY_MM_DD naming convention, the AI can correlate your text query to specific data summaries in the context index.",
-        keywords: ["search", "history", "naming", "whoosh", "date"]
       }
     ]
   },
@@ -358,7 +268,7 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How does the FAQ search in Performance Insights work?",
-        beginnerAnswer: "Type multiple words in any order—like 'omlx cors', 'coach presets', or 'garmin sleep'—and VeloAnalytics finds every FAQ containing all of your words, putting the closest title and keyword matches at the top.",
+        beginnerAnswer: "Type multiple words in any order—like 'power duration', 'training load', or 'garmin sleep'—and VeloAnalytics finds every FAQ containing all of your words, putting the closest title and keyword matches at the top.",
         technicalAnswer: "FAQ search uses multi-word AND token matching with punctuation normalization and weighted relevance ranking across question titles (+10), exact keywords (+12), partial keywords (+6), category names (+4), plain-English answers (+2), technical deep dives (+1), and multi-word exact phrases (+15), then sorts matching categories by highest top item score.",
         keywords: ["faq", "search", "help", "performance insights", "find", "keywords", "multi-word", "ranking", "guide"]
       }
@@ -386,10 +296,10 @@ const FAQ_DATA: FAQCategory[] = [
         keywords: ["duplicate", "deduplication", "garmin", "import", "skip", "idempotent", "clean"]
       },
       {
-        question: "How do Garmin Sleep and HRV metrics sync and integrate with my Readiness Score?",
-        beginnerAnswer: "When you sync, VeloAnalytics requests your latest sleep and overnight HRV data alongside your rides. Your deep, light, and REM sleep hours, sleep score, resting heart rate, and HRV balance flow straight into your daily Recovery and Experimental Velo Readiness calculations.",
-        technicalAnswer: "During synchronization, the app calls the Garmin Personal Health endpoints (/wellness-service/wellness/dailySleepData, /hrv-service/hrv/dailyHrvData, and dailyHeartRate for resting HR). Timestamps are normalized into local ISO calendar dates and merged non-destructively into the wellness store. The Readiness engine immediately computes rolling 7-day HRV baselines and adjusts the 4-pillar readiness index.",
-        keywords: ["sleep", "hrv", "wellness", "readiness", "stages", "rem", "deep", "recovery", "garmin", "baseline"]
+        question: "How do Garmin Sleep and HRV records sync?",
+        beginnerAnswer: "When enabled, Garmin sync imports sleep and overnight HRV alongside activity files. The wellness records remain available for export in Settings > Maintenance.",
+        technicalAnswer: "The existing Garmin health ingestion normalises dates and merges records non-destructively. Wellness analysis and readiness displays are retired.",
+        keywords: ["sleep", "hrv", "wellness", "garmin", "sync", "export"]
       },
       {
         question: "Is my Garmin Connect data private and secure?",
@@ -406,48 +316,12 @@ const FAQ_DATA: FAQCategory[] = [
     ]
   },
   {
-    name: "Wellness & Recovery",
+    name: "Wellness Data Management",
     items: [
-      {
-        question: "What is Sleep Quality?",
-        beginnerAnswer: "A single number (0-100) that summarizes how well you slept. It looks at your heart rate, how much you moved, and how long you were in different sleep stages.",
-        technicalAnswer: "The VeloAnalytics Sleep Quality metric integrates pulse oximetry, heart rate variability, respiration rate, and movement data to quantify sleep architecture (Light, Deep, REM) and overall quality.",
-        keywords: ["sleep", "quality", "recovery", "rest", "night"]
-      },
-      {
-        question: "What is Readiness Score?",
-        beginnerAnswer: "Think of this as your body's daily 'energy tank' status. It tells you how prepared you are for a hard workout vs. when you should take it easy, based on your sleep and recovery patterns.",
-        technicalAnswer: "The Readiness Score is a composite metric derived from overnight recovery indicators. It models the body's autonomic state using heart rate variability (HRV), resting heart rate, and sleep architecture data to estimate current physiological work capacity.",
-        keywords: ["readiness", "score", "energy", "tank", "battery", "recovery", "prep"]
-      },
-      {
-        question: "What is the Experimental Velo Readiness score?",
-        beginnerAnswer: "This is a custom calculation that combines your sleep, recovery time, HRV, and training load into one mega-score. Unlike standard averages, it is 'pessimistic'—if even one thing like your HRV or recovery is in the red, it will slash your total score to prevent overtraining. We also include a 'Spike Guard' that detects if you worked significantly harder than your recent average, which is critical if you are recovering from illness.",
-        technicalAnswer: "Experimental Velo Readiness uses a non-linear mixed suppression model: (Base * 30%) + (Base * 70% * SuppressionRatio). It includes a Relative Intensity Spike Suppression rule: If a single session's BikeScore exceeds 5.0x your current CTL (LTS), the Load Pillar is force-dropped to 0 (Red). This accounts for inflammatory risk in illness-recovery periods. It also applies a -15 deduction for sleep debt (<6h) and hard caps based on estimated recovery time and ACWR peaks.",
-        keywords: ["readiness", "experimental", "calculation", "formula", "weighting", "penalties", "algorithm", "custom", "garmin", "spike", "illness", "recovery", "lts", "ctl", "velo-readiness"]
-      },
-      {
-        question: "What is PulseOX (Oxygen Saturation)?",
-        beginnerAnswer: "This measures how much oxygen is in your blood. It's usually between 95% and 100%. If it drops significantly, it can be an early sign that you're getting sick or struggling with high altitude.",
-        technicalAnswer: "Pulse Oximetry (PulseOX) measures the percentage of hemoglobin in the blood that is saturated with oxygen. Deviations from an athlete's personal baseline can indicate respiratory stress, altitude acclimatization issues, or acute illness.",
-        keywords: ["pulseox", "oxygen", "spo2", "blood", "altitude", "sickness"]
-      },
-      {
-        question: "What is Respiration Rate?",
-        beginnerAnswer: "How many breaths you take per minute while resting. If your breathing speeds up for no reason, it often means your body is working hard to fight off stress or illness, even before you feel symptoms.",
-        technicalAnswer: "Respiration Rate represents the number of breaths per minute (bpm). In VeloAnalytics, we track resting respiration trends; an increase in resting bpm is a high-confidence indicator of sympathetic nervous system activation and systemic physiological stress.",
-        keywords: ["breathing", "respiration", "breath", "lungs", "illness", "bpm"]
-      },
-      {
-        question: "What is Heart Rate Variability (HRV)?",
-        beginnerAnswer: "HRV measures the tiny differences in time between your heartbeats. When you're well-recovered, these differences are higher. When you're tired or stressed, your heart beats more like a metronome (lower HRV).",
-        technicalAnswer: "HRV measures the variation in the R-R interval (the time between heartbeats). High HRV indicates a healthy balance between the Sympathetic and Parasympathetic nervous systems. A significant drop in overnight HRV relative to your baseline is a strong indicator of systemic fatigue or impending overtraining.",
-        keywords: ["hrv", "recovery", "autonomic", "nervous system", "readiness", "readiness score"]
-      },
       {
         question: "How do I import my Garmin health data?",
         beginnerAnswer: "You can sync it automatically in one click with the new 'Sync Garmin' button in the top bar! Alternatively, you can still manually export your Sleep and HRV Status as CSV files from Garmin and upload them in Settings > Maintenance under 'Wellness Data'.",
-        technicalAnswer: "VeloAnalytics supports both automated retrieval via the Garmin Connect Personal API (syncing activities, sleep stages, and overnight HRV) and manual offline CSV exports. Data is stored locally in IndexedDB and correlated by date with your activities to provide physiological recovery context for your coaching analysis.",
+        technicalAnswer: "VeloAnalytics supports automated retrieval via the Garmin Connect Personal API and manual CSV import. Records are merged and stored locally. Sleep, HRV and health CSV exports are available under Settings > Maintenance.",
         keywords: ["import", "garmin", "csv", "wellness", "health", "data", "upload", "sync"]
       },
       {
@@ -475,67 +349,15 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How do I backup my data and settings?",
-        beginnerAnswer: "Go to Settings > Maintenance. You have two dedicated export tools: click 'Download Config' to save all your preferences, secret API keys (AI, Garmin, Maps), per-provider Coach Personas, your Multisport Coaching Context ('Sport CV'), strength templates, thresholds, and bike profiles as a JSON file. Click 'Export .FIT Archive (ZIP)' to batch-export all raw .FIT activity files stored in your local database into a compressed ZIP folder.",
-        technicalAnswer: "VeloAnalytics separates configuration from binary activity data for maximal reliability: 'Download Config' serializes localStorage settings, providerPrompts, promptPresets, multisportCoaching ('Sport CV'), pmcIncludedSports, multisportThresholds, strengthTemplates, Garmin Connect credentials/sync rules, CP/HR thresholds, and equipment profiles into veloanalytics_config_backup.json. 'Export .FIT Archive (ZIP)' retrieves every original .fit file from IndexedDB, compresses them in memory with fflate, and downloads veloanalytics_fit_archive.zip.",
-        keywords: ["backup", "export", "download", "save", "config", "zip", "fit archive", "json", "presets", "prompts", "sport cv", "strength templates"]
+        beginnerAnswer: "Go to Settings > Maintenance. Download Config saves your preferences, credentials, strength templates, thresholds and bike profiles in a JSON file. Export .FIT Archive (ZIP) collects original activity files. Keep both exports private. The wellness section also provides CSV exports.",
+        technicalAnswer: "Configuration export retains the existing settings contract, including legacy fields. FIT archive export retrieves original activity files from IndexedDB and compresses them with fflate. Sleep, HRV and health CSVs can be exported separately.",
+        keywords: ["backup", "export", "download", "save", "config", "zip", "fit archive", "json", "strength templates", "wellness"]
       },
       {
         question: "How do I restore a backup from another device?",
         beginnerAnswer: "Migration is a simple 2-step process: First, go to Settings > Maintenance and select your Config JSON file to restore all your settings, API keys, and bike profiles in one second. Second, drag and drop your .zip archive (or original .fit files) directly onto the app. VeloAnalytics will automatically unpack and parse all rides, instantly repopulating your detailed charts and database!",
         technicalAnswer: "First, import your veloanalytics_config_backup.json in Settings > Maintenance to restore application state, API secrets, and thresholds atomically. Second, drop the veloanalytics_fit_archive.zip file onto the application dropzone. The background uploader automatically decompresses the archive in memory via unzipSync(), runs batch Web Worker parsing across all .fit files, and repopulates IndexedDB with full second-by-second telemetry, maps, and intervals.",
         keywords: ["restore", "import", "upload", "recovery", "migration", "zip", "unpack"]
-      }
-    ]
-  },
-  {
-    name: "Apple & Siri",
-    items: [
-      {
-        question: "How does Siri know my Velo Readiness and recent rides?",
-        beginnerAnswer: "Whenever you record or look at your rides, VeloAnalytics writes a private snapshot file to your Mac. When you ask Siri or use Spotlight, macOS directly reads that file. It's fast, private, and works even when the app is closed.",
-        technicalAnswer: "The app invokes the native Rust Tauri command `sync_siri_snapshot`, which writes JSON metrics to `~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json`. The native Swift `VeloAppIntents` and macOS Shortcuts are intended to inspect this fork-specific cache. Native registration and runtime compatibility remain unqualified.",
-        keywords: ["siri", "apple", "voice", "spotlight", "shortcuts", "readiness", "mac", "intents"]
-      },
-      {
-        question: "What voice phrases can I ask Siri?",
-        beginnerAnswer: "You can ask: 'What is my Velo Readiness?', 'What was my last ride?', 'How much did I ride this week?', and 'Check my 28-day training load'.",
-        technicalAnswer: "Phrases are registered via `AppShortcutsProvider` in `native-macos/VeloAppIntents.swift`. Handled intents include `GetVeloReadinessIntent`, `GetVeloLatestRideIntent`, `GetVeloTrainingLoadIntent`, and `AskVeloCoachIntent`.",
-        keywords: ["phrases", "commands", "voice", "ask", "speak", "prompts"]
-      },
-      {
-        question: "Where are the Tauri and Xcode files to build this on my Mac?",
-        beginnerAnswer: "In your project root under `native-macos/src-tauri-templates/`. You can copy them straight into your `src-tauri` folder to get full file permissions, microphone access, and Siri synchronization working immediately.",
-        technicalAnswer: "The `native-macos` directory contains `src-tauri-templates/` with 7 pre-configured template files: `Cargo.toml`, `default.json` capability permissions, `lib.rs`, `main.rs`, `tauri.conf.json`, `Info.plist`, and `Entitlements.plist`, as well as `VeloAppIntents.swift` for Xcode.",
-        keywords: ["tauri", "xcode", "swift", "build", "rust", "desktop", "native", "plist", "entitlements"]
-      }
-    ]
-  },
-  {
-    name: "Velo Coach & Voice Intelligence",
-    items: [
-      {
-        question: "How do I ask questions using my voice in Velo Coach?",
-        beginnerAnswer: "Click the microphone button in the Velo Coach input box and speak your question naturally. Once you finish speaking, Velo Coach transcribes your question and automatically submits it to your coach.",
-        technicalAnswer: "Voice input is powered by the browser-native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) operating in single-utterance discrete mode (`continuous: false`). The speech recognition engine handles endpoint detection and streams interim and final transcription tokens into the prompt input with zero server latency.",
-        keywords: ["voice", "microphone", "mic", "speak", "speech", "coach", "audio", "talk"]
-      },
-      {
-        question: "Can Velo Coach speak its answers back to me?",
-        beginnerAnswer: "Yes! You can click the speaker icon next to any coach message to hear it read aloud. You can also toggle the 'VOICE' capsule button to 'AUTO' in the coach header so every response is automatically spoken out loud.",
-        technicalAnswer: "Speech synthesis utilizes the browser-native `window.speechSynthesis` engine. The audio output stream runs client-side, respecting user audio volume and pitch controls, and can be stopped instantly at any time by clicking the active speaker button or closing the drawer.",
-        keywords: ["read aloud", "audio", "spoken", "speech synthesis", "tts", "auto speak", "listen", "speaker"]
-      },
-      {
-        question: "How does the voice engine pronounce complex cycling terms and formulas?",
-        beginnerAnswer: "Velo Coach includes an intelligent cycling dictionary. It automatically pronounces scientific terms naturally—saying 'X-Power' for xPower, 'W prime balance' for W'bal, 'Critical Power' for CP, and pronouncing units like Watts, Kilojoules, and Beats Per Minute.",
-        technicalAnswer: "Before passing markdown to the SpeechSynthesisUtterance queue, text is processed through `sanitizeMarkdownForSpeech()`. This strips code fences, equations, and markdown artifacts, and expands sports science terminology and Option A Unicode symbols (e.g. `xPower` -> X-Power, `W'bal` -> W prime balance, `BikeScore™` -> BikeScore, `Pw:HR` -> aerobic decoupling, `VRS` -> Velo Readiness Score, and SI unit symbols like `KJ`, `W`, `BPM`, `RPM`).",
-        keywords: ["pronounce", "pronunciation", "dictionary", "wbal", "xpower", "cp", "kilojoules", "watts", "bpm", "terms"]
-      },
-      {
-        question: "Is my voice data sent to external cloud speech servers?",
-        beginnerAnswer: "No. VeloAnalytics uses the native speech engine already built into your browser and operating system (such as Apple Speech on macOS or Chrome Speech). Your voice audio is not recorded or stored on any VeloAnalytics server.",
-        technicalAnswer: "Speech transcription and synthesis are executed locally via standard W3C Web Speech API interfaces. In native macOS Tauri builds, audio is piped through macOS CoreAudio and Apple's native Speech framework with explicit NSMicrophoneUsageDescription and NSSpeechRecognitionUsageDescription privacy protections.",
-        keywords: ["privacy", "offline", "security", "cloud", "recording", "data", "mic permission"]
       }
     ]
   },
@@ -563,7 +385,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How do I log a strength or multisport workout without a .FIT file?",
         beginnerAnswer: "Click the '+' (Quick-Log) button in the top bar or Activity History header. Pick any sport (including Strength, XC Skiing, Cycling, Running, Swimming, Rowing, Hiking, or Cross-Train), enter duration, optional distance/avg HR/RPE—or load a Strength template like Lower Body Strength—and save straight into your local calendar and PMC.",
-        technicalAnswer: "QuickLogModal creates a local ActivitySummary entry directly in IndexedDB without requiring binary FIT telemetry. It supports built-in StrengthTemplate presets (Lower Body Strength, Upper Push / Pull, Cyclist Core & Stability), automatic stressSource assignment (HRSS when Avg HR is provided vs. Foster CR-10 sRPE otherwise), and instant inclusion in PMC, Training Load, Volume Trends, and Velo Coach context.",
+        technicalAnswer: "QuickLogModal creates a local ActivitySummary entry directly in IndexedDB without requiring binary FIT telemetry. It supports built-in StrengthTemplate presets (Lower Body Strength, Upper Push / Pull, Cyclist Core & Stability), automatic stressSource assignment (HRSS when Avg HR is provided vs. Foster CR-10 sRPE otherwise), and instant inclusion in PMC, Training Load, and Volume Trends.",
         keywords: ["quick log", "quick-log", "manual", "log", "plus", "template", "no fit", "gym", "strength", "xc ski"]
       },
       {
@@ -572,12 +394,6 @@ const FAQ_DATA: FAQCategory[] = [
         technicalAnswer: "PmcAnalysis, TrainingLoadAnalysis, and VolumeTrendsAnalysis dynamically derive availableSports from the active activities collection ordered canonically via ALL_SPORTS_ORDER. Toggling individual sport capsules updates per-sport stacked load/volume bars and allows isolating single-sport or combined multisport PMC curves (LTS, STS, SB).",
         keywords: ["filter", "sport filter", "adaptive", "pmc", "training load", "volume trends", "available sports", "multisport"]
       },
-      {
-        question: "What is Multisport Coaching Context ('Sport CV') in Settings > Intelligence?",
-        beginnerAnswer: "Think of it as your athletic Sport CV that tells Velo Coach who you are as a multisport athlete. Under Settings > Intelligence, select your Primary Sports, why you lift weights (Strength Training Goal, such as Cyclist Injury Resilience or Hypertrophy), your current Training Phase (Base, Build, Peak, Recovery, Off-Season), and optional Athlete Notes. You do not need to write separate prompts per sport—Velo Coach automatically reads your Sport CV together with every workout.",
-        technicalAnswer: "Settings > Intelligence > Multisport Coaching Context persists multisportCoaching (primarySports, strengthGoal, trainingPhase, athleteNotes) inside AISettings and Config JSON backups. buildCoachContext() injects this structured coachingProfile into Velo Coach's system prompt, automatically summarizes strength movement patterns (lowerCompound, upperPull, upperPush, coreStability, conditioning), and omits irrelevant zero-valued cycling fields on non-cycling workouts—paired with upgraded factory presets tailored for multisport reasoning.",
-        keywords: ["sport cv", "coaching context", "multisport coaching", "athlete notes", "strength goal", "training phase", "primary sports", "prompts", "velo coach", "lifting"]
-      }
     ]
   }
 ];
@@ -597,13 +413,11 @@ const FAQ_SYNONYMS: Record<string, string[]> = {
   weights: ['strength', 'tonnage', 'sets', 'lifting'],
   lifting: ['strength', 'tonnage', 'sets', 'weights'],
   gym: ['strength', 'sets', 'tonnage', 'quick'],
-  cv: ['coaching', 'multisport', 'profile', 'context'],
-  bio: ['coaching', 'multisport', 'notes'],
   mac: ['macos', 'apple', 'dmg', 'desktop', 'tauri'],
   win: ['windows', 'msi', 'exe', 'desktop'],
   windows: ['desktop', 'tauri', 'msi', 'exe'],
   linux: ['desktop', 'tauri', 'appimage', 'deb'],
-  apple: ['macos', 'siri', 'fm'],
+  apple: ['macos', 'desktop', 'tauri'],
 };
 
 const normalizeFaqText = (value: string): string =>
