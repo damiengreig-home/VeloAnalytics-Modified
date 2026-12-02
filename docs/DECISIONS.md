@@ -15,4 +15,6 @@
 | 2026-12-02 | VA-GOV-001 owner accepted; PR #2 integrated at 9a25c4a074705be4053e5bf0205228e633943e14; outstanding qualification limits retained | Owner confirmation and observed merge | Accepted |
 | 2026-12-02 | VA-SEC-023 D1–D6 Option A: authoritative Bun lock; targeted compatible remediation; retain used AI dependencies until separately scoped decommissioning; restricted scripts; locked native resolution and pinned build inputs; manual security review | Owner accepted all recommendations and instructed continuation | Authorised |
 
+| 2026-12-02 | VA-SEC-023 D7: retain chrono 0.4.45 as inactive informational maintenance warning across all four supported default and production desktop feature graphs; no override or suppression; reassess on dependency, feature or target change and by 2027-03-02 or before release qualification | Owner explicitly accepted D7 after locked reachability evidence | Accepted |
+
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

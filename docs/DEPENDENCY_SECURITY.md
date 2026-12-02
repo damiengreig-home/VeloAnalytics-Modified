@@ -4,7 +4,7 @@
 
 Bun 1.4.5 and the tracked bun.lock are the JavaScript resolution authority. The native templates' Cargo.toml and Cargo.lock are the native authority. Use Node 24.23.0 and Rust 1.100.1 for the qualified baseline; review newer security releases before subsequent use. Do not install with npm, regenerate locks during builds, grant lifecycle trust or use forced upgrades. npm run is a local script runner only.
 
-Owner or delegated reviewer performs a manual review before release qualification, following a material dependency, feature, toolchain, action or target change, and at least every 90 days while maintained. Proposed chrono review by 2027-03-02 or before release qualification, whichever is earlier; owner disposition pending. No scheduled workflow or automatic update service is authorised.
+Owner or delegated reviewer performs a manual review before release qualification, following a material dependency, feature, toolchain, action or target change, and at least every 90 days while maintained. D7 owner-accepted chrono review by 2027-03-02 or before release qualification, whichever is earlier; reassess on dependency, feature or target changes. Keep advisory visible. No scheduled workflow or automatic update service is authorised.
 
 ## Procedure
 
