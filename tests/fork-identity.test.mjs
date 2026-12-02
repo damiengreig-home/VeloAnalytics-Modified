@@ -48,19 +48,24 @@ test('mandatory attribution is available locally in README and both Help views',
   assert.ok(about.includes("import licenseContent from '../../../LICENSE?raw'"));
 });
 
-test('native snapshot reader and both writers use only the fork identifier', () => {
+test('retired native snapshot and shortcut paths cannot publish or read telemetry in candidate source', () => {
   for (const path of [
     'native-macos/src-tauri-templates/lib.rs',
     'native-macos/TauriCommands.rs',
-    'native-macos/VeloAppIntents.swift',
   ]) {
     const source = read(path);
-    assert.ok(source.includes(identifier), path);
-    assert.doesNotMatch(source, /com\.bruce\.veloanalytics|com\.veloanalytics\.app/, path);
+    assert.match(source, /fn sync_siri_snapshot\(_snapshot: AppleSiriSnapshot\)[\s\S]*?Ok\(false\)/);
+    assert.doesNotMatch(source, /siri_snapshot\.json|fs::write\(/);
   }
-  assert.doesNotMatch(read('src/integrations/apple/appleBridge.ts'), /https:\/\/veloanalytics\.app\//);
-  assert.match(read('native-macos/VeloAppIntents.swift'), /urlForApplication\(withBundleIdentifier: "com\.damiengreig\.veloanalytics\.modified"\)/);
-  assert.doesNotMatch(read('native-macos/VeloAppIntents.swift'), /prompt=|veloanalytics:\/\//);
+  const swift = read('native-macos/VeloAppIntents.swift');
+  assert.match(swift, /func loadVeloSnapshot\(\) -> VeloSnapshot\?\s*\{\s*return nil\s*\}/);
+  assert.doesNotMatch(swift, /:\s*AppIntent\b|:\s*AppShortcutsProvider\b|Data\(contentsOf:|NSWorkspace\.shared/);
+  const native = read('native-macos/src-tauri-templates/lib.rs');
+  assert.doesNotMatch(native, /\.invoke_handler\(/);
+  const bridge = read('src/integrations/apple/appleBridge.ts');
+  assert.match(bridge, /async function syncAppleSiriSnapshot\(_snapshot: AppleSiriSnapshot\): Promise<boolean>\s*\{\s*return false;\s*\}/);
+  assert.doesNotMatch(bridge, /localStorage\.setItem|invokeFn\(/);
+  assert.doesNotMatch(bridge, /https:\/\/veloanalytics\.app\//);
   assert.match(read('src/services/storage.ts'), /DB_NAME = 'VeloAnalyticsDB'/);
 });
 

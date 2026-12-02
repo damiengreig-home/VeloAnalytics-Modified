@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Zap, TrendingUp, Activity, BookOpen, BatteryCharging, HelpCircle, RefreshCw, Gauge, Dumbbell } from 'lucide-react';
+import { Zap, TrendingUp, Activity, BookOpen, BatteryCharging, HelpCircle, Gauge, Dumbbell } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import methodologyContent from '../../content/inAppMethodology.md?raw';
 import licenseContent from '../../../LICENSE?raw';
@@ -165,15 +165,6 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                         </div>
                         <div className="bg-app-bg/50 p-4 sm:p-5 rounded-2xl border border-app-border/50">
                           <h4 className="text-xs font-bold mb-1.5 flex items-center gap-2">
-                            <RefreshCw className="w-3 h-3" style={{ color: METRIC_COLORS.veloReadiness.hex }} />
-                            Velo Readiness
-                          </h4>
-                          <p className="text-[10px] sm:text-[11px] text-app-muted leading-relaxed">
-                            Experimental weighted readiness score using non-linear inhibitors to model physiological recovery.
-                          </p>
-                        </div>
-                        <div className="bg-app-bg/50 p-4 sm:p-5 rounded-2xl border border-app-border/50">
-                          <h4 className="text-xs font-bold mb-1.5 flex items-center gap-2">
                             <Activity className="w-3 h-3" style={{ color: METRIC_COLORS.leftPedal.hex }} />
                             Cycling Dynamics
                           </h4>
@@ -205,7 +196,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                             Multisport &amp; Strength
                           </h4>
                           <p className="text-[10px] sm:text-[11px] text-app-muted leading-relaxed">
-                            XC Skiing (Pa:HR), Running, Swimming, Garmin-aligned Strength &amp; Sets tonnage, Quick-Log, and Sport CV coaching context.
+                            XC Skiing (Pa:HR), Running, Swimming, Garmin-aligned Strength &amp; Sets tonnage, and Quick-Log.
                           </p>
                         </div>
                       </div>
