@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -46,27 +46,44 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf build-essential curl wget file libssl-dev libayatana-appindicator3-dev
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: '24.23.0'
+          package-manager-cache: false
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2, observed 2026-12-02
+
+        with:
+          bun-version: '1.4.5'
+          no-cache: true
+
+      - name: Require preinstalled Rustup
+        run: command -v rustup
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, observed 2026-12-02
+        with:
+          toolchain: '1.100.1'
+
+      - name: Verify toolchain versions
+        run: |
+          test "$(node --version)" = 'v24.23.0'
+          test "$(bun --version)" = '1.4.5'
+          rustc --version | grep -E '^rustc 1\.100\.1([[:space:]]|$)'
 
       - name: Install Frontend & Tauri CLI Dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Setup Tauri Project & Copy Native Templates
         run: |
           # If src-tauri does not exist, initialize it in CI mode
           if [ ! -d "src-tauri" ]; then
-            npx @tauri-apps/cli init --ci --app-name "VeloAnalytics Modified" --window-title "VeloAnalytics Modified" --frontend-dist "../dist" --dev-url "http://localhost:3000" --before-dev-command "npm run dev" --before-build-command "npm run build"
+            npm run tauri -- init --ci --app-name "VeloAnalytics Modified" --window-title "VeloAnalytics Modified" --frontend-dist "../dist" --dev-url "http://localhost:3000" --before-dev-command "npm run dev" --before-build-command "npm run build"
           fi
           mkdir -p src-tauri/capabilities
           mkdir -p src-tauri/src
           cp native-macos/src-tauri-templates/Cargo.toml src-tauri/Cargo.toml
+          cp native-macos/src-tauri-templates/Cargo.lock src-tauri/Cargo.lock
           cp native-macos/src-tauri-templates/default.json src-tauri/capabilities/default.json
           cp native-macos/src-tauri-templates/lib.rs src-tauri/src/lib.rs
           cp native-macos/src-tauri-templates/main.rs src-tauri/src/main.rs
@@ -83,7 +100,10 @@ jobs:
         run: npm run lint
 
       - name: Build desktop bundles without publishing
-        run: npm run tauri -- build
+        run: |
+          node scripts/check-native-lock.mjs
+          npm run tauri -- build -- --locked
+          node scripts/check-native-lock.mjs
 
       - name: Collect installer archives and licence records
         run: |
@@ -93,7 +113,7 @@ jobs:
           cp LICENSE CHANGES.md build-artifacts/
 
       - name: Upload unqualified build artifacts (not a release)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veloanalytics-modified-${{ matrix.platform }}-${{ github.run_number }}
           path: build-artifacts/

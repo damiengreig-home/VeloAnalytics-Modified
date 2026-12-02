@@ -1,0 +1,19 @@
+# Dependency security review
+
+## Authority and cadence
+
+Bun 1.4.5 and the tracked bun.lock are the JavaScript resolution authority. The native templates' Cargo.toml and Cargo.lock are the native authority. Use Node 24.23.0 and Rust 1.100.1 for the qualified baseline; review newer security releases before subsequent use. Do not install with npm, regenerate locks during builds, grant lifecycle trust or use forced upgrades. npm run is a local script runner only.
+
+Owner or delegated reviewer performs a manual review before release qualification, following a material dependency, feature, toolchain, action or target change, and at least every 90 days while maintained. D7 owner-accepted chrono review by 2027-03-02 or before release qualification, whichever is earlier; reassess on dependency, feature or target changes. Keep advisory visible. No scheduled workflow or automatic update service is authorised.
+
+## Procedure
+
+1. Record exact clean Git revision, lockfile Git blob hashes, toolchain and audit-tool versions, and UTC review date. Preserve the original licence and privacy boundaries.
+2. In an isolated tracked-source snapshot with no credentials or private activities, run `bun audit --json` before executable installation. Retain JSON and exit status; distinguish scanner failure from findings. Check relevant vendor advisories separately where registry coverage is incomplete.
+3. With cargo-audit 0.23.0 (or separately reviewed replacement), run `cargo audit --file native-macos/src-tauri-templates/Cargo.lock --json`. Record advisory database revision, vulnerabilities and all informational warnings. No advisory ignores. Check source and checksum descriptors. For reachability use locked cargo tree against the generated native project with the relevant feature set and target; include tauri/custom-protocol for production. An inactive warning is not a deleted dependency.
+4. Review direct and transitive versions, affected ranges, reachability, maintenance status, licences and build impact. Review upstream action release notes, exact SHA and action.yml runtime/inputs, toolchain security releases and runner prerequisites. Document limits of advisory and implementation coverage.
+5. If remediation is needed, work on a single authorised feature branch. Start from existing locks, target compatible changes, keep lifecycle scripts disabled and review every lock diff before executing new dependencies. Do not force overrides across incompatible majors. For unresolved material findings seek explicit owner disposition with scope, rationale, controls, expiry/review trigger and evidence; never silently ignore warnings.
+6. Re-audit exact candidate. Fresh `bun install --frozen-lockfile --ignore-scripts`, `bun pm ls --all`, `bun pm untrusted`, source regression tests, lint, production build and focused local runtime/FIT smoke. Prepare native project from tracked templates including canonical lock; run `node scripts/check-native-lock.mjs`, use locked native build commands when separately authorised. Verify unchanged resolution and source custody.
+7. Record findings, before/after evidence, limitations, approved exceptions and outstanding gates in WORK-PACKAGES, DECISIONS and HANDOFF. Do not publish private logs or telemetry. Owner alone merges; no release workflow dispatch unless separately authorised.
+
+A zero advisory count is not proof of absence of vulnerabilities. Native platform compilation, installer qualification, provenance of pre-existing binaries, external toolchain binaries and system packages are separate boundaries.

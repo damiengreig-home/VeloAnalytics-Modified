@@ -8,11 +8,9 @@ This guide provides the necessary steps to compile and run VeloAnalytics Modifie
 
 You only need to perform these installations once per computer.
 
-- **Node.js:** Download and install the active LTS version from [nodejs.org](https://nodejs.org).
-- **Rust Toolchain:** Install Rust via [rustup.rs](https://rustup.rs) or run:
-  ```bash
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  ```
+- **Node.js:** Use the reviewed workflow pin [24.23.0 LTS](https://nodejs.org/en/blog/release/v24.23.0). Earlier owner validation on 24.14.1 predates the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/); upgrade before candidate executable validation.
+- **Bun:** Use version 1.4.5, matching the reviewed dependency-resolution evidence.
+- **Rust Toolchain:** For native work use [Rust 1.100.1](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/) via the official [rustup installer](https://rustup.rs/). Verify the installer and toolchain before executing native builds. Native qualification remains outstanding.
 
 ### Platform Prerequisites
 
@@ -33,13 +31,13 @@ Depending on your operating system, install the platform build tools:
   ```bash
   cd path/to/VeloAnalytics-Modified
   ```
-3. With Node.js 22 and Bun installed, install from the existing Bun lockfile:
+3. With the pinned Node.js and Bun versions installed, install from the authoritative Bun lockfile after the dependency candidate is reviewed:
   ```bash
-  bun install --frozen-lockfile
+  bun install --frozen-lockfile --ignore-scripts
   ```
 4. Run `npm run lint` and `npm run build` before desktop packaging. The Tauri CLI is already declared as a development dependency; do not install or upgrade it separately.
 
-The inherited npm lockfile has dependency declarations that differ from package.json; only its package identity is updated by VA-GOV-001. Do not use npm ci or regenerate lockfiles during this package. The Bun workspace declarations match package.json; frozen install and builds still need actual validation.
+Bun is the owner-approved sole installation and lockfile authority. Do not use `npm install` or `npm ci`, regenerate the retired npm lockfile or grant lifecycle script trust. `npm run` invokes the installed local scripts only. The stale npm lockfile was removed with the audited Bun candidate at `5f44e6fbccb074dcd3e38268300540ca1d895098`. The JavaScript audit, fresh frozen installation and production web build passed; native lock and advisory qualification passed with the inactive chrono maintenance warning accepted under D7. Runtime and native packaging qualification are separate. See [dependency security review](DEPENDENCY_SECURITY.md). Review `bun audit --json` and its exit status against the exact lockfile before executable validation; an empty result is limited to registry coverage. No distribution or affected integration use before applicable security disposition. Development and preview bind to localhost by default.
 
 ---
 
@@ -52,6 +50,7 @@ This repository includes ready-to-use Tauri v2 configuration templates (`v2.0.1`
 ```bash
 mkdir -p src-tauri/src src-tauri/capabilities
 cp native-macos/src-tauri-templates/Cargo.toml src-tauri/Cargo.toml
+cp native-macos/src-tauri-templates/Cargo.lock src-tauri/Cargo.lock
 cp native-macos/src-tauri-templates/default.json src-tauri/capabilities/default.json
 cp native-macos/src-tauri-templates/lib.rs src-tauri/src/lib.rs
 cp native-macos/src-tauri-templates/main.rs src-tauri/src/main.rs
@@ -64,8 +63,10 @@ cp -r native-macos/icons/* src-tauri/icons/
 
 > **Note:** For a complete walkthrough including native macOS Siri `AppIntents`, see `native-macos/STEP-BY-STEP-GUIDE.md`.
 
+The native build scripts check the generated manifest and lock against the canonical templates and verify Cargo metadata with `--locked` and the production `tauri/custom-protocol` feature. Do not regenerate the native lock as part of a build. Select Rust 1.100.1 for the active shell. Native release qualification is separate; the canonical lock must be present before this procedure can succeed.
+
 ### Alternative: Manual Initialization
-If initializing from scratch with `npx tauri init`:
+If initializing from scratch with `npm run tauri -- init`:
 - **Window title:** `VeloAnalytics Modified`
 - **Frontend distribution (Assets):** `../dist`
 - **Dev server URL:** `http://localhost:3000` *(Vite runs on port 3000)*
@@ -81,12 +82,12 @@ These commands build locally and do not create a GitHub Release. The manual fork
 
 - **Development Mode (Live Reload):**
   ```bash
-  npx tauri dev
+  npm run tauri:dev
   ```
 
 - **Production Desktop Build (.dmg, .msi / .exe, or .AppImage / .deb):**
   ```bash
-  npx tauri build
+  npm run tauri:build
   ```
 
 > **Note:** The initial build will take several minutes to download and compile Rust crates. Subsequent incremental builds complete substantially faster.
@@ -99,6 +100,6 @@ To generate platform-specific icons from a master asset:
 1. Place a high-resolution square PNG (1024×1024) in your root folder named `app-icon.png`.
 2. Run the Tauri icon generator:
   ```bash
-  npx tauri icon app-icon.png
+  npm run tauri -- icon app-icon.png
   ```
 3. Tauri will automatically generate and place all required icon sizes across macOS, Windows, and Linux directories.

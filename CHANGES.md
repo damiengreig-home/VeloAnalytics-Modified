@@ -23,3 +23,17 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added focused source-level identity and workflow safeguard regression checks. Executable web and native validation remain separate from static source verification.
 
 - Recorded exact-revision web validation and allocated VA-SEC-023 to address inherited dependency security, lifecycle-script restrictions and reproducibility before release qualification. No dependency changes in this follow-up.
+
+### VA-SEC-023 dependency security (initial safeguards)
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Restricted Vite development and preview defaults to localhost; replaced workflow Tauri initialisation through npx with the installed CLI and aligned the local build guide.
+- Added focused source regression assertions for these safeguards. Dependency versions, lockfiles and existing analytical and storage contracts are unchanged at this checkpoint. Full advisory inventory, candidate dependency remediation and executable validation remain outstanding.
+- Recorded the owner-local baseline audit and advisory inventory; pinned all five existing workflow action references to the commits resolved from their previous tags and pinned Bun 1.4.5. No dependency versions or lockfiles changed. Action pinning does not establish the security of action implementation; remaining toolchain and native resolution work is open.
+- Recorded the hash-verified lock-only remediation candidate and empty registry advisory result; pinned Node 24.23.0 and Rust 1.100.1, and explicitly suppressed dependency lifecycle scripts in the manual workflow. Exact dependency files still await transfer; no executable or native qualification claimed.
+- Applied the reviewed Bun lock and manifest at `5f44e6fbccb074dcd3e38268300540ca1d895098`, retired the stale npm lock and added an explicit regression assertion for the single-lockfile policy; executable and native validation remain outstanding.
+- Recorded inactive chrono in the default feature graph and prepared fail-closed native lock checks and locked Cargo runner arguments. Exact Cargo.lock transfer and production-feature qualification are pending; no advisory suppression or risk acceptance applied.
+- Integrated the audited Cargo lockfile, recorded successful default and production feature reachability and lock guard tests, updated three action pins to stable Node 24 releases, disabled setup caching and documented repeatable dependency reviews. Native packaging and workflow execution remain unqualified.
+- Recorded owner acceptance of the inactive chrono maintenance-warning disposition and focused browser evidence against the qualified frontend build, with remaining diagnostic and persistence evidence limits. No runtime implementation changes, publication or native compilation.
+- Recorded final owner-attested runtime checks and clean repository preservation; scoped dependency security implementation and qualification complete, pending owner package acceptance and integration.
