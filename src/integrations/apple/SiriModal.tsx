@@ -125,7 +125,7 @@ export const SiriModal: React.FC<SiriModalProps> = ({ isOpen, onClose, snapshot 
                   </div>
                   <div className="p-2.5 rounded-xl bg-app-card border border-app-border/70 text-xs">
                     <p className="font-semibold text-app-text">"Ask VeloCoach if I should ride"</p>
-                    <p className="text-[10px] text-app-muted mt-1">Deep-links straight to the AI Coaching Drawer.</p>
+                    <p className="text-[10px] text-app-muted mt-1">Native shortcut routing is unqualified for this fork; use the in-app Coach until verified.</p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-app-card border border-app-border/70 text-xs">
                     <p className="font-semibold text-app-text">"Spotlight: velo readiness"</p>

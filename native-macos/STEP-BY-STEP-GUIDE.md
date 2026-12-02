@@ -1,23 +1,22 @@
-# VeloAnalytics macOS & Siri Build Guide
+# VeloAnalytics Modified macOS & Siri Build Guide
 
-This is the unified step-by-step guide for compiling and running the **VeloAnalytics** native macOS desktop application using **Tauri & Rust**, incorporating **Siri Voice, Type to Siri, and macOS Spotlight** integration via native Apple App Intents.
+This is the unified step-by-step guide for compiling and running the **VeloAnalytics Modified** native macOS desktop application using **Tauri & Rust**, incorporating **Siri Voice, Type to Siri, and macOS Spotlight** integration via native Apple App Intents.
 
 ---
 
 ## Architecture Overview
 
-VeloAnalytics connects with macOS and Siri using an ultra-low-latency 3-step local relay:
+VeloAnalytics Modified is intended to connect with macOS and Siri using an ultra-low-latency 3-step local relay:
 
 1. **React Web Application:**  
    Computes your readiness, recovery, power metrics, sleep, and rolling 7-day and 28-day training blocks.
 2. **Tauri / Rust Bridge (`sync_siri_snapshot`):**  
    Whenever readiness or rides are calculated, Tauri writes a formatted JSON snapshot to your Mac's Application Support folder:  
-   `~/Library/Application Support/com.bruce.veloanalytics/siri_snapshot.json`
+   `~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json`
 3. **Apple Siri / App Intents (`VeloAppIntents.swift`):**  
-   When you query Siri or use Spotlight, macOS directly inspects that local JSON file.  
-   - **Ultra-fast (<50 ms):** Siri responds immediately without needing to open the full application.
-   - **Offline & Private:** All physiological and power data remains strictly on your Mac.
-   - **Zero Energy Overhead:** Operates seamlessly even when VeloAnalytics is not running.
+   The intended Swift integration reads the fork-specific local snapshot. Native registration and runtime behaviour are unqualified.  
+   - The fork does not read or write original application snapshot directories.
+   - The distinct `veloanalytics-modified://` scheme is reserved but not registered or verified in this package. The native coach intent opens the fork by bundle identity without forwarding private prompts. Coach drawer routing remains unqualified.
 
 ---
 
@@ -54,7 +53,8 @@ Because `native-macos/src-tauri-templates/default.json` permits loopback HTTP co
 
 In your terminal:
 ```bash
-git pull origin main
+git status --short
+# Use the intended fork revision; do not overwrite local changes.
 ```
 
 ### Step 2: Copy Verified Tauri Files
@@ -82,7 +82,7 @@ npx tauri dev
 1. Load your activities or sample rides in the app.
 2. Verify in your terminal that the snapshot was written:
   ```bash
-  cat "$HOME/Library/Application Support/com.bruce.veloanalytics/siri_snapshot.json"
+  cat "$HOME/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json"
   ```
   You will see your live `readinessScore`, `stressBalance`, `latestRide`, and training block totals.
 
@@ -106,7 +106,7 @@ If you prefer not to open Xcode, you can connect with Siri immediately using the
 2. Click **`+` (New Shortcut)** and name it **"Velo Readiness"**.
 3. Add these 3 actions:
   - **Get File from Folder:**  
-    Navigate to `Library/Application Support/com.bruce.veloanalytics/siri_snapshot.json` (uncheck "Show Document Picker").
+    Navigate to `Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json` (uncheck "Show Document Picker").
   - **Get Dictionary Value:**  
     Set key to `readinessScore`.
   - **Speak Text:**  
@@ -145,12 +145,12 @@ npm run tauri:bundle
 ```
 
 The standalone application will be located at:
-`src-tauri/target/release/bundle/macos/VeloAnalytics.app`
+`src-tauri/target/release/bundle/macos/VeloAnalytics Modified.app`
 and the installer `.dmg` at:
-`src-tauri/target/release/bundle/dmg/VeloAnalytics_*.dmg`
+`src-tauri/target/release/bundle/dmg/VeloAnalytics Modified_*.dmg`
 
-To package it cleanly for distribution:
+For local packaging inspection only (distribution requires separate owner authority and qualification):
 ```bash
 cd src-tauri/target/release/bundle/macos/
-ditto -c -k --sequesterRsrc --keepParent VeloAnalytics.app VeloAnalytics.zip
+ditto -c -k --sequesterRsrc --keepParent "VeloAnalytics Modified.app" VeloAnalytics-Modified.zip
 ```

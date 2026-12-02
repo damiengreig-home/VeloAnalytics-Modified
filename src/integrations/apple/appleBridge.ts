@@ -6,7 +6,7 @@
  * Spotlight, and Apple Shortcuts.
  * 
  * Safe by design:
- * - Uses open-source VeloAnalytics metrics: BikeScore™, xPower, RI, SB / STS / LTS.
+ * - Uses source-available VeloAnalytics metrics: BikeScore™, xPower, RI, SB / STS / LTS.
  * - If running in Browser / Web: Emits clipboard / URL actions safely with zero side effects.
  * - If running in Tauri Desktop on macOS: Writes snapshot to local file cache via Tauri IPC.
  */
@@ -118,24 +118,41 @@ export function generateAppleShortcutPayload(snapshot: AppleSiriSnapshot | null)
     trainingBlock28Days: { totalRides: 0, totalKm: 0, totalHours: 0, totalBikeScore: 0 }
   };
 
+  // Never route a modified-fork shortcut to the upstream hosted application.
+  // The native scheme is reserved for the fork; native registration is not qualified.
+  const native = typeof window !== 'undefined' &&
+    Boolean((window as any).__TAURI__ || (window as any).__TAURI_INTERNALS__);
+  const base = new URL(
+    !native && typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
+      ? window.location.href
+      : 'veloanalytics-modified://app/'
+  );
+  base.search = '';
+  base.hash = '';
+  const actionUrl = (action?: string) => {
+    const target = new URL(base.href);
+    if (action) target.searchParams.set('action', action);
+    return target.href;
+  };
+
   return JSON.stringify({
-    appName: "VeloAnalytics",
+    appName: "VeloAnalytics Modified",
     version: "1.3",
     generatedAt: new Date().toISOString(),
     supportedQueries: [
       "What is my Velo Readiness?",
-      "What was my last ride in VeloAnalytics?",
-      "How much did I ride this week in VeloAnalytics?",
-      "Check my 28-day training load in VeloAnalytics",
-      "Check my Stress Balance in VeloAnalytics",
+      "What was my last ride in VeloAnalytics Modified?",
+      "How much did I ride this week in VeloAnalytics Modified?",
+      "Check my 28-day training load in VeloAnalytics Modified",
+      "Check my Stress Balance in VeloAnalytics Modified",
       "Ask Velo Coach if I should ride today"
     ],
     state: current,
     urlActions: {
-      openApp: "https://veloanalytics.app/",
-      openCoach: "https://veloanalytics.app/?action=coach",
-      openReadiness: "https://veloanalytics.app/?action=readiness",
-      openPmc: "https://veloanalytics.app/?action=pmc"
+      openApp: actionUrl(),
+      openCoach: actionUrl('coach'),
+      openReadiness: actionUrl('readiness'),
+      openPmc: actionUrl('pmc')
     }
   }, null, 2);
 }

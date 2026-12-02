@@ -1,5 +1,5 @@
 // Complete, drop-in replacement for `src-tauri/src/lib.rs`
-// Generated for VeloAnalytics macOS desktop app with Siri integration and zero-Origin local AI streaming.
+// Generated for VeloAnalytics Modified macOS desktop app with Siri integration and zero-Origin local AI streaming.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -112,7 +112,7 @@ fn sync_siri_snapshot(snapshot: AppleSiriSnapshot) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
         if let Some(data_dir) = dirs_next::data_dir() {
-            for bundle_id in &["com.bruce.veloanalytics", "com.veloanalytics.app"] {
+            for bundle_id in &["com.damiengreig.veloanalytics.modified"] {
                 let dir = data_dir.join(bundle_id);
                 let _ = fs::create_dir_all(&dir);
                 let file_path = dir.join("siri_snapshot.json");

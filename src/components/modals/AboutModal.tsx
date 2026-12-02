@@ -10,6 +10,15 @@ import { ScrollableBody } from '../ui/ScrollableBody';
 import { cn } from '../../lib/utils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
+const ModifiedVersionNotice = () => (
+  <section aria-label="Modified version attribution" className="p-4 rounded-2xl border border-app-border bg-app-bg/50 space-y-2 text-xs sm:text-sm text-app-text">
+    <p>This software is based on VeloAnalytics, originally created by Bruce H. Kraus.</p>
+    <p>Original source: <a className="text-orange-500 break-all underline" href="https://github.com/NordicFlyer1/VeloAnalytics" target="_blank" rel="noopener noreferrer">https://github.com/NordicFlyer1/VeloAnalytics</a></p>
+    <p>This is a Modified Version. See CHANGES.md for a description of changes.</p>
+    <p className="text-app-muted">Independent, non-commercial fork; not endorsed by the original author.</p>
+  </section>
+);
+
 interface AboutModalProps {
   showAboutModal: boolean;
   setShowAboutModal: (show: boolean) => void;
@@ -44,7 +53,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
               <div className="flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 sm:gap-3">
                   <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-orange-500" />
-                  <span>Help</span>
+                  <span>VeloAnalytics Modified Help</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-400 border border-orange-500/20 font-medium">v2.0.1</span>
                 </h2>
                 <button 
@@ -115,10 +124,11 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                     transition={{ duration: 0.2 }}
                     className="space-y-8 sm:space-y-12"
                   >
+                    <ModifiedVersionNotice />
                     <section className="space-y-3 sm:space-y-4">
                       <h3 className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-orange-500">Mission</h3>
                       <p className="text-xs sm:text-sm text-app-text/80 leading-relaxed">
-                        VeloAnalytics is built on the principle of <span className="text-app-text font-semibold">algorithmic transparency</span> across cycling, XC skiing, running, swimming, and strength training. 
+                        VeloAnalytics Modified is built on the principle of <span className="text-app-text font-semibold">algorithmic transparency</span> across cycling, XC skiing, running, swimming, and strength training. 
                         We believe athletes should own their data and understand the open-science math that defines their fitness.
                       </p>
                     </section>
@@ -220,7 +230,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                             🚀 Vercel Deployment
                           </h4>
                           <p className="text-[10px] sm:text-[11px] text-app-muted leading-relaxed mb-3">
-                            Take VeloAnalytics private. Host your own dashboard for free on the web.
+                            Take VeloAnalytics Modified private. Host your own dashboard for free on the web.
                           </p>
                           <p className="text-[9px] font-bold uppercase tracking-widest text-orange-500">
                             See docs/DEPLOY_VERCEL.md
@@ -292,7 +302,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                     transition={{ duration: 0.2 }}
                   >
                     <div className="markdown-body">
-                      <ReactMarkdown>{licenseContent}</ReactMarkdown>
+                      <ModifiedVersionNotice />
+                       <ReactMarkdown>{licenseContent}</ReactMarkdown>
                     </div>
                   </motion.div>
                 )}

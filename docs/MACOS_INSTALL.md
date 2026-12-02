@@ -1,77 +1,19 @@
-# macOS Installation & Gatekeeper Guide
+# macOS installation and security: VeloAnalytics Modified
 
-This guide explains how to install and run **VeloAnalytics** on macOS, and how to resolve the standard Gatekeeper security notice for source-available applications.
+The intended bundle is `VeloAnalytics Modified.app`, with identifier `com.damiengreig.veloanalytics.modified`. The original application is a separate product. No modified macOS installer has been qualified or released by VA-GOV-001.
 
----
+## Installation and security
 
-## 1. Quick Start: Installation
+Build from the fork using the [local build guide](LOCAL_BUILD.md). Do not overwrite `VeloAnalytics.app` in Applications. Actual signing, Gatekeeper behaviour and installation coexistence have not been verified. If macOS reports an untrusted or damaged application, stop and confirm the source, integrity and signing status; a security warning is not proof that the binary is safe or undamaged.
 
-1. Download the latest **`VeloAnalytics_*.dmg`** from the [GitHub Releases](https://github.com/NordicFlyer1/VeloAnalytics/releases) page.
-2. Open the downloaded `.dmg` disk image.
-3. Drag **VeloAnalytics** into your **Applications** folder.
-4. Eject the disk image.
+The original [upstream macOS guide](https://github.com/NordicFlyer1/VeloAnalytics/blob/main/docs/MACOS_INSTALL.md) applies to upstream packages, not the fork.
 
----
+## Data compatibility
 
-## 2. Resolving the "Damaged and can't be opened" Warning
+The fork uses a distinct native application identity (`com.damiengreig.veloanalytics.modified`). Browser and desktop WebView storage are scoped by origin and application identity, so the original installation's activities and settings may not appear automatically. Existing database names, settings keys and export formats are retained, but coexistence and migration remain unqualified.
 
-When you first launch VeloAnalytics on macOS, you may encounter this dialog:
+Before switching, use Settings > Maintenance in the original installation to export the configuration and original FIT archive. Store both securely outside the repository; configuration exports may contain credentials and personal information. Keep the original application and its data intact. Import into the separate modified installation, verify activity counts, equipment and settings, and retain the backups. Do not replace the original application, copy internal storage directories, or delete data as part of this procedure. Native upgrade compatibility is not asserted.
 
-> **"VeloAnalytics.app" is damaged and can't be opened. You should move it to the Trash.**
+## Native integration
 
-### Why does this happen?
-**The application is NOT damaged or corrupted.**
-
-This dialog is macOS Gatekeeper's default security response. Whenever an application is downloaded via a web browser without an Apple Developer ID signature ($99/year), macOS attaches a temporary browser quarantine flag (`com.apple.quarantine`) to the application bundle.
-
-VeloAnalytics is an independent, source-available, non-commercial multisport and cycling analytics suite. All workout data, biometrics, and telemetry remain strictly on your local machine.
-
----
-
-## 3. How to Resolve (Choose Option A or Option B)
-
-### Option A: Terminal (Recommended — Takes 3 Seconds)
-
-1. Ensure **VeloAnalytics.app** is inside your **`/Applications`** folder.
-2. Open **Terminal.app** (via Spotlight `Cmd + Space` or `Applications > Utilities > Terminal`).
-3. Paste the following command and press **Enter**:
-  ```bash
-  xattr -cr /Applications/VeloAnalytics.app
-  ```
-4. Launch VeloAnalytics from Applications or Launchpad. It will start immediately without prompts.
-
-> **Note on xattr:**  
-> `xattr` is the standard macOS utility for extended file attributes. The `-c` flag clears the quarantine tag, and `-r` applies recursively to the application bundle. It does not alter system files or require administrator (`sudo`) privileges.
-
----
-
-### Option B: macOS System Settings (GUI Method)
-
-1. Open **VeloAnalytics** from your Applications folder until the warning dialog appears, then click **Cancel**.
-2. Open **System Settings** on your Mac.
-3. Navigate to **Privacy & Security** in the left sidebar.
-4. Scroll down to the **Security** section.
-5. You will see an advisory notice:  
-   *"VeloAnalytics was blocked from use because it is not from an identified developer."*
-6. Click **Open Anyway** and authenticate with your Mac password or Touch ID.
-7. Click **Open** on the final confirmation prompt.
-
----
-
-## 4. Preserving Data During Future Updates
-
-When updating to a newer version of VeloAnalytics, drag the new release `.app` into `/Applications` and select **Replace**. Your saved rides, equipment profiles, physiological thresholds, and local cache are preserved automatically.
-
----
-
-## 5. Mac-Only Feature: Apple Foundation Models (`Apple FM`)
-
-On Apple Silicon Macs running **macOS 27 or later** with **Apple Intelligence** enabled, the native VeloAnalytics desktop app can connect Velo Coach directly to Apple's built-in `fm serve` endpoint (`http://127.0.0.1:1976`):
-
-- Open **Terminal.app** and start Apple's local server with `fm serve`.
-- In VeloAnalytics, open **Settings > Intelligence > AI Provider** and select **Apple FM**.
-- Choose **`system`** (offline on-device `AFM 3 Core`) or **`pcc`** (`AFM 3 Cloud` via Apple Private Cloud Compute).
-- Because the macOS desktop app routes local AI calls through Rust (`@tauri-apps/plugin-http`), it communicates directly over loopback without triggering `fm serve`'s browser cross-site restrictions.
-
-For complete setup instructions, prompt preset pairings, and troubleshooting, see [Intelligence & Siri Setup Guide](INTELLIGENCE.md).
-
+The fork-specific Siri cache path is `~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json`. Native App Intents and the distinct `veloanalytics-modified://` scheme are not runtime-qualified or registered by this package. The native coach intent opens the fork by bundle identity without forwarding private prompts; coach drawer routing remains unqualified. See the [native build guide](../native-macos/STEP-BY-STEP-GUIDE.md). No Siri or intelligence feature removal is undertaken in this package.

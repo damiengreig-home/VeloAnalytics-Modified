@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const json = (path) => JSON.parse(read(path));
+const product = 'VeloAnalytics Modified';
+const identifier = 'com.damiengreig.veloanalytics.modified';
+
+test('original licence is unchanged', () => {
+  const hash = execFileSync('git', ['hash-object', '--path=LICENSE', 'LICENSE'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8',
+  }).trim();
+  assert.equal(hash, '7d137182ad888f52f0d97a4c689ba22fb54774bb');
+});
+
+test('header, browser title, metadata and desktop templates identify the fork', () => {
+  assert.match(read('src/components/layout/Header.tsx'), /VELO<span[^>]*>ANALYTICS<\/span>\s*<span[^>]*>MODIFIED<\/span>/);
+  assert.ok(read('index.html').includes('<title>' + product + '</title>'));
+  assert.equal(json('metadata.json').name, product);
+  const config = json('native-macos/src-tauri-templates/tauri.conf.json');
+  assert.equal(config.productName, product);
+  assert.equal(config.app.windows[0].title, product);
+  assert.equal(config.identifier, identifier);
+  assert.equal(config.mainBinaryName, 'veloanalytics-modified');
+  assert.equal(config.bundle.resources['../LICENSE'], 'LICENSE');
+  assert.equal(config.bundle.resources['../CHANGES.md'], 'CHANGES.md');
+  assert.equal(json('package.json').name, 'veloanalytics-modified');
+  assert.equal(json('package.json').version, config.version);
+  assert.match(read('native-macos/src-tauri-templates/Cargo.toml'), /^name = "veloanalytics-modified"$/m);
+});
+
+test('mandatory attribution is available locally in README and both Help views', () => {
+  const readme = read('README.md');
+  const about = read('src/components/modals/AboutModal.tsx');
+  for (const text of [
+    'This software is based on VeloAnalytics, originally created by Bruce H. Kraus.',
+    'https://github.com/NordicFlyer1/VeloAnalytics',
+    'This is a Modified Version. See CHANGES.md for a description of changes.',
+  ]) {
+    assert.ok(readme.includes(text), text);
+    assert.ok(about.includes(text), text);
+  }
+  assert.match(about, /Original source:\s*<a[^>]+href="https:\/\/github\.com\/NordicFlyer1\/VeloAnalytics"[^>]*>https:\/\/github\.com\/NordicFlyer1\/VeloAnalytics<\/a>/);
+  assert.equal((about.match(/<ModifiedVersionNotice \/>/g) || []).length, 2);
+  assert.ok(about.includes("import licenseContent from '../../../LICENSE?raw'"));
+});
+
+test('native snapshot reader and both writers use only the fork identifier', () => {
+  for (const path of [
+    'native-macos/src-tauri-templates/lib.rs',
+    'native-macos/TauriCommands.rs',
+    'native-macos/VeloAppIntents.swift',
+  ]) {
+    const source = read(path);
+    assert.ok(source.includes(identifier), path);
+    assert.doesNotMatch(source, /com\.bruce\.veloanalytics|com\.veloanalytics\.app/, path);
+  }
+  assert.doesNotMatch(read('src/integrations/apple/appleBridge.ts'), /https:\/\/veloanalytics\.app\//);
+  assert.match(read('native-macos/VeloAppIntents.swift'), /urlForApplication\(withBundleIdentifier: "com\.damiengreig\.veloanalytics\.modified"\)/);
+  assert.doesNotMatch(read('native-macos/VeloAppIntents.swift'), /prompt=|veloanalytics:\/\//);
+  assert.match(read('src/services/storage.ts'), /DB_NAME = 'VeloAnalyticsDB'/);
+});
+
+test('release workflow is restricted and has no configured publication step', () => {
+  const workflow = read('.github/workflows/release.yml');
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+  assert.doesNotMatch(workflow, /^  (push|pull_request|pull_request_target|schedule):/m);
+  assert.match(workflow, /^  contents: read$/m);
+  assert.match(workflow, /github\.repository == 'damiengreig-home\/VeloAnalytics-Modified'/);
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /inputs\.confirm_build == 'BUILD'/);
+  assert.match(workflow, /bun install --frozen-lockfile/);
+  assert.match(workflow, /actions\/upload-artifact@v4/);
+  assert.doesNotMatch(workflow, /contents: write|tauri-apps\/tauri-action|releaseDraft|gh release|secrets\./);
+});

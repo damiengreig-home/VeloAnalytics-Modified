@@ -222,7 +222,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How do I use Siri, Type to Siri, and Spotlight with VeloAnalytics?",
         beginnerAnswer: "You can ask Siri with your voice or type directly using Command + Spacebar (⌘ Space) by saying or typing: 'What is my Velo Readiness?', 'What was my last ride?', 'How much did I ride this week?', 'Check my 28-day training load', or 'Ask Velo Coach'. You can also search 'velo readiness' directly in Spotlight!",
-        technicalAnswer: "VeloAnalytics synchronizes an AppleSiriSnapshot payload into macOS AppIntents containing your Readiness score, latest ride metrics, and rolling 7-day and 28-day historical aggregates. In the desktop Tauri build, this writes to the local Application Support cache (~/Library/Application Support/com.bruce.veloanalytics/) where native Swift AppIntents read the state with zero cloud latency. In browser mode, you can copy or download the JSON schema into the Apple Shortcuts.app.",
+        technicalAnswer: "VeloAnalytics Modified synchronizes an AppleSiriSnapshot payload into macOS AppIntents containing your Readiness score, latest ride metrics, and rolling 7-day and 28-day historical aggregates. In the desktop Tauri build, this writes to the local Application Support cache (~/Library/Application Support/com.damiengreig.veloanalytics.modified/) where native Swift AppIntents read the state with zero cloud latency. In browser mode, you can copy or download the JSON schema into the Apple Shortcuts.app.",
         keywords: ["siri", "apple", "mac", "voice", "type to siri", "spotlight", "shortcuts", "readiness", "coach", "hotkey", "last ride", "week", "28 days", "command space"]
       },
       {
@@ -493,7 +493,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How does Siri know my Velo Readiness and recent rides?",
         beginnerAnswer: "Whenever you record or look at your rides, VeloAnalytics writes a private snapshot file to your Mac. When you ask Siri or use Spotlight, macOS directly reads that file. It's fast, private, and works even when the app is closed.",
-        technicalAnswer: "The app invokes the native Rust Tauri command `sync_siri_snapshot`, which writes JSON metrics to `~/Library/Application Support/com.bruce.veloanalytics/siri_snapshot.json`. The native Swift `VeloAppIntents` and macOS Shortcuts inspect this atomic cache directly with sub-50ms latency.",
+        technicalAnswer: "The app invokes the native Rust Tauri command `sync_siri_snapshot`, which writes JSON metrics to `~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json`. The native Swift `VeloAppIntents` and macOS Shortcuts are intended to inspect this fork-specific cache. Native registration and runtime compatibility remain unqualified.",
         keywords: ["siri", "apple", "voice", "spotlight", "shortcuts", "readiness", "mac", "intents"]
       },
       {

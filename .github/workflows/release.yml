@@ -1,15 +1,19 @@
-name: Release Multi-Platform App
+name: Build VeloAnalytics Modified (no release)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      confirm_build:
+        description: 'Type BUILD to confirm a non-publishing four-platform build'
+        required: true
+        type: string
+
+permissions:
+  contents: read
 
 jobs:
-  release:
-    permissions:
-      contents: write
+  build:
+    if: ${{ github.repository == 'damiengreig-home/VeloAnalytics-Modified' && github.ref == 'refs/heads/main' && inputs.confirm_build == 'BUILD' }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +36,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Linux Dependencies (Ubuntu only)
         if: runner.os == 'Linux'
@@ -43,21 +49,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install Frontend & Tauri CLI Dependencies
-        run: |
-          npm install
-          npm install -D @tauri-apps/cli
+        run: bun install --frozen-lockfile
 
       - name: Setup Tauri Project & Copy Native Templates
         run: |
           # If src-tauri does not exist, initialize it in CI mode
           if [ ! -d "src-tauri" ]; then
-            npx @tauri-apps/cli init --ci --app-name "VeloAnalytics" --window-title "VeloAnalytics" --frontend-dist "../dist" --dev-url "http://localhost:3000" --before-dev-command "npm run dev" --before-build-command "npm run build"
+            npx @tauri-apps/cli init --ci --app-name "VeloAnalytics Modified" --window-title "VeloAnalytics Modified" --frontend-dist "../dist" --dev-url "http://localhost:3000" --before-dev-command "npm run dev" --before-build-command "npm run build"
           fi
           mkdir -p src-tauri/capabilities
           mkdir -p src-tauri/src
@@ -74,61 +79,23 @@ jobs:
             cp -r native-macos/icons/* src-tauri/icons/
           fi
 
-      - name: Extract App Version from package.json
-        id: app_version
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+      - name: Validate frontend
+        run: npm run lint
 
-      - name: Build with Tauri Action
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build desktop bundles without publishing
+        run: npm run tauri -- build
+
+      - name: Collect installer archives and licence records
+        run: |
+          mkdir -p build-artifacts
+          # Keep native bundles intact inside a platform archive.
+          tar -czf "build-artifacts/veloanalytics-modified-${{ matrix.platform }}.tar.gz" -C src-tauri/target/release bundle
+          cp LICENSE CHANGES.md build-artifacts/
+
+      - name: Upload unqualified build artifacts (not a release)
+        uses: actions/upload-artifact@v4
         with:
-          tauriScript: npx @tauri-apps/cli
-          args: --ignore-version-mismatches
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-manual-{1}', steps.app_version.outputs.version, github.run_number) }}
-          releaseName: ${{ github.ref_type == 'tag' && format('VeloAnalytics {0}', github.ref_name) || format('VeloAnalytics v{0} (Build {1})', steps.app_version.outputs.version, github.run_number) }}
-          releaseBody: |
-            ### VeloAnalytics Multi-Platform Desktop Release
-            
-            Welcome to the official desktop release of VeloAnalytics for macOS (Apple Silicon & Intel), Windows, and Linux!
-            
-            ---
-            
-            #### macOS (.dmg)
-            Because VeloAnalytics is a source-available build without an Apple Developer ID signature, macOS Gatekeeper may display:  
-            > *"VeloAnalytics.app is damaged and can't be opened."*
-            
-            **Quick 3-Second Fix:**
-            1. Drag `VeloAnalytics.app` from the `.dmg` into your **`/Applications`** folder.
-            2. Open **Terminal.app** and run:
-               ```bash
-               xattr -cr /Applications/VeloAnalytics.app
-               ```
-            3. Open VeloAnalytics normally.
-            
-            For a detailed walkthrough, see [docs/MACOS_INSTALL.md](https://github.com/${{ github.repository }}/blob/main/docs/MACOS_INSTALL.md).
-            
-            ---
-            
-            #### 🪟 Windows (.msi / -setup.exe)
-            Windows SmartScreen may display: *"Windows protected your PC"*.  
-            **Quick Fix:** Click **More info**, then click **Run anyway**.
-            
-            ---
-            
-            #### 🐧 Linux (.AppImage / .deb)
-            - **AppImage:** Make the file executable and run:
-              ```bash
-              chmod +x VeloAnalytics*.AppImage
-              ./VeloAnalytics*.AppImage
-              ```
-            - **Debian / Ubuntu (.deb):**
-              ```bash
-              sudo dpkg -i velo-analytics*.deb
-              ```
-            
-            For full installation instructions across all platforms, see [docs/DESKTOP_INSTALL.md](https://github.com/${{ github.repository }}/blob/main/docs/DESKTOP_INSTALL.md).
-          releaseDraft: false
-          prerelease: false
+          name: veloanalytics-modified-${{ matrix.platform }}-${{ github.run_number }}
+          path: build-artifacts/
+          if-no-files-found: error
+          retention-days: 7

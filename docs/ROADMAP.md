@@ -1,6 +1,6 @@
 # Roadmap
 
-Baseline introduced 2026-12-02. This document is the sole package allocator and lifecycle authority. Prefix VA is a documented short override for VeloAnalytics Modified; numbering is globally increasing across streams. Earlier conversational identifiers were proposals, not persisted allocations. Status vocabulary: Proposed, Authorised, In progress, Blocked, Implemented, Accepted, Deferred. A package is Accepted only after recorded owner acceptance; integration and deployment are separate milestones. All immediate packages below are Proposed; future packages Deferred. No application work is authorised by this documentation PR.
+Baseline introduced 2026-12-02. This document is the sole package allocator and lifecycle authority. Prefix VA is a documented short override for VeloAnalytics Modified; numbering is globally increasing across streams. Earlier conversational identifiers were proposals, not persisted allocations. Status vocabulary: Proposed, Authorised, In progress, Blocked, Implemented, Accepted, Deferred. A package is Accepted only after recorded owner acceptance; integration and deployment are separate milestones. The documentation baseline proposed all immediate packages and deferred future packages. Subsequent package status is recorded in the table; implementation authority is package-specific.
 
 Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT activity, DYN dynamics, ANA analytical modules, HIS history, QA acceptance, FUT future. Priority is implicit in dependency order; individual effort/cost to be estimated at assignment, not measured here. See [work packages](WORK-PACKAGES.md) for scope and exit gates; [decisions](DECISIONS.md) for authority.
 
@@ -8,7 +8,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 
 | ID | Outcome | Dependencies | Status |
 | --- | --- | --- | --- |
-| VA-GOV-001 | Application licence identity and release safeguards | None | Proposed |
+| VA-GOV-001 | Application licence identity and release safeguards | None | Implemented |
 | VA-UI-002 | Decommission specified UI surfaces | 001 | Proposed |
 | VA-UI-003 | Three-page navigation and shared state | 002 | Proposed |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Proposed |

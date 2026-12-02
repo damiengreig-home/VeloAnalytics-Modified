@@ -10,4 +10,14 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added a static architecture and cycling dynamics review, proposed three-page design, roadmap and bounded work packages.
 - Added a separate fork governance adapter referencing canonical AOS, local ticket guidance, decision register and operational checkpoint; preserved original AGENTS.md instructions.
 - Documented source availability, missing-data semantics and optional visibility for PCO and rider position.
-- Documentation only: no application, binary, build, workflow or analytical calculation changes. The existing application title and About notice still require modification before distributing an executable Modified Version.
+- Documentation only: no application, binary, build, workflow or analytical calculation changes. At this baseline, the application title and About notice still required modification before distributing an executable Modified Version.
+
+### VA-GOV-001 application identity and release safeguards
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Identified the web application, header, Help overview and Legal notice, metadata, package, native desktop templates and intended binary names as VeloAnalytics Modified; preserved the inherited version and the original licence, attribution and scientific methodology.
+- Isolated native snapshot paths and reserved fork-specific deep-link routing, with native coach prompts withheld pending qualified routing; web shortcut URLs use their current application origin and no longer target the upstream hosted application. Retained database keys and import/export contracts; automatic migration and native shortcut registration remain unqualified.
+- Replaced tag-driven release publication with explicitly confirmed, main-branch, fork-only manual builds using read-only repository permissions and temporary, unqualified workflow artefacts. Bundled licence and change records; selected the existing Bun lockfile for frozen installs without dependency upgrades.
+- Clarified upstream download links, modified the undeployed landing page identity, removed upstream sitemap/site verification metadata and corrected desktop build, installation, migration and native integration guidance. No release or deployment performed.
+- Added focused source-level identity and workflow safeguard regression checks. Executable web and native validation remain separate from static source verification.
