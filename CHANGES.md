@@ -69,3 +69,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Reconciled VA-UI-003 owner acceptance and integration; recorded VA-ATH-004 D1–D8 owner authority.
 - Added isolated typed temporal profile validation, effective-date resolution, explicit fallback provenance, record revision checks, input-key comparison and synthetic behavioural tests. Application integration and qualified execution remain outstanding.
+
+- Added standalone legacy profile migration, single-key persistence and versioned profile-bundle validation with synthetic tests; no application wiring or existing settings changes. First resolver increment passed seven isolated behavioural tests on a non-qualified agent runtime.

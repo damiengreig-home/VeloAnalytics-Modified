@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, migrateLegacyAthleteProfile,
+  profileFromConfigBundle, readAthleteProfile, writeAthleteProfile,
+} from '../src/lib/athleteProfileStorage.ts';
+import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
+
+const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
+const defaults = {
+  cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55,
+  thresholdRunPaceSecPerKm: 270, criticalSwimSpeedSecPer100m: 110,
+  powerZoneDefinitions: zones, hrZoneDefinitions: zones,
+};
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    values, writes: 0,
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { this.writes++; values.set(key, value); },
+  };
+}
+
+test('legacy migration preserves undated values, labels defaults and converts pounds', () => {
+  const p = migrateLegacyAthleteProfile({
+    cp: 125, manualWPrime: 20000, userWeight: 100, weightUnit: 'lbs',
+    multisportThresholds: { restingHR: 48 },
+  }, defaults);
+  assert.deepEqual(p.records, []);
+  assert.equal(p.fallbackTimeZone, null);
+  assert.deepEqual(p.fallbacks.cp, { value: 125, provenance: 'legacy' });
+  assert.deepEqual(p.fallbacks.manualWPrime, { value: 20000, provenance: 'legacy' });
+  assert.deepEqual(p.fallbacks.bodyMassKg, { value: 45.359237, provenance: 'legacy' });
+  assert.deepEqual(p.fallbacks.maxHR, { value: 190, provenance: 'default' });
+  assert.deepEqual(p.fallbacks.restingHR, { value: 48, provenance: 'legacy' });
+  assert.equal(p.fallbacks.manualCP, undefined);
+});
+
+test('migration persists once and preserves all original and unrelated keys', () => {
+  const storage = memoryStorage({
+    veloanalytics_cp: '230', veloanalytics_manual_cp: '240',
+    veloanalytics_history: 'opaque-history', veloanalytics_weight_unit: 'kg',
+  });
+  const first = loadOrMigrateAthleteProfile(storage, defaults);
+  const second = loadOrMigrateAthleteProfile(storage, defaults);
+  assert.deepEqual(first, second);
+  assert.equal(storage.writes, 1);
+  assert.equal(storage.getItem('veloanalytics_cp'), '230');
+  assert.equal(storage.getItem('veloanalytics_manual_cp'), '240');
+  assert.equal(storage.getItem('veloanalytics_history'), 'opaque-history');
+  assert.deepEqual(readAthleteProfile(storage), first);
+});
+
+test('invalid migration and malformed canonical profile never overwrite stored data', () => {
+  for (const initial of [
+    { veloanalytics_cp: 'NaN' },
+    { veloanalytics_hr_zones: '[' },
+    { veloanalytics_max_hr: '0' },
+    { [ATHLETE_PROFILE_STORAGE_KEY]: 'invalid', veloanalytics_cp: '230' },
+    { [ATHLETE_PROFILE_STORAGE_KEY]: '{"schemaVersion":99}', veloanalytics_cp: '230' },
+  ]) {
+    const storage = memoryStorage(initial);
+    assert.throws(() => loadOrMigrateAthleteProfile(storage, defaults));
+    assert.equal(storage.writes, 0);
+    assert.deepEqual(Object.fromEntries(storage.values), initial);
+  }
+});
+
+test('persistence rejects stale expected bytes and validates before writes', () => {
+  const storage = memoryStorage();
+  const p = loadOrMigrateAthleteProfile(storage, defaults);
+  const original = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  const edited = putProfileRecord(p, {
+    id: 'cp-one', revision: 1, kind: 'cp', from: '2025-01-01', to: null,
+    value: 245, provenance: 'configured',
+  });
+  writeAthleteProfile(storage, edited, original);
+  assert.deepEqual(readAthleteProfile(storage), edited);
+  assert.throws(() => writeAthleteProfile(storage, p, original), /changed/);
+  assert.throws(() => writeAthleteProfile(storage, {}, storage.getItem(ATHLETE_PROFILE_STORAGE_KEY)));
+  assert.equal(storage.writes, 2);
+});
+
+test('atomic storage failure and failed readback do not report success', () => {
+  const storage = memoryStorage();
+  storage.setItem = () => { throw new Error('synthetic quota failure'); };
+  assert.throws(() => loadOrMigrateAthleteProfile(storage, defaults), /quota/);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), null);
+  storage.setItem = () => {};
+  assert.throws(() => loadOrMigrateAthleteProfile(storage, defaults), /verified/);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), null);
+});
+
+test('legacy config and versioned config profile restore validate without mutation', () => {
+  const v1 = profileFromConfigBundle({ schemaVersion: 1, cp: 225 }, defaults);
+  assert.equal(v1.fallbacks.cp.value, 225);
+  assert.deepEqual(v1.records, []);
+  const p = putProfileRecord(emptyAthleteProfile(), {
+    id: 'cp', revision: 1, kind: 'cp', from: '2025-01-01', to: null,
+    value: 240, provenance: 'configured',
+  });
+  const v2 = { schemaVersion: 2, athleteProfile: p, theme: 'dark' };
+  assert.deepEqual(profileFromConfigBundle(JSON.parse(JSON.stringify(v2)), defaults), p);
+  assert.throws(() => profileFromConfigBundle({ schemaVersion: 99 }, defaults));
+  assert.throws(() => profileFromConfigBundle({ schemaVersion: 2, athleteProfile: null }, defaults));
+  assert.throws(() => profileFromConfigBundle({ schemaVersion: 1, cp: '250' }, defaults));
+});
