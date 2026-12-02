@@ -42,8 +42,6 @@ interface HistorySidebarProps {
   loadFromHistory: (id: string) => void;
   removeFromHistory: (id: string) => void;
   removeMultipleFromHistory: (ids: string[]) => void;
-  isOpen?: boolean;
-  onClose?: () => void;
   onOpenQuickLog?: () => void;
   weightUnit?: 'kg' | 'lbs';
 }
@@ -79,12 +77,9 @@ export const HistorySidebar = React.memo(({
   loadFromHistory,
   removeFromHistory,
   removeMultipleFromHistory,
-  isOpen,
-  onClose,
   onOpenQuickLog,
   weightUnit = 'kg'
 }: HistorySidebarProps) => {
-  const isMobileView = isOpen !== undefined;
 
 
   const filteredHistory = useMemo(() => {
@@ -160,28 +155,9 @@ export const HistorySidebar = React.memo(({
 
   return (
     <>
-      {/* Mobile Backdrop */}
-      <AnimatePresence>
-        {isMobileView && isOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] md:hidden"
-          />
-        )}
-      </AnimatePresence>
-
       <div 
         id="history-section"
-        className={cn(
-        "bg-app-card border border-app-border rounded-3xl p-6 sm:p-8 transition-all duration-300 relative",
-        isMobileView ? cn(
-          "fixed inset-0 top-0 right-0 bottom-0 left-0 w-full h-full z-[120] rounded-none border-0 shadow-2xl overflow-y-auto md:relative md:inset-auto md:w-auto md:h-auto md:rounded-3xl md:border md:shadow-none md:z-auto md:p-8",
-          isOpen ? "translate-x-0" : "translate-x-full md:translate-x-0"
-        ) : ""
-      )}>
+        className="bg-app-card border border-app-border rounded-3xl p-4 sm:p-8 transition-all duration-300 relative">
         <SectionHeader 
           icon={History}
           title="Activity History"
@@ -199,15 +175,6 @@ export const HistorySidebar = React.memo(({
                 >
                   <PlusCircle className="w-3 h-3 group-hover:scale-110 transition-transform" />
                   <span className="hidden sm:inline">Quick Log</span>
-                </button>
-              )}
-              {isMobileView && (
-                <button 
-                  onClick={onClose}
-                  className="p-2 hover:bg-app-bg rounded-full text-app-muted hover:text-app-text md:hidden border border-app-border transition-all cursor-pointer"
-                  title="Close History"
-                >
-                  <X className="w-5 h-5" />
                 </button>
               )}
             </div>
@@ -231,7 +198,7 @@ export const HistorySidebar = React.memo(({
                 {/* Sport Filter Capsules */}
                 <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border overflow-x-auto no-scrollbar">
                   <button
-                    onClick={() => setSportFilter('all')}
+                    type="button" aria-pressed={sportFilter === 'all'} onClick={() => setSportFilter('all')}
                     className={cn(
                       "px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap shrink-0",
                       sportFilter === 'all'
@@ -249,7 +216,7 @@ export const HistorySidebar = React.memo(({
                     return (
                       <button
                         key={sport}
-                        onClick={() => setSportFilter(sport)}
+                        type="button" aria-pressed={active} onClick={() => setSportFilter(sport)}
                         className={cn(
                           "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap shrink-0",
                           active

@@ -19,6 +19,8 @@ import { ALL_SPORTS_ORDER, SPORT_CONFIG } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
 interface VolumeTrendsAnalysisProps {
+  activeMetric: MetricType;
+  setActiveMetric: (metric: MetricType) => void;
   isExpanded: boolean;
   setIsExpanded: (expanded: boolean) => void;
   range: 'weekly' | 'monthly' | 'yearly';
@@ -38,6 +40,8 @@ const metrics: { id: MetricType; label: string; icon: any; color: string; unit: 
 ];
 
 export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
+  activeMetric,
+  setActiveMetric,
   isExpanded,
   setIsExpanded,
   range,
@@ -47,7 +51,6 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
   setPmcSportFilter,
   availableSports = ALL_SPORTS_ORDER
 }) => {
-  const [activeMetric, setActiveMetric] = React.useState<MetricType>('distance');
   const containerRef = useRef<HTMLDivElement>(null);
   
   const activeMetricConfig = metrics.find(m => m.id === activeMetric)!;

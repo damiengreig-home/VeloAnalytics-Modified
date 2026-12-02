@@ -83,7 +83,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                 {selectedHistoryIds.length >= 2 && (
                   <div className="flex items-center gap-4">
                     <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">
-                      OVERLAYING {selectedHistoryIds.length} ACTIVITIES
+                      OVERLAYING {getComparisonCurves().length} AVAILABLE CURVES
                     </div>
                     <button 
                       onClick={() => setSelectedHistoryIds([])}

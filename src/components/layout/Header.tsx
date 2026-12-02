@@ -75,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           
           {/* Controls Row */}
-          <div className="flex items-center justify-between md:justify-end gap-2 sm:gap-4 md:gap-6">
+          <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-4 md:gap-6">
             {/* Group 1: Data & Performance */}
             <div className="flex items-center gap-1 sm:gap-2 bg-app-card/50 border border-app-border p-1 rounded-full shadow-sm">
               <div 
@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
                   "p-1.5 sm:p-2 sm:px-3.5 rounded-full transition-all flex items-center gap-1.5",
                   showUploadView ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" : "text-app-muted hover:text-orange-500 hover:bg-orange-500/5"
                 )}
-                title={showUploadView ? "Cancel" : "Upload"}
+                aria-label={showUploadView ? "Close upload" : "Upload activities"} title={showUploadView ? "Cancel" : "Upload"}
               >
                 <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span className="hidden sm:inline text-[10px] uppercase font-bold tracking-widest whitespace-nowrap">{showUploadView ? 'Cancel' : 'Upload'}</span>
@@ -112,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   onClick={onQuickLogClick}
                   className="p-1.5 sm:p-2 sm:px-3 rounded-full transition-all flex items-center gap-1.5 text-app-muted hover:text-amber-400 hover:bg-amber-400/10 cursor-pointer"
-                  title="Quick-Log Strength or Multisport Workout"
+                  aria-label="Quick Log" title="Quick-Log Strength or Multisport Workout"
                 >
                   <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span className="hidden xl:inline text-[10px] uppercase font-bold tracking-widest whitespace-nowrap">Quick Log</span>
@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
                       ? "bg-orange-500/20 text-orange-400 border border-orange-500/30" 
                       : "text-app-muted hover:text-orange-500 hover:bg-orange-500/5"
                   )}
-                  title="Sync Garmin Connect"
+                  aria-label="Sync Garmin Connect" title="Sync Garmin Connect"
                 >
                   {isGarminSyncing ? (
                     <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin text-orange-500" />
@@ -148,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button 
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 className="p-1.5 sm:p-2 hover:bg-app-card rounded-full transition-colors text-app-muted hover:text-orange-500"
-                title="Theme"
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title="Theme"
               >
                 {theme === 'dark' ? <Sun className="w-3.5 h-3.5 sm:w-5 sm:h-5" /> : <Moon className="w-3.5 h-3.5 sm:w-5 sm:h-5" />}
               </button>
@@ -167,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button 
                 onClick={() => setShowSettings(true)}
                 className="p-1.5 sm:p-2 hover:bg-app-card rounded-full transition-colors text-app-muted hover:text-orange-500"
-                title="Settings"
+                aria-label="Settings" title="Settings"
               >
                 <Settings className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </button>

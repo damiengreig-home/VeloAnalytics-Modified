@@ -466,6 +466,7 @@ export const useFileUploader = (
 
         // Immediately persist to IndexedDB. In batch mode, debounce season-level PMC/MMP recalculations!
         const activityId = await addToHistory(summary, points, file, { debounceCommit: isBatch });
+        if (!activityId) throw new Error('Activity has no valid catalogue identity.');
 
         if (!isBatch && !userLockedViewRef.current) {
           // Single file upload: immediate save and dashboard activation

@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { UserRound, ChartBar, Bike } from 'lucide-react';
 import { SectionHeader } from '../ui/SectionHeader';
+import type { Equipment, ZoneDefinition } from '../../types';
 
 type EditTab = 'general' | 'zones' | 'equipment';
 type Panel = { expanded: boolean; setExpanded: (value: boolean) => void };
@@ -14,9 +15,10 @@ interface AthletePageProps {
   weightUnit: 'kg' | 'lbs';
   manualCP: number | null;
   manualWPrime: number | null;
-  powerZones: number;
-  hrZones: number;
-  equipmentCount: number;
+  powerZones: ZoneDefinition[];
+  hrZones: ZoneDefinition[];
+  equipment: Equipment[];
+  activeBikeId: string;
   activityCount: number;
   physiology: Panel;
   zones: Panel;
@@ -65,10 +67,36 @@ export function AthletePage(p: AthletePageProps) {
         </dl>
       </SettingPanel>
       <SettingPanel title="Training zones" icon={ChartBar} panel={p.zones} tab="zones" onEdit={p.onEdit}>
-        <dl className="grid grid-cols-2 gap-4"><Value label="Configured power zones" value={p.powerZones} /><Value label="Configured heart rate zones" value={p.hrZones} /></dl>
+        <div className="grid md:grid-cols-2 gap-6">
+          {([{ label: 'Power zones (% CP)', zones: p.powerZones }, { label: 'Heart rate zones (% maximum HR)', zones: p.hrZones }]).map(group => (
+            <div key={group.label}>
+              <h4 className="font-bold text-sm mb-3">{group.label}</h4>
+              <dl className="space-y-2">
+                {group.zones.map((zone, index) => (
+                  <div key={index} className="flex items-center justify-between gap-2 text-sm border-b border-app-border pb-2">
+                    <dt className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full" style={{ backgroundColor: zone.color }} />{zone.name}</dt>
+                    <dd>{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
       </SettingPanel>
       <SettingPanel title="Equipment" icon={Bike} panel={p.equipment} tab="equipment" onEdit={p.onEdit}>
-        <dl><Value label="Configured equipment profiles" value={p.equipmentCount} /></dl>
+        {p.equipment.length === 0 ? <p className="text-sm text-app-muted">No equipment configured.</p> : (
+          <div className="grid md:grid-cols-2 gap-4">
+            {p.equipment.map(bike => (
+              <div key={bike.id} className="border border-app-border rounded-2xl p-4">
+                <h4 className="font-bold">{bike.name}{bike.id === p.activeBikeId ? ' (active)' : ''}</h4>
+                <dl className="mt-3 grid grid-cols-2 gap-4">
+                  <Value label="Bike weight" value={bike.bikeWeight + ' KG'} />
+                  <Value label="Starting odometer" value={Math.round(bike.startingMileage / 1000) + ' KM'} />
+                </dl>
+              </div>
+            ))}
+          </div>
+        )}
       </SettingPanel>
       <section className="bg-app-card border border-app-border rounded-3xl p-6">
         <h3 className="font-bold">Athlete summary</h3>

@@ -151,6 +151,7 @@ export default function App() {
   const { navigation, navigate } = usePageNavigation();
   const { page } = navigation;
   const [historySearch, setHistorySearch] = useState('');
+  const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
   const [historySport, setHistorySport] = useState<'all' | SportCategory>('all');
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [isLoadingActivity, setIsLoadingActivity] = useState(false);
@@ -160,6 +161,7 @@ export default function App() {
   const historyCurveRef = useRef<HTMLDivElement>(null);
   const pmcSectionRef = useRef<HTMLDivElement>(null);
   const selectionRequestRef = useRef(0);
+  const pausedForSelectionRef = useRef(false);
   const [mapType, setMapType] = useState<'roadmap' | 'satellite' | 'terrain' | 'hybrid'>('roadmap');
   const [showTraffic, setShowTraffic] = useState(false);
   const [showBicycling, setShowBicycling] = useState(false);
@@ -192,6 +194,7 @@ export default function App() {
   const onForegroundActivityActivated = useCallback(() => {
     cancelPendingLoad();
     selectionRequestRef.current++;
+    pausedForSelectionRef.current = false;
     setIsLoadingActivity(false);
     setSelectionError(null);
     setActivePoint(null);
@@ -459,7 +462,10 @@ export default function App() {
   const handleLoadFromHistory = useCallback(async (id: string): Promise<boolean> => {
     const request = ++selectionRequestRef.current;
     const pauseForLoad = isProcessingBatch && !isBatchPaused;
-    if (pauseForLoad) pauseBatch(0);
+    if (pauseForLoad) {
+      pauseBatch(0);
+      pausedForSelectionRef.current = true;
+    }
     setUserLockedView(true);
     setIsLoadingActivity(true);
     setSelectionError(null);
@@ -482,7 +488,10 @@ export default function App() {
     } finally {
       if (request === selectionRequestRef.current) {
         setIsLoadingActivity(false);
-        if (!succeeded && pauseForLoad) resumeBatch();
+        if (!succeeded && pausedForSelectionRef.current) {
+          pausedForSelectionRef.current = false;
+          resumeBatch();
+        }
       }
     }
   }, [loadFromHistory, isProcessingBatch, isBatchPaused, pauseBatch, resumeBatch, setUserLockedView, onForegroundActivityActivated]);
@@ -654,6 +663,16 @@ export default function App() {
   }, [navigation, setIsPmcExpanded]);
 
   useEffect(() => {
+    // A deliberate page change (including Back/Forward) supersedes pending selection.
+    if (isLoadingActivity) {
+      cancelPendingLoad();
+      selectionRequestRef.current++;
+      setIsLoadingActivity(false);
+      if (pausedForSelectionRef.current) {
+        pausedForSelectionRef.current = false;
+        resumeBatch();
+      }
+    }
     pageHeadingRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [page]);
@@ -1010,21 +1029,19 @@ export default function App() {
           setEstimatedCp={setEstimatedCp}
           setActivePoint={setActivePoint}
           setIsPointLocked={setIsPointLocked}
-          history={history}
-          summary={summary}
+          selectionError={selectionError}
+          isLoadingActivity={isLoadingActivity}
           loadFromHistory={handleLoadFromHistory}
           onActivityActivated={onForegroundActivityActivated}
           onUserSelectRide={() => {
             setUserLockedView(true);
             if (isProcessingBatch) pauseBatch(0);
           }}
-          pauseBatch={pauseBatch}
-          resumeBatch={resumeBatch}
           togglePauseResume={togglePauseResume}
           isBatchPaused={isBatchPaused}
           isProcessingBatch={isProcessingBatch}
-          onOpenGarminSync={() => setShowGarminSyncModal(true)}
-          onOpenQuickLog={() => setShowQuickLogModal(true)}
+          onOpenGarminSync={() => { setShowUploadView(false); setShowGarminSyncModal(true); }}
+          onOpenQuickLog={() => { setShowUploadView(false); setShowQuickLogModal(true); }}
         />
 
         <h2 ref={pageHeadingRef} tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight mb-6 outline-none">
@@ -1036,8 +1053,8 @@ export default function App() {
           <AthletePage
             cp={cp} maxHR={maxHR} restingHR={multisportThresholds.restingHR}
             weight={userWeight} weightUnit={weightUnit} manualCP={manualCP} manualWPrime={manualWPrime}
-            powerZones={powerZoneDefinitions.length} hrZones={hrZoneDefinitions.length}
-            equipmentCount={settings.equipment.length} activityCount={history.length}
+            powerZones={powerZoneDefinitions} hrZones={hrZoneDefinitions}
+            equipment={settings.equipment} activeBikeId={settings.activeBikeId} activityCount={history.length}
             physiology={{ expanded: isAthletePhysiologyExpanded, setExpanded: setIsAthletePhysiologyExpanded }}
             zones={{ expanded: isAthleteZonesExpanded, setExpanded: setIsAthleteZonesExpanded }}
             equipment={{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded }}
@@ -1077,7 +1094,7 @@ export default function App() {
           <ActivityHistoryPage
               pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC, pmcData, pmcFocus, setPmcFocus, pmcDateRange, setPmcDateRange, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              volume={{ isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
+              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               catalogue={{ isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }}
               curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve, rolling90DayBestCurve, getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
