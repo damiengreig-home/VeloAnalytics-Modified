@@ -33,11 +33,12 @@ export default defineConfig(({mode}) => {
       // Increase limit for complex React apps
       chunkSizeWarningLimit: 2500,
     },
+    preview: { host: 'localhost' },
     server: {
       // Tauri specific settings
       port: 1420,
       strictPort: true,
-      host: true,
+      host: 'localhost',
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

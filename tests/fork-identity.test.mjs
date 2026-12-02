@@ -76,3 +76,19 @@ test('release workflow is restricted and has no configured publication step', ()
   assert.match(workflow, /actions\/upload-artifact@v4/);
   assert.doesNotMatch(workflow, /contents: write|tauri-apps\/tauri-action|releaseDraft|gh release|secrets\./);
 });
+
+test('development and preview bind to loopback by default', () => {
+  const scripts = json('package.json').scripts;
+  assert.match(scripts.dev, /--host localhost(?:\s|$)/);
+  assert.match(scripts.preview, /--host localhost(?:\s|$)/);
+  const config = read('vite.config.ts');
+  assert.match(config, /preview:\s*\{\s*host: 'localhost'\s*\}/);
+  assert.match(config, /server:\s*\{[\s\S]*?\bhost: 'localhost'/);
+  assert.doesNotMatch(config, /\bhost:\s*(true|'0\.0\.0\.0')/);
+});
+
+test('manual build uses the installed Tauri CLI without npx fallback', () => {
+  const workflow = read('.github/workflows/release.yml');
+  assert.match(workflow, /npm run tauri -- init --ci/);
+  assert.doesNotMatch(workflow, /\bnpx\b/);
+});
