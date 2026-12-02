@@ -10,9 +10,9 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "vite build && tauri build -- -- -j 1",
-    "tauri:bundle": "tauri bundle"
+    "tauri:dev": "node scripts/check-native-lock.mjs && tauri dev -- --locked",
+    "tauri:build": "node scripts/check-native-lock.mjs && vite build && tauri build -- --locked -j 1 && node scripts/check-native-lock.mjs",
+    "tauri:bundle": "node scripts/check-native-lock.mjs && tauri bundle && node scripts/check-native-lock.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",

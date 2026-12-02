@@ -50,6 +50,7 @@ This repository includes ready-to-use Tauri v2 configuration templates (`v2.0.1`
 ```bash
 mkdir -p src-tauri/src src-tauri/capabilities
 cp native-macos/src-tauri-templates/Cargo.toml src-tauri/Cargo.toml
+cp native-macos/src-tauri-templates/Cargo.lock src-tauri/Cargo.lock
 cp native-macos/src-tauri-templates/default.json src-tauri/capabilities/default.json
 cp native-macos/src-tauri-templates/lib.rs src-tauri/src/lib.rs
 cp native-macos/src-tauri-templates/main.rs src-tauri/src/main.rs
@@ -61,6 +62,8 @@ cp -r native-macos/icons/* src-tauri/icons/
 ```
 
 > **Note:** For a complete walkthrough including native macOS Siri `AppIntents`, see `native-macos/STEP-BY-STEP-GUIDE.md`.
+
+The native build scripts check the generated manifest and lock against the canonical templates and verify Cargo metadata with `--locked` and the production `tauri/custom-protocol` feature. Do not regenerate the native lock as part of a build. Select Rust 1.100.1 for the active shell. Native release qualification is separate; the canonical lock must be present before this procedure can succeed.
 
 ### Alternative: Manual Initialization
 If initializing from scratch with `npm run tauri -- init`:
@@ -79,12 +82,12 @@ These commands build locally and do not create a GitHub Release. The manual fork
 
 - **Development Mode (Live Reload):**
   ```bash
-  npm run tauri -- dev
+  npm run tauri:dev
   ```
 
 - **Production Desktop Build (.dmg, .msi / .exe, or .AppImage / .deb):**
   ```bash
-  npm run tauri -- build
+  npm run tauri:build
   ```
 
 > **Note:** The initial build will take several minutes to download and compile Rust crates. Subsequent incremental builds complete substantially faster.

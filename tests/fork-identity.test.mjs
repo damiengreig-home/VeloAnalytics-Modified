@@ -115,3 +115,21 @@ test('Bun is the sole dependency resolution authority', () => {
   assert.equal(manifest.dependencies.ws, '^8.23.0');
   assert.ok(!Object.hasOwn(manifest, 'trustedDependencies'));
 });
+
+test('native build paths require the canonical lock and locked resolution', () => {
+  const workflow = read('.github/workflows/release.yml');
+  const scripts = json('package.json').scripts;
+  const guard = read('scripts/check-native-lock.mjs');
+  assert.ok(existsSync(new URL('../native-macos/src-tauri-templates/Cargo.lock', import.meta.url)));
+  assert.ok(workflow.includes('cp native-macos/src-tauri-templates/Cargo.lock src-tauri/Cargo.lock'));
+  assert.ok(workflow.includes('npm run tauri -- build -- --locked'));
+  assert.match(workflow, /node scripts\/check-native-lock\.mjs[\s\S]*npm run tauri -- build -- --locked[\s\S]*node scripts\/check-native-lock\.mjs/);
+  assert.ok(scripts['tauri:dev'].includes('tauri dev -- --locked'));
+  assert.ok(scripts['tauri:build'].includes('tauri build -- --locked -j 1'));
+  for (const name of ['tauri:dev', 'tauri:build', 'tauri:bundle']) {
+    assert.ok(scripts[name].startsWith('node scripts/check-native-lock.mjs && '));
+  }
+  assert.ok(guard.includes("'Cargo.toml', 'Cargo.lock'"));
+  assert.ok(guard.includes("'metadata', '--locked'"));
+  assert.ok(guard.includes("'tauri/custom-protocol'"));
+});

@@ -22,12 +22,13 @@ VeloAnalytics Modified is intended to connect with macOS and Siri using an ultra
 
 ## Ready-to-Use Configuration Templates
 
-All 7 pre-configured desktop template files are provided in:
+All pre-configured desktop template files are provided in:
 `native-macos/src-tauri-templates/`
 
 | Target Path on Your Mac | Source in Repository | Purpose |
 | :--- | :--- | :--- |
 | `src-tauri/Cargo.toml` | `native-macos/src-tauri-templates/Cargo.toml` | Crates config (`dirs-next`, `serde`, `tauri-plugin-fs`, `tauri-plugin-http`) |
+| `src-tauri/Cargo.lock` | `native-macos/src-tauri-templates/Cargo.lock` | Reviewed native resolution |
 | `src-tauri/capabilities/default.json` | `native-macos/src-tauri-templates/default.json` | Filesystem, Garmin HTTP, and loopback local AI (`Apple FM` / `oMLX` / `Ollama` / `LM Studio`) permissions |
 | `src-tauri/src/lib.rs` | `native-macos/src-tauri-templates/lib.rs` | Rust command writing `siri_snapshot.json` & HTTP plugin init |
 | `src-tauri/src/main.rs` | `native-macos/src-tauri-templates/main.rs` | Standard entry point delegating to `app_lib::run()` |
@@ -64,6 +65,7 @@ Follow the [local build guide](../docs/LOCAL_BUILD.md) for pinned toolchains and
 ```bash
 # From your project root:
 cp native-macos/src-tauri-templates/Cargo.toml src-tauri/Cargo.toml
+cp native-macos/src-tauri-templates/Cargo.lock src-tauri/Cargo.lock
 cp native-macos/src-tauri-templates/default.json src-tauri/capabilities/default.json
 cp native-macos/src-tauri-templates/lib.rs src-tauri/src/lib.rs
 cp native-macos/src-tauri-templates/main.rs src-tauri/src/main.rs
@@ -76,7 +78,7 @@ cp native-macos/src-tauri-templates/Entitlements.plist src-tauri/Entitlements.pl
 
 Start your desktop development server:
 ```bash
-npm run tauri -- dev
+npm run tauri:dev
 ```
 
 1. Load your activities or sample rides in the app.
@@ -98,7 +100,7 @@ npm run tauri -- dev
   ```
 2. In Xcode, drag `native-macos/VeloAppIntents.swift` into your Xcode project navigator (check *"Copy items if needed"*).
 3. Under your Target's **Signing & Capabilities**, click `+ Capability` and add **App Intents**.
-4. Build the app (`Cmd + R` or `npm run tauri -- build`).
+4. Build the app (`Cmd + R` or `npm run tauri:build`).
 
 ### Option 2B: Instant macOS Shortcuts Integration (No Xcode Needed)
 If you prefer not to open Xcode, you can connect with Siri immediately using the built-in macOS Shortcuts app:
