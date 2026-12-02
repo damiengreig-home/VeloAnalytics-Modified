@@ -56,3 +56,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Improved navigation, upload and settings accessibility semantics, Help and focused regression coverage. Executable qualification and owner acceptance remain outstanding.
 
 - Corrected the duplicate Athlete equipment collection/panel prop identified by owner-local TypeScript validation; added focused regression coverage. Prior 22/22 tests passed, compilation failed; corrected candidate requires requalification.
+
+- Labelled the Activity equipment selector and restored visible keyboard focus; corrected the existing manual W' settings unit label to joules, consistent with the unchanged numeric contract. Added focused regression tests; corrected candidate requalification outstanding.

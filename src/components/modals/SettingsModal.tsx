@@ -364,7 +364,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) => setManualWPrime(e.target.value ? parseInt(e.target.value) : null)}
                         className="bg-transparent w-full text-sm font-bold focus:outline-none"
                       />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">KJ</span>
+                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">J</span>
                     </div>
                   </div>
 

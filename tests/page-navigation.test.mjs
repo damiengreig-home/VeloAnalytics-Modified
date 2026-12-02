@@ -74,3 +74,23 @@ test('Athlete equipment collection and panel expansion use distinct props', () =
   assert.match(invocation[0], /equipment=\{settings\.equipment\}/);
   assert.match(invocation[0], /equipmentPanel=\{\{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded \}\}/);
 });
+ 
+test('Activity equipment selector has a stable identity, accessible name and focus indication', () => {
+  const source = read('src/components/analysis/SummaryCards.tsx');
+  const selector = source.match(/<select\b[\s\S]*?>/);
+  assert.ok(selector);
+  assert.match(selector[0], /id="activity-equipment"/);
+  assert.match(selector[0], /name="activityEquipment"/);
+  assert.match(selector[0], /aria-label="Equipment used"/);
+  assert.match(selector[0], /focus-visible:outline/);
+});
+
+test('Manual W prime configuration uses joules consistently without changing storage', () => {
+  const settings = read('src/components/modals/SettingsModal.tsx');
+  const field = settings.slice(settings.indexOf('id="settings-manual-wprime"'));
+  const control = field.slice(0, field.indexOf('</div>'));
+  assert.match(control, />J<\/span>/);
+  assert.match(control, /setManualWPrime\(e\.target\.value \? parseInt\(e\.target\.value\) : null\)/);
+  assert.match(read('src/components/pages/AthletePage.tsx'), /p\.manualWPrime \+ ' J'/);
+  assert.match(read('src/services/metrics.ts'), /DEFAULT_FALLBACK_WPRIME = 15000; \/\/ 15kJ/);
+});

@@ -108,10 +108,10 @@ export const SummaryCards = React.memo(({
             </div>
             <div className="flex-1 flex flex-col justify-center">
               <div className="relative group">
-                <select 
+                <select id="activity-equipment" name="activityEquipment" aria-label="Equipment used"
                   value={activeBike?.id || ''}
                   onChange={(e) => currentActivityId && updateActivityBike(currentActivityId, e.target.value)}
-                  className="w-full bg-transparent text-base sm:text-lg md:text-xl font-bold tracking-tight appearance-none cursor-pointer focus:outline-none pr-8 truncate"
+                  className="w-full bg-transparent text-base sm:text-lg md:text-xl font-bold tracking-tight appearance-none cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 pr-8 truncate"
                 >
                   {equipment.map(bike => (
                     <option key={bike.id} value={bike.id} className="bg-app-card text-app-text text-sm">{bike.name}</option>
