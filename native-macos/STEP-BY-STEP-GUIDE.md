@@ -59,7 +59,7 @@ git status --short
 
 ### Step 2: Copy Verified Tauri Files
 
-Copy the verified configuration files into your local `src-tauri` directory:
+Follow the [local build guide](../docs/LOCAL_BUILD.md) for pinned toolchains and frozen Bun installation with lifecycle scripts disabled. Use only a security-qualified native dependency resolution before running the native build. Copy the verified configuration files into your local `src-tauri` directory:
 
 ```bash
 # From your project root:
@@ -76,7 +76,7 @@ cp native-macos/src-tauri-templates/Entitlements.plist src-tauri/Entitlements.pl
 
 Start your desktop development server:
 ```bash
-npx tauri dev
+npm run tauri -- dev
 ```
 
 1. Load your activities or sample rides in the app.
@@ -98,7 +98,7 @@ npx tauri dev
   ```
 2. In Xcode, drag `native-macos/VeloAppIntents.swift` into your Xcode project navigator (check *"Copy items if needed"*).
 3. Under your Target's **Signing & Capabilities**, click `+ Capability` and add **App Intents**.
-4. Build the app (`Cmd + R` or `npx tauri build`).
+4. Build the app (`Cmd + R` or `npm run tauri -- build`).
 
 ### Option 2B: Instant macOS Shortcuts Integration (No Xcode Needed)
 If you prefer not to open Xcode, you can connect with Siri immediately using the built-in macOS Shortcuts app:

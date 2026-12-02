@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -103,4 +103,15 @@ test('manual build pins action references and explicit toolchain versions', () =
   assert.match(workflow, /^\s+bun-version: '1\.4\.5'$/m);
   assert.match(workflow, /^\s+node-version: '24\.23\.0'$/m);
   assert.match(workflow, /^\s+toolchain: '1\.100\.1'$/m);
+});
+
+test('Bun is the sole dependency resolution authority', () => {
+  const manifest = json('package.json');
+  assert.equal(manifest.packageManager, 'bun@1.4.5');
+  assert.ok(existsSync(new URL('../bun.lock', import.meta.url)));
+  assert.ok(!existsSync(new URL('../package-lock.json', import.meta.url)));
+  assert.ok(!Object.hasOwn(manifest.dependencies, 'vite'));
+  assert.equal(manifest.devDependencies.vite, '^6.4.6');
+  assert.equal(manifest.dependencies.ws, '^8.23.0');
+  assert.ok(!Object.hasOwn(manifest, 'trustedDependencies'));
 });

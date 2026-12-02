@@ -37,7 +37,7 @@ Depending on your operating system, install the platform build tools:
   ```
 4. Run `npm run lint` and `npm run build` before desktop packaging. The Tauri CLI is already declared as a development dependency; do not install or upgrade it separately.
 
-Bun is the owner-approved sole installation and lockfile authority. Do not use `npm install` or `npm ci`, regenerate the retired npm lockfile or grant lifecycle script trust. `npm run` invokes the installed local scripts only. The stale npm lockfile is to be removed atomically with the verified candidate manifest and Bun lockfile; until that change is present, the committed baseline still contains vulnerable resolutions. Review `bun audit --json` and its exit status against the exact lockfile before executable validation; an empty result is limited to registry coverage. No distribution or affected integration use before applicable security disposition. Development and preview bind to localhost by default.
+Bun is the owner-approved sole installation and lockfile authority. Do not use `npm install` or `npm ci`, regenerate the retired npm lockfile or grant lifecycle script trust. `npm run` invokes the installed local scripts only. The stale npm lockfile was removed with the audited Bun candidate at `5f44e6fbccb074dcd3e38268300540ca1d895098`. The candidate audit was empty, but executable and native qualification remain outstanding. Review `bun audit --json` and its exit status against the exact lockfile before executable validation; an empty result is limited to registry coverage. No distribution or affected integration use before applicable security disposition. Development and preview bind to localhost by default.
 
 ---
 
