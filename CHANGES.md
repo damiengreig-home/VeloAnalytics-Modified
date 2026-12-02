@@ -43,3 +43,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Retired Apple Siri/Intelligence, Velo Coach, voice interaction, Sleep Trends, Recovery Status/readiness and PulseOX/Respiration analysis surfaces and related invocation paths.
 - Relocated map and weather controls to General settings and preserved Sleep, HRV and health CSV exports in Maintenance. Existing data stores, activity ingestion, Garmin sync, other analytics and configuration contracts are unchanged.
 - Disabled snapshot publication and native intent/AI/voice command entry points and retired the unused app-level Gemini capability declaration; preserved historical files and dependency graphs. Native runtime qualification and owner acceptance remain outstanding.
+
+- Recorded successful scoped web qualification and owner-local regression/build evidence; tracked non-blocking form accessibility, chart sizing, zone duration and build observations for subsequent packages. Pending owner acceptance and integration.
