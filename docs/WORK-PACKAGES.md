@@ -79,6 +79,13 @@ Candidate workspace declarations align with manifest, Vite is development-only a
 
 Build toolchain decision within D5: pin Node to [24.23.0 LTS](https://nodejs.org/en/blog/release/v24.23.0) to align the owner and workflow on the same maintained major; prior Node 24.14.1 lacks subsequent security patches ([November security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/)). Pin Rust to [1.100.1](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/) and retain Bun 1.4.5. Enforce frozen install with explicit script suppression; no new trust or automatic triggers. New pins are proposed qualification inputs, not tested runtime versions. Cargo lock and advisory review remain outstanding because Rust is unavailable in both environments. No workflow dispatch or publication.
 
+### Frontend qualification, 2026-12-02
+
+Owner-provided console evidence at `701956f35d9588b945cf39c7e9c9262f91af6039`: Windows, Node 24.23.0, npm 11.21.3, Bun 1.4.5. Committed dependency object integrity passed; nine source regression tests passed. Fresh exact-snapshot `bun audit --json` returned exit 0 and an empty object; frozen installation with `--ignore-scripts` installed 359 packages. Google GenAI 2.32.0 preinstall and protobufjs 7.6.6 postinstall remained blocked; no script trust required for the verified frontend build. TypeScript lint and Vite 6.4.6 production build passed (3,354 modules, 23.05 seconds); dependency and repository preservation passed. Two non-blocking mixed static/dynamic import chunking warnings concern Tauri core and filesystem modules. Main bundle 2,464.54 kB (654.81 kB gzip); no performance regression claim. Owner-reported evidence archive SHA-256 `C054D211CA1A43E21F77F3EEA139C8FE0E8AEE33B44302CC2A7653532F91D7EA`; archive not supplied for independent inspection at this checkpoint. No private activity data or local absolute paths recorded here.
+
+Frontend source, install, audit and build gates passed on the tested revision. Installed package inventory, application runtime/FIT smoke, native Cargo lock, RustSec audit, native build safeguards, complete action security review and final scope review remain open. Rust/Cargo absent locally; native audit not run. No native compilation, workflow dispatch, release, or risk exception approved. Retain lifecycle suppression and distribution restrictions until applicable disposition.
+
+
 ---
 
 ## Future packages
