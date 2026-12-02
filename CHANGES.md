@@ -60,3 +60,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Labelled the Activity equipment selector and restored visible keyboard focus; corrected the existing manual W' settings unit label to joules, consistent with the unchanged numeric contract. Added focused regression tests; corrected candidate requalification outstanding.
 
 - Corrected the equipment selector regression's JSX extraction after a false-negative owner-local result (24/25). Application source unchanged; executable qualification remains outstanding.
+
+- Recorded final owner-local 25/25 regression, lint, build and preservation PASS and completed targeted browser confirmation. Scoped web qualification complete; owner package acceptance and merge pending.
