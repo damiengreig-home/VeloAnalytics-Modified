@@ -77,12 +77,16 @@ test('Athlete equipment collection and panel expansion use distinct props', () =
  
 test('Activity equipment selector has a stable identity, accessible name and focus indication', () => {
   const source = read('src/components/analysis/SummaryCards.tsx');
-  const selector = source.match(/<select\b[\s\S]*?>/);
+  // The first greater-than character can belong to a JSX arrow function.
+  const selector = source.match(/<select\b[\s\S]*?<\/select>/);
   assert.ok(selector);
-  assert.match(selector[0], /id="activity-equipment"/);
-  assert.match(selector[0], /name="activityEquipment"/);
-  assert.match(selector[0], /aria-label="Equipment used"/);
-  assert.match(selector[0], /focus-visible:outline/);
+  // Bind the checks to the selector's own attributes, not a child option.
+  const opening = selector[0].match(/^<select\b[\s\S]*?\bclassName="([^"]*)"\s*>/);
+  assert.ok(opening);
+  assert.match(opening[0], /id="activity-equipment"/);
+  assert.match(opening[0], /name="activityEquipment"/);
+  assert.match(opening[0], /aria-label="Equipment used"/);
+  assert.ok(opening[1].split(/\s+/).includes('focus-visible:outline'));
 });
 
 test('Manual W prime configuration uses joules consistently without changing storage', () => {
