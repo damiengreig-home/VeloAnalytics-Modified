@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveNavigation, navigationSearch } from '../src/lib/navigation.ts';
 
 test('navigation defaults to history and recognises each valid page', () => {
@@ -23,4 +24,37 @@ test('navigation preserves unrelated parameters and consumes the retained PMC ac
   assert.equal(new URLSearchParams(search).has('action'), false);
   assert.deepEqual(resolveNavigation(search), { page: 'activity', openPmc: false });
   assert.equal(new URLSearchParams(navigationSearch('?action=siri', 'athlete')).get('action'), 'siri');
+});
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+
+test('page composition keeps the activity lifecycle in the application shell', () => {
+  const app = read('src/App.tsx');
+  for (const hook of ['useActivityHistory', 'useMetricsWorker', 'useSharedSettings']) {
+    assert.equal((app.match(new RegExp(hook + '\\(', 'g')) || []).length, 1, hook);
+  }
+  for (const page of ['AthletePage', 'ActivityPage', 'ActivityHistoryPage']) {
+    assert.match(app, new RegExp('<' + page + '\\b'));
+  }
+  const history = read('src/components/pages/ActivityHistoryPage.tsx');
+  for (const panel of ['HistorySidebar', 'PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'PowerCurveAnalysis']) {
+    assert.match(history, new RegExp('<' + panel + '\\b'));
+  }
+  assert.match(app, /summary: null/);
+});
+
+test('navigation and history selection retain explicit identity and success checks', () => {
+  const app = read('src/App.tsx');
+  assert.match(app, /await loadFromHistory\(id\)/);
+  assert.match(app, /if \(!loaded\)/);
+  assert.match(read('src/hooks/useActivityHistory.ts'), /loadGenerationRef\.current !== generation/);
+  assert.match(read('src/components/layout/HistorySidebar.tsx'), /h\.id === currentActivityId/);
+  assert.match(read('src/hooks/usePageNavigation.ts'), /addEventListener\('popstate'/);
+});
+
+test('historical filters and comparison remain independent of the activity page', () => {
+  const app = read('src/App.tsx');
+  assert.match(app, /const \[historySearch, setHistorySearch\] = useState/);
+  assert.match(app, /const \[volumeMetric, setVolumeMetric\] = useState/);
+  assert.match(read('src/components/layout/Header.tsx'), /aria-current=/);
 });

@@ -231,6 +231,10 @@ const FAQ_DATA: FAQCategory[] = [
     name: "Platform",
     items: [
       {
+        question: "How do I navigate the three pages?",
+        answer: "Activity History is the default page for browsing, filtering and comparing recorded activities, and reviewing historical charts. Select an activity to open Activity for individual ride analysis. Athlete displays the current profile, zone definitions and equipment, with links to the corresponding settings. The header retains shared controls and expands or collapses the sections on the current page."
+      },
+      {
         question: "How do I upload activities?",
         beginnerAnswer: "Just click the 'Upload' button in the top bar and pick your ride files from your computer or phone.",
         technicalAnswer: "Select industry-standard .fit files via the Upload screen. Our parser extracts Global Positioning System (GPS), Power, Heart Rate, and Cadence data for local browser storage.",
