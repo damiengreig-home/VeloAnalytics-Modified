@@ -37,3 +37,9 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Integrated the audited Cargo lockfile, recorded successful default and production feature reachability and lock guard tests, updated three action pins to stable Node 24 releases, disabled setup caching and documented repeatable dependency reviews. Native packaging and workflow execution remain unqualified.
 - Recorded owner acceptance of the inactive chrono maintenance-warning disposition and focused browser evidence against the qualified frontend build, with remaining diagnostic and persistence evidence limits. No runtime implementation changes, publication or native compilation.
 - Recorded final owner-attested runtime checks and clean repository preservation; scoped dependency security implementation and qualification complete, pending owner package acceptance and integration.
+
+### VA-UI-002 UI decommissioning
+
+- Retired Apple Siri/Intelligence, Velo Coach, voice interaction, Sleep Trends, Recovery Status/readiness and PulseOX/Respiration analysis surfaces and related invocation paths.
+- Relocated map and weather controls to General settings and preserved Sleep, HRV and health CSV exports in Maintenance. Existing data stores, activity ingestion, Garmin sync, other analytics and configuration contracts are unchanged.
+- Disabled snapshot publication and native intent/AI/voice command entry points and retired the unused app-level Gemini capability declaration; preserved historical files and dependency graphs. Native runtime qualification and owner acceptance remain outstanding.

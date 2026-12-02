@@ -57,6 +57,8 @@ No qualified VeloAnalytics Modified desktop release is available. The original a
 
 ## Upstream release history
 
+These entries describe the original upstream releases, including historical features retired in this Modified Version. See CHANGES.md for the current fork's behaviour.
+
 <details open>
 <summary><strong>v2.0.1</strong> — Unified Metric Color Palette, Garmin/Golden Cheetah Telemetry Fixes &amp; UI Polish</summary>
 

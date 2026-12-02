@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Settings, Zap, Activity, Info, Bike, Plus, Trash2, Check, User, 
-  Target, Eye, EyeOff, Brain, Key, Cpu, Globe, MessageSquare, Sparkles,
-  Moon, RefreshCw, FlaskConical, ExternalLink, AlertCircle, CheckCircle2,
-  Radio, Loader2, Volume2, Mic, Database, Play, Square
+  Eye, EyeOff, Globe,
+  Moon, RefreshCw, ExternalLink, AlertCircle, CheckCircle2,
+  Radio, Loader2, Database
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';

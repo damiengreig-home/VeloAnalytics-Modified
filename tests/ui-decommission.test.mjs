@@ -48,3 +48,9 @@ test('active Help no longer advertises retired features', () => {
   assert.match(faq, /General tab in Settings, under Maps & Weather/);
   assert.doesNotMatch(read('src/components/modals/AboutModal.tsx'), /Velo Readiness|Sport CV coaching/);
 });
+
+test('application metadata no longer requests the retired Gemini capability', () => {
+  const metadata = JSON.parse(read('metadata.json'));
+  assert.ok(!(metadata.majorCapabilities || []).includes('MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API'));
+  assert.ok(metadata.requestFramePermissions.includes('geolocation'));
+});

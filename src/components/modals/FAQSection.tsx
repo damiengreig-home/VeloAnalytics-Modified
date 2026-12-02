@@ -268,7 +268,7 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How does the FAQ search in Performance Insights work?",
-        beginnerAnswer: "Type multiple words in any order—like 'omlx cors', 'coach presets', or 'garmin sleep'—and VeloAnalytics finds every FAQ containing all of your words, putting the closest title and keyword matches at the top.",
+        beginnerAnswer: "Type multiple words in any order—like 'power duration', 'training load', or 'garmin sleep'—and VeloAnalytics finds every FAQ containing all of your words, putting the closest title and keyword matches at the top.",
         technicalAnswer: "FAQ search uses multi-word AND token matching with punctuation normalization and weighted relevance ranking across question titles (+10), exact keywords (+12), partial keywords (+6), category names (+4), plain-English answers (+2), technical deep dives (+1), and multi-word exact phrases (+15), then sorts matching categories by highest top item score.",
         keywords: ["faq", "search", "help", "performance insights", "find", "keywords", "multi-word", "ranking", "guide"]
       }
@@ -349,9 +349,9 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How do I backup my data and settings?",
-        beginnerAnswer: "Go to Settings > Maintenance. You have two dedicated export tools: click 'Download Config' to save all your preferences, secret API keys (AI, Garmin, Maps), per-provider Coach Personas, your Multisport Coaching Context ('Sport CV'), strength templates, thresholds, and bike profiles as a JSON file. Click 'Export .FIT Archive (ZIP)' to batch-export all raw .FIT activity files stored in your local database into a compressed ZIP folder.",
-        technicalAnswer: "VeloAnalytics separates configuration from binary activity data for maximal reliability: 'Download Config' serializes localStorage settings, providerPrompts, promptPresets, multisportCoaching ('Sport CV'), pmcIncludedSports, multisportThresholds, strengthTemplates, Garmin Connect credentials/sync rules, CP/HR thresholds, and equipment profiles into veloanalytics_config_backup.json. 'Export .FIT Archive (ZIP)' retrieves every original .fit file from IndexedDB, compresses them in memory with fflate, and downloads veloanalytics_fit_archive.zip.",
-        keywords: ["backup", "export", "download", "save", "config", "zip", "fit archive", "json", "presets", "prompts", "sport cv", "strength templates"]
+        beginnerAnswer: "Go to Settings > Maintenance. Download Config saves your preferences, credentials, strength templates, thresholds and bike profiles in a JSON file. Export .FIT Archive (ZIP) collects original activity files. Keep both exports private. The wellness section also provides CSV exports.",
+        technicalAnswer: "Configuration export retains the existing settings contract, including legacy fields. FIT archive export retrieves original activity files from IndexedDB and compresses them with fflate. Sleep, HRV and health CSVs can be exported separately.",
+        keywords: ["backup", "export", "download", "save", "config", "zip", "fit archive", "json", "strength templates", "wellness"]
       },
       {
         question: "How do I restore a backup from another device?",
@@ -385,7 +385,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How do I log a strength or multisport workout without a .FIT file?",
         beginnerAnswer: "Click the '+' (Quick-Log) button in the top bar or Activity History header. Pick any sport (including Strength, XC Skiing, Cycling, Running, Swimming, Rowing, Hiking, or Cross-Train), enter duration, optional distance/avg HR/RPE—or load a Strength template like Lower Body Strength—and save straight into your local calendar and PMC.",
-        technicalAnswer: "QuickLogModal creates a local ActivitySummary entry directly in IndexedDB without requiring binary FIT telemetry. It supports built-in StrengthTemplate presets (Lower Body Strength, Upper Push / Pull, Cyclist Core & Stability), automatic stressSource assignment (HRSS when Avg HR is provided vs. Foster CR-10 sRPE otherwise), and instant inclusion in PMC, Training Load, Volume Trends, and Velo Coach context.",
+        technicalAnswer: "QuickLogModal creates a local ActivitySummary entry directly in IndexedDB without requiring binary FIT telemetry. It supports built-in StrengthTemplate presets (Lower Body Strength, Upper Push / Pull, Cyclist Core & Stability), automatic stressSource assignment (HRSS when Avg HR is provided vs. Foster CR-10 sRPE otherwise), and instant inclusion in PMC, Training Load, and Volume Trends.",
         keywords: ["quick log", "quick-log", "manual", "log", "plus", "template", "no fit", "gym", "strength", "xc ski"]
       },
       {
