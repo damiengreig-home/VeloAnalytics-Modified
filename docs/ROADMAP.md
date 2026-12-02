@@ -21,7 +21,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-011 | Historical duration curves and zones | 008, 009, 010 | Proposed |
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
-| VA-SEC-023 | Dependency security audit and remediation | 001 | In progress |
+| VA-SEC-023 | Dependency security audit and remediation | 001 | Implemented |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023 | Proposed |
 
 ---
