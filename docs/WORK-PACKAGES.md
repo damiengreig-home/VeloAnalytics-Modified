@@ -165,3 +165,17 @@ Non-blocking observations for subsequent scoped packages (not new implementation
 | VA-QA-014 / future separately authorised security work | Reassess dormant AI dependencies and retained native permissions before release; previous VA-SEC-023 security disposition and D7 deadline remain binding. |
 
 Disposition: implemented and scoped web qualification complete, no blocking failure demonstrated for VA-UI-002. Remaining limitations and deferred observations above do not establish comprehensive release acceptance. No native build, live provider invocation, deployment, independent review or CI run claimed. Documentation-only qualification checkpoint preserves tested runtime and test blobs; reuse evidence only for those unchanged paths. Owner review and owner-only merge remain outstanding.
+
+Owner subsequently accepted VA-UI-002 and merged PR #4 at `26acfeb3a4cfeecdb5324e8267e9500fc5adb0de`; previous qualification limitations remain.
+
+## VA-UI-003 | Three-page navigation and shared state
+
+Owner approved D1–D7 Option A on 2026-12-02. Branch `feature/va-ui-003-three-page-navigation` from merged VA-UI-002. Runtime and test candidate `96c1d8737fd502900e16eae629305cebf131a572`.
+
+- Extract Athlete, Activity and Activity History page composition while retaining shared hooks, workers, theme, settings and activity selection in the application shell.
+- Default to History; support URL-backed navigation, browser history and retained PMC deep link; expand/collapse only applicable current-page sections. Keep historical search, filter, sort, comparison and volume metric state independent of Activity.
+- Open Activity on successful explicit selection, single foreground import and Quick Log creation; keep background processing from interrupting page navigation. Guard stale history loads and preserve prior selection on load failure. Preserve existing data contracts and analytical calculations.
+- Provide read-only current athlete values and contextual settings links; move existing historical charts and comparison to History without introducing new analytical methodology. Historical overview and zone enhancements remain deferred.
+- Replace global history drawer with a full-width catalogue. Improve navigation, upload dialog and selected settings field semantics; comprehensive accessibility remediation remains VA-QA-014 scope.
+- Adapt retained source regressions to extracted components, add six navigation tests and update Help. Source inspection performed through GitHub; hook ownership, page composition, load guards and historical state predicates checked. Exact-candidate executable tests, TypeScript lint, production build, browser and responsive/accessibility qualification remain outstanding. No independent review, native runtime, live sync, CI, release or deployment asserted. Environment has Node 22.16.0 rather than qualified Node 24.23.0, no Bun, and no direct GitHub connectivity. Owner-local validation required using synthetic data and locked installation with lifecycle scripts blocked.
+- Canonical AOS revision `bb7555eacac3c81f35e04939fefd90c19c8b4193` retrieved; applicable guidance used manually, native skill execution not available. Owner-only acceptance and merge remain pending.

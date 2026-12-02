@@ -17,5 +17,7 @@
 | 2026-12-02 | VA-SEC-023 D7: retain chrono 0.4.45 as inactive informational maintenance warning across all four supported default and production desktop feature graphs; no override or suppression; reassess on dependency, feature or target change and by 2027-03-02 or before release qualification | Owner explicitly accepted D7 after locked reachability evidence | Accepted |
 | 2026-12-02 | VA-SEC-023 accepted and PR #3 integrated at 8ff2ad9145d7b90362fb30c78f1aca3e59637974; outstanding release gates and D7 disposition retained | Owner confirmation and verified merge | Accepted |
 | 2026-12-02 | VA-UI-002 D1–D4 Option A: Maps and Weather in General; retain wellness data management and CSV exports; disable web/native retired invocation paths without deleting caches; retain dormant modules and dependency graphs | Owner explicitly approved all four recommendations and implementation; owner confirms no existing application dataset | Authorised |
+| 2026-12-02 | VA-UI-002 owner accepted and PR #4 integrated at 26acfeb3a4cfeecdb5324e8267e9500fc5adb0de | Owner confirmation and observed merge | Accepted |
+| 2026-12-02 | VA-UI-003 D1–D7 Option A: incremental composition; URL-backed default History; current-page expansion; explicit successful-load navigation; contextual Athlete settings; historical curves/comparison in History; full-width catalogue | Owner explicitly approved D1–D7 and implementation | Authorised |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

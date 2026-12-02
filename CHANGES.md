@@ -45,3 +45,12 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Disabled snapshot publication and native intent/AI/voice command entry points and retired the unused app-level Gemini capability declaration; preserved historical files and dependency graphs. Native runtime qualification and owner acceptance remain outstanding.
 
 - Recorded successful scoped web qualification and owner-local regression/build evidence; tracked non-blocking form accessibility, chart sizing, zone duration and build observations for subsequent packages. Pending owner acceptance and integration.
+
+### VA-UI-003 three-page navigation and shared state
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Reconciled VA-UI-002 owner acceptance and integration.
+- Introduced Athlete, Activity and Activity History page composition with shared application lifecycle, URL-backed navigation, contextual settings and current-page section controls.
+- Separated historical catalogue, filters, comparison and charts from active activity presentation; guarded asynchronous selection and preserved background import/sync behaviour by design.
+- Improved navigation, upload and settings accessibility semantics, Help and focused regression coverage. Executable qualification and owner acceptance remain outstanding.
