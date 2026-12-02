@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "react-example",
+      "name": "veloanalytics-modified",
       "dependencies": {
         "@google/genai": "^2.32.0",
         "@google/generative-ai": "^0.24.1",

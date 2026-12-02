@@ -76,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-black" />
             </div>
             <h1 className="text-lg sm:text-xl font-bold tracking-tight">
-              VELO<span className="text-orange-500">ANALYTICS</span>
+              VELO<span className="text-orange-500">ANALYTICS</span> <span className="text-app-muted text-xs sm:text-sm">MODIFIED</span>
             </h1>
           </div>
           

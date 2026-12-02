@@ -19,7 +19,24 @@ Proposed bounded outcomes; [ROADMAP](ROADMAP.md) owns allocation, dependencies a
 | VA-HIS-011 | History curve and zones modules, worker/cache and activity repository | Period/metric filters; best duration across qualifying activities, provenance and no cross-activity windows; zone coverage and version compatibility; cache invalidation. Risk: stale aggregate |
 | VA-HIS-012 | PmcAnalysis, history worker | Owner-approved descriptive trend method/window, labelled toggles, missing days and pre-range state preserved; reference fixture with known values. Risk: forecast misinterpretation |
 | VA-HIS-013 | TrainingLoadAnalysis, VolumeTrendsAnalysis, history aggregation | Period and grain independent, prior period aligned, additive totals reconcile, partial periods and zero denominator safe; current/previous/delta shown. Risk: unequal exposure |
+| VA-SEC-023 | Direct/transitive frontend, build and native dependencies; package manifests/lockfiles, lifecycle scripts, advisory inventory and workflow supply chain | Document resolved versions, reachability and risk; remediate or explicitly disposition all material findings; reproducible frozen installation and regression/build tests; no automatic script trust or broad upgrades. Risk: vulnerable or compromised dependency execution |
 | VA-QA-014 | Integrated web/desktop workflow, documentation, source attribution | End-to-end synthetic import, historical selection, configuration migration, charts and exports, dark/light/mobile, no retired UI, licence check; owner-private real-file validation and acceptance; no release without authority. Risk: hidden cross-module regression |
+
+---
+
+## VA-SEC-023 | Dependency security audit and remediation
+
+**Trigger:** owner requested a security work package after VA-GOV-001 validation. Baseline and candidate Bun lockfiles resolve `protobufjs@7.5.4` via `@google/genai@2.32.0`. Initial evidence includes [CVE-2026-41242](https://github.com/advisories/GHSA-xq3m-2v4x-88gg) and [CVE-2026-44290](https://github.com/advisories/GHSA-jvwf-75h9-cwgg); affected version verified, application exploitability not established. The owner validation also reported blocked Google GenAI preinstall and protobufjs postinstall scripts, duplicate Vite declarations and inherited npm/Bun lockfile drift. No package upgrade, script trust or risk acceptance is authorised by allocation.
+
+**Scope and exit criteria:**
+
+- Inventory exact direct/transitive production, development and native dependencies (including Cargo and build actions); document actual lockfile/toolchain coverage, dependency provenance and advisory source/date. Identify unsupported, stale and vulnerable resolved versions; recheck all current advisories, not only the two initial findings.
+- Trace reachable inputs and runtime/build boundaries for material findings, including AI provider schema handling, FIT/import paths where relevant, native packaging and installation scripts. Distinguish affected dependency from demonstrated application exploitability. Do not exercise attacks against live systems or transmit private data.
+- Propose the smallest supported upgrades, overrides or removals; reconcile a reproducible dependency/lockfile policy, duplicate declarations and necessary lifecycle scripts. No blanket trust, forced upgrades or unreviewed lockfile regeneration. Assess licence and compatibility effects; obtain authority for consequential dependency changes and any new automation, service or expenditure.
+- Execute frozen-install, relevant regression, type and build checks against the exact remediation revision; validate supported native dependency/packaging paths where feasible. Record before/after resolved versions, advisories, remaining exposure and qualified platforms. Verify no unrelated analytical or UI changes.
+- Require documented disposition for each material finding, with owner-approved exceptions, rationale, compensating controls and expiry/review date where needed. Establish a proportionate repeatable dependency-review process without enabling unattended updates or new CI triggers by default. Release qualification VA-QA-014 depends on security closure; no distribution or affected integration use before the applicable security disposition.
+
+Separate feature branch and owner assignment required. No remediation implementation in VA-GOV-001.
 
 ---
 

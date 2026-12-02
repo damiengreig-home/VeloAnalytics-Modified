@@ -191,7 +191,7 @@ The coach understands your naming conventions and historical data.
 
 ## 7. Apple Intelligence, Siri & Spotlight Integration (macOS)
 
-VeloAnalytics provides deep native integration with macOS Apple Intelligence, Siri Voice, Type to Siri, Spotlight Search, and the Apple Shortcuts ecosystem.
+The inherited native integration covers macOS Apple Intelligence, Siri Voice, Type to Siri, Spotlight Search and Apple Shortcuts. VeloAnalytics Modified uses a distinct snapshot directory and reserved deep-link scheme. Native registration and launch routing are unqualified; use the in-app Coach rather than sending private prompts through native shortcuts.
 
 ### Supported Query Formats (Voice or Typed)
 - **"What is my Velo Readiness?"** — Returns today's Readiness Score (out of 100), Recovery Status, and overnight metrics.
@@ -199,7 +199,7 @@ VeloAnalytics provides deep native integration with macOS Apple Intelligence, Si
 - **"How much did I ride this week in Velo?"** — Computes rolling 7-day total distance, duration hours, and BikeScore™.
 - **"Check my 28-day training load in Velo"** — Returns rolling 4-week total rides, mileage, and chronic BikeScore™ dose.
 - **"Check my Stress Balance in Velo"** — Returns current Stress Balance (SB / Form), Short Term Stress (STS / Fatigue), and Long Term Stress (LTS / Fitness).
-- **"Ask Velo Coach [query]"** — Automatically launches VeloAnalytics directly into the AI Coach assistant with context loaded.
+- **"Ask Velo Coach [query]"** — The native intent targets the fork bundle only; it does not forward private prompts. Coach drawer routing is not qualified.
 - **Spotlight Search (`Cmd + Space`)** — Type `velo readiness` or `velo coach` into macOS Spotlight to view quick action cards.
 
 ### Setup & Architecture

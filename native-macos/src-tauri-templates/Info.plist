@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>NSMicrophoneUsageDescription</key>
-    <string>VeloAnalytics needs microphone access to ask voice questions in Velo Coach.</string>
+    <string>VeloAnalytics Modified needs microphone access to ask voice questions in Velo Coach.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>VeloAnalytics uses speech recognition to transcribe your training and performance questions.</string>
+    <string>VeloAnalytics Modified uses speech recognition to transcribe your training and performance questions.</string>
 </dict>
 </plist>

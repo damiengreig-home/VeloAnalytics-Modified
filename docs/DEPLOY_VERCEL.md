@@ -1,6 +1,6 @@
 # Deployment Guide: Vercel
 
-This guide provides step-by-step instructions for hosting **VeloAnalytics** on your own private web domain using Vercel. This ensures your app is always accessible, continuously updated, and completely private.
+This inherited guide describes hosting **VeloAnalytics Modified** on your own private web domain using Vercel. This ensures your app is always accessible, continuously updated, and completely private.
 
 ---
 
@@ -22,7 +22,7 @@ Before Vercel can host your app, the code needs to live in a GitHub repository:
 ## 3. Import Project
 
 1. Once logged into Vercel, click **Add New...** and select **Project**.
-2. Select your `VeloAnalytics` repository from the list and click **Import**.
+2. Select your `VeloAnalytics-Modified` repository from the list and click **Import**.
 3. Vercel automatically detects that this is a **Vite** application. The build command (`npm run build`) and output directory (`dist`) are pre-configured.
 
 ---
@@ -53,4 +53,4 @@ VeloAnalytics is a local-first application. You can enter all your API keys dire
 
 ## Continuous Updates
 
-Whenever you push or merge a commit to your `main` branch in GitHub, Vercel automatically detects the change, triggers a clean build, and updates your live production site with zero downtime.
+No Vercel or Pages deployment is authorised by VA-GOV-001. If separately authorised later, review automatic deployment settings and restrict publication to the intended fork; do not connect the upstream repository or deploy unqualified candidates.

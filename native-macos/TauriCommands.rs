@@ -55,8 +55,8 @@ pub fn sync_siri_snapshot(snapshot: AppleSiriSnapshot) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
         if let Some(data_dir) = dirs_next::data_dir() {
-            // Supports com.bruce.veloanalytics (custom identifier) and com.veloanalytics.app
-            for bundle_id in &["com.bruce.veloanalytics", "com.veloanalytics.app"] {
+            // Write only to the modified fork’s isolated snapshot directory
+            for bundle_id in &["com.damiengreig.veloanalytics.modified"] {
                 let dir = data_dir.join(bundle_id);
                 let _ = fs::create_dir_all(&dir);
                 let file_path = dir.join("siri_snapshot.json");

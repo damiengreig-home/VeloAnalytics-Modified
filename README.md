@@ -4,7 +4,7 @@ This software is based on VeloAnalytics, originally created by Bruce H. Kraus.
 Original source: https://github.com/NordicFlyer1/VeloAnalytics
 This is a Modified Version. See CHANGES.md for a description of changes.
 
-This independently maintained, non-commercial fork is not endorsed by the original author. The following upstream description and release history are retained for attribution and historical context; proposed fork functionality is not yet implemented. Links to upstream releases and landing page refer to the original software.
+This independently maintained, non-commercial fork is not endorsed by the original author. The following upstream description and release history are retained for attribution and historical context. The modified identity and build safeguards are the subject of VA-GOV-001; analytical enhancements remain proposed. No qualified fork release is claimed. Links to upstream releases and landing page refer to the original software.
 
 - [Fork review](docs/REVIEW.md)
 - [Proposed design](docs/DESIGN.md)
@@ -15,13 +15,13 @@ This independently maintained, non-commercial fork is not endorsed by the origin
 > **High-Performance Multisport & Cycling Analytics & Physiological Modeling**  
 > A standalone, local-first engine for high-resolution `.FIT` file analysis, W' Balance (W'bal) modeling, open-science multisport training load, XC skiing, strength & sets tracking, and AI coaching.
 
-[Visit Landing Page](https://NordicFlyer1.github.io/VeloAnalytics/) • [Releases & Downloads](https://github.com/NordicFlyer1/VeloAnalytics/releases) • [Source-Available License](LICENSE)
+[Upstream landing page](https://NordicFlyer1.github.io/VeloAnalytics/) • [Upstream releases & downloads](https://github.com/NordicFlyer1/VeloAnalytics/releases) • [Source-Available License](LICENSE)
 
 ---
 
 ## Overview
 
-VeloAnalytics is a high-precision, local-first multisport and cycling analysis suite built for athletes and performance practitioners who demand mathematical transparency and complete data sovereignty.
+The original VeloAnalytics application is a high-precision, local-first multisport and cycling analysis suite built for athletes and performance practitioners who demand mathematical transparency and complete data sovereignty.
 
 - **100% Local & Private:** All `.FIT` file parsing, mathematical recalculations, and database records remain exclusively on your device. Telemetry is processed locally and never transmitted to external servers.
 - **Open-Science Multisport Training Load:** Unified 100 pts/hr threshold scaling across every sport—**BikeScore™** (cycling power), **PaceLoad** (running Minetti GAP & swimming CSS³), **HRSS** (Banister HR-Reserve TRIMP for XC skiing & cardio), and **sRPE** (Foster CR-10 for strength & Quick-Log)—with adaptive per-sport filtering across PMC, Training Load, and Volume Trends.
@@ -37,15 +37,15 @@ VeloAnalytics is a high-precision, local-first multisport and cycling analysis s
 
 ## Downloads
 
-Native desktop packages and installers are available directly from the repository's releases:
+No qualified VeloAnalytics Modified desktop release is available. The original application has its own desktop releases. These links are for upstream software only:
 
-[Download Desktop Releases](https://github.com/NordicFlyer1/VeloAnalytics/releases)
+[Upstream desktop releases](https://github.com/NordicFlyer1/VeloAnalytics/releases)
 
 ---
 
 ## Documentation & Guides
 
-- [Landing Page](https://NordicFlyer1.github.io/VeloAnalytics/)
+- [Upstream landing page](https://NordicFlyer1.github.io/VeloAnalytics/)
 - [Physiological Methodology & Formulae](docs/METHODOLOGY.md)
 - [Garmin Connect Setup Guide](docs/GARMIN_CONNECT_SETUP.md)
 - [Vercel Deployment Guide](docs/DEPLOY_VERCEL.md)
@@ -57,7 +57,7 @@ Native desktop packages and installers are available directly from the repositor
 
 ---
 
-## What's New
+## Upstream release history
 
 <details open>
 <summary><strong>v2.0.1</strong> — Unified Metric Color Palette, Garmin/Golden Cheetah Telemetry Fixes &amp; UI Polish</summary>

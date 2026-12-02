@@ -6,8 +6,8 @@ import AppKit
 /**
  * VeloAppIntents.swift
  * 
- * Native Apple Intelligence & Siri integration for VeloAnalytics.
- * Uses open-source VeloAnalytics & Golden Cheetah metrics:
+ * Native Apple Intelligence & Siri integration for VeloAnalytics Modified.
+ * Uses source-available VeloAnalytics & Golden Cheetah metrics:
  * - BikeScore™ (Training Stress Dose)
  * - xPower / IsoPower
  * - Relative Intensity (RI)
@@ -57,11 +57,11 @@ public struct VeloSnapshot: Codable {
 
 // MARK: - 2. Local File Loader
 public func loadVeloSnapshot() -> VeloSnapshot? {
-    // Looks in ~/Library/Application Support/com.bruce.veloanalytics/siri_snapshot.json or com.veloanalytics.app
+    // Looks in ~/Library/Application Support/com.damiengreig.veloanalytics.modified/siri_snapshot.json
     guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
         return nil
     }
-    let candidateIdentifiers = ["com.bruce.veloanalytics", "com.veloanalytics.app"]
+    let candidateIdentifiers = ["com.damiengreig.veloanalytics.modified"]
     for id in candidateIdentifiers {
         let fileURL = appSupport.appendingPathComponent(id).appendingPathComponent("siri_snapshot.json")
         if let data = try? Data(contentsOf: fileURL),
@@ -84,7 +84,7 @@ public struct GetVeloReadinessIntent: AppIntent {
     public func perform() async throws -> some ProvidesDialog {
         guard let snapshot = loadVeloSnapshot() else {
             return .result(
-                dialog: IntentDialog("No recent VeloAnalytics data found. Please open VeloAnalytics to sync.")
+                dialog: IntentDialog("No recent VeloAnalytics Modified data found. Please open VeloAnalytics Modified to sync.")
             )
         }
 
@@ -118,11 +118,11 @@ public struct GetVeloLatestRideIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some ProvidesDialog {
         guard let snapshot = loadVeloSnapshot() else {
-            return .result(dialog: IntentDialog("No VeloAnalytics data found."))
+            return .result(dialog: IntentDialog("No VeloAnalytics Modified data found."))
         }
 
         guard let ride = snapshot.latestRide else {
-            return .result(dialog: IntentDialog("You haven't logged any rides in VeloAnalytics yet."))
+            return .result(dialog: IntentDialog("You haven't logged any rides in VeloAnalytics Modified yet."))
         }
 
         var text = "Your last ride was '\(ride.name)' on \(ride.date): \(ride.distanceKm) km, \(ride.durationMinutes) minutes, and \(ride.bikeScore) BikeScore."
@@ -145,7 +145,7 @@ public struct GetVeloTrainingLoadIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some ProvidesDialog {
         guard let snapshot = loadVeloSnapshot() else {
-            return .result(dialog: IntentDialog("No VeloAnalytics data found."))
+            return .result(dialog: IntentDialog("No VeloAnalytics Modified data found."))
         }
 
         let b7 = snapshot.trainingBlock7Days
@@ -160,21 +160,20 @@ public struct GetVeloTrainingLoadIntent: AppIntent {
 // MARK: - 6. App Intent: Open AI Coach
 public struct AskVeloCoachIntent: AppIntent {
     public static var title: LocalizedStringResource = "Ask Velo Coach"
-    public static var description = IntentDescription("Opens VeloAnalytics directly into the AI Coaching Assistant.")
+    public static var description = IntentDescription("Opens VeloAnalytics Modified. Coach routing is not yet qualified.")
     public static var openAppWhenRun: Bool = true
 
-    @Parameter(title: "Question / Prompt", description: "Optional question for the coach")
+    @Parameter(title: "Question / Prompt", description: "Optional question (not forwarded until native routing is qualified)")
     public var query: String?
 
     public init() {}
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        if let query = query, let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-           let url = URL(string: "veloanalytics://coach?prompt=\(encoded)") {
-            NSWorkspace.shared.open(url)
-        } else if let url = URL(string: "veloanalytics://coach") {
-            NSWorkspace.shared.open(url)
+        // Do not send private prompts to an unqualified custom URL handler.
+        // Open the fork by its exact bundle identity; coach routing remains unqualified.
+        if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.damiengreig.veloanalytics.modified") {
+            NSWorkspace.shared.open(appURL)
         }
         return .result()
     }

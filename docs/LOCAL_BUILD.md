@@ -1,6 +1,6 @@
-# Local Build Guide: VeloAnalytics
+# Local Build Guide: VeloAnalytics Modified
 
-This guide provides the necessary steps to compile and run VeloAnalytics locally as a standalone native desktop application using Tauri and Rust.
+This guide provides the necessary steps to compile and run VeloAnalytics Modified locally as a standalone native desktop application using Tauri and Rust.
 
 ---
 
@@ -31,16 +31,15 @@ Depending on your operating system, install the platform build tools:
 1. Open your terminal (macOS/Linux) or PowerShell (Windows).
 2. Navigate to your project folder:
   ```bash
-  cd path/to/VeloAnalytics
+  cd path/to/VeloAnalytics-Modified
   ```
-3. Install frontend dependencies:
+3. With Node.js 22 and Bun installed, install from the existing Bun lockfile:
   ```bash
-  npm install
+  bun install --frozen-lockfile
   ```
-4. Install the Tauri CLI tool:
-  ```bash
-  npm install --save-dev @tauri-apps/cli
-  ```
+4. Run `npm run lint` and `npm run build` before desktop packaging. The Tauri CLI is already declared as a development dependency; do not install or upgrade it separately.
+
+The inherited npm lockfile has dependency declarations that differ from package.json; only its package identity is updated by VA-GOV-001. Do not use npm ci or regenerate lockfiles during this package. The Bun workspace declarations match package.json; frozen install and builds still need actual validation.
 
 ---
 
@@ -48,7 +47,7 @@ Depending on your operating system, install the platform build tools:
 
 ### Recommended: Pre-Configured Templates
 
-This repository includes ready-to-use Tauri v2 configuration templates (`v2.0.1`, identical to those used by `.github/workflows/release.yml` for macOS Apple Silicon/Intel, Windows, and Linux builds) under `native-macos/src-tauri-templates/`. Copy them into your `src-tauri` directory:
+This repository includes ready-to-use Tauri v2 configuration templates (`v2.0.1`, identical to those used by `.github/workflows/release.yml` for macOS Apple Silicon/Intel, Windows, and Linux builds) under `native-macos/src-tauri-templates/`. For a fresh local build, initialise `src-tauri` with the installed Tauri CLI (`npm run tauri -- init --ci --app-name "VeloAnalytics Modified" --window-title "VeloAnalytics Modified" --frontend-dist "../dist" --dev-url "http://localhost:3000" --before-dev-command "npm run dev" --before-build-command "npm run build"`). Review an existing generated directory rather than overwriting unknown local changes. Then copy the tracked templates and icons:
 
 ```bash
 mkdir -p src-tauri/src src-tauri/capabilities
@@ -59,22 +58,26 @@ cp native-macos/src-tauri-templates/main.rs src-tauri/src/main.rs
 cp native-macos/src-tauri-templates/tauri.conf.json src-tauri/tauri.conf.json
 cp native-macos/src-tauri-templates/Info.plist src-tauri/Info.plist
 cp native-macos/src-tauri-templates/Entitlements.plist src-tauri/Entitlements.plist
+mkdir -p src-tauri/icons
+cp -r native-macos/icons/* src-tauri/icons/
 ```
 
 > **Note:** For a complete walkthrough including native macOS Siri `AppIntents`, see `native-macos/STEP-BY-STEP-GUIDE.md`.
 
 ### Alternative: Manual Initialization
 If initializing from scratch with `npx tauri init`:
-- **Window title:** `VeloAnalytics`
+- **Window title:** `VeloAnalytics Modified`
 - **Frontend distribution (Assets):** `../dist`
 - **Dev server URL:** `http://localhost:3000` *(Vite runs on port 3000)*
 - **Build command:** `npm run build`
 - **Dev command:** `npm run dev`
-- **Identifier:** `com.bruce.veloanalytics` in `tauri.conf.json`
+- **Identifier:** `com.damiengreig.veloanalytics.modified` in `tauri.conf.json`
 
 ---
 
 ## 4. Launch & Build Commands
+
+These commands build locally and do not create a GitHub Release. The manual fork workflow is build-only; it requires explicit `BUILD` confirmation on `main`, retains temporary artefacts and cannot publish releases using its read-only repository token. Native packaging and installer names remain unverified. See [desktop installation](DESKTOP_INSTALL.md) for migration precautions.
 
 - **Development Mode (Live Reload):**
   ```bash

@@ -1,10 +1,10 @@
 [package]
-name = "app"
+name = "veloanalytics-modified"
 version = "2.0.1"
-description = "A Tauri App"
+description = "Independent non-commercial Modified Version of VeloAnalytics"
 authors = ["Bruce Kraus"]
-license = ""
-repository = ""
+license-file = "../LICENSE"
+repository = "https://github.com/damiengreig-home/VeloAnalytics-Modified"
 edition = "2021"
 rust-version = "1.77.2"
 
