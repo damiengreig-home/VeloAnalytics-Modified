@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { isProfileDate, isProfileTimeZone, validateAthleteProfile, zoneDefinitionError } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
-import { snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
+import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
@@ -29,6 +29,7 @@ const labels: Record<(typeof parameterKinds)[number] | ZoneProfileKind, [string,
 };
 const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
+const editLinkClass = 'text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2';
 const isZones = (kind: ProfileKind): kind is ZoneProfileKind => kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions';
 type EditableKind = keyof typeof labels;
 const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
@@ -65,20 +66,22 @@ function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
   return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
 }
 
-export function AthleteConfigurationHistory({ profile, onEditRecord }: {
+export function AthleteConfigurationHistory({ profile, defaults, onEditRecord }: {
   profile: AthleteProfile;
+  defaults: LegacyProfileDefaults;
   onEditRecord: (recordId: string) => void;
 }) {
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
-  const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels);
+  const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
+  const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels, baseline);
   const editAction = (record: ProfileRecord, description: string) => (
-    <button type="button" className="mt-1 block text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2"
-      aria-label={'Edit or close ' + description + ' from ' + record.from}
-      onClick={() => onEditRecord(record.id)}>Edit / close</button>
+    <button type="button" className={editLinkClass + ' mt-1 block'}
+      aria-label={'Edit ' + description + ' from ' + record.from + ', version ' + record.version}
+      onClick={() => onEditRecord(record.id)}>Edit</button>
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. This history permits corrections to existing records only, without changing their version numbers. Create new effective versions in Athlete configuration or Current training zones. Gaps use labelled compatibility values or remain unknown.</p>
+      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. This history permits corrections to existing records only, without changing their version numbers. Create new effective versions in Athlete configuration or Training Zone Configuration. Same-day superseded versions have identical start and end dates and are never effective for activity calculations. Undated baseline values apply when no dated version is effective; they are not editable history records.</p>
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
         <table aria-label="Parameter History" className="w-full text-left text-sm">
@@ -94,27 +97,27 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
           <tbody>
             {parameterRows.length === 0 ? (
               <tr><td colSpan={5} className="px-3 py-3 text-app-muted">No dated parameter records configured.</td></tr>
-            ) : parameterRows.map(({ record, parameter, unit }) => (
-              <tr key={record.id} className="border-t border-app-border align-top">
+            ) : parameterRows.map(({ record, kind, parameter, unit, value, provenance }) => (
+              <tr key={record?.id ?? "baseline-" + kind} className="border-t border-app-border align-top">
                 <th scope="row" className="px-3 py-2 font-medium">
                   {parameter}
-                  {editAction(record, parameter)}
+                  {record && editAction(record, parameter)}
                 </th>
                 <td className="px-3 py-2">
-                  {String(record.value)}{unit ? ' ' + unit : ''}
-                  <div className="text-xs text-app-muted">{record.provenance}</div>
-                  {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
+                  {value == null ? 'Unknown' : String(value) + (unit ? ' ' + unit : '')}
+                  <div className="text-xs text-app-muted">{provenance}</div>
+                  {record?.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
                 </td>
-                <td className="px-3 py-2 tabular-nums">{record.version ?? 'Not assigned'}</td>
-                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.from}</td>
-                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.to ?? 'Open'}</td>
+                <td className="px-3 py-2 tabular-nums">{record ? record.version ?? 'Not assigned' : 'Baseline'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? 'Undated'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record ? record.to ?? 'Open' : 'Undated'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <h4 className="font-bold">Zone History</h4>
-      <p className="text-xs text-app-muted">Edit / close opens the complete dated zone set, retaining shared boundaries and validation.</p>
+      <p className="text-xs text-app-muted">Edit opens the complete dated zone set, retaining shared boundaries and validation.</p>
       <div className="overflow-x-auto rounded-xl border border-app-border">
         <table aria-label="Zone History" className="w-full text-left text-sm">
           <thead className="bg-app-bg/50 text-xs text-app-muted">
@@ -125,17 +128,18 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
               <th scope="col" className="px-3 py-2">Zone percent range</th>
               <th scope="col" className="px-3 py-2 whitespace-nowrap">Start date</th>
               <th scope="col" className="px-3 py-2 whitespace-nowrap">End date</th>
+              <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
             </tr>
           </thead>
           <tbody>
             {zoneRows.length === 0 ? (
-              <tr><td colSpan={6} className="px-3 py-3 text-app-muted">No dated zone records configured.</td></tr>
-            ) : zoneRows.map(({ record, type, number, zone }) => (
-              <tr key={record.id + '-' + number} className="border-t border-app-border align-top">
+              <tr><td colSpan={7} className="px-3 py-3 text-app-muted">No dated zone records configured.</td></tr>
+            ) : zoneRows.map(({ record, kind, type, number, zone, provenance }) => (
+              <tr key={(record?.id ?? 'baseline-' + kind) + '-' + number} className="border-t border-app-border align-top">
                 <td className="px-3 py-2 text-app-muted">
                   {type}
-                  <div className="text-xs">{record.provenance} · version {record.version ?? 'Not assigned'}</div>
-                  {record.sourceActivityId && <div className="text-xs">Source activity: {record.sourceActivityId}</div>}
+                  <div className="text-xs">{provenance}{record ? ' · version ' + (record.version ?? 'Not assigned') : ' · Baseline'}</div>
+                  {record?.sourceActivityId && <div className="text-xs">Source activity: {record.sourceActivityId}</div>}
                 </td>
                 <td className="px-3 py-2 tabular-nums">{number}</td>
                 <th scope="row" className="px-3 py-2 font-medium">
@@ -143,11 +147,11 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
                     <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />
                     {zone.name.replace(/^Z\d+\s+/i, '')}
                   </span>
-                  {editAction(record, type + ' zone ' + number)}
                 </th>
                 <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
-                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.from}</td>
-                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.to ?? 'Open'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? 'Undated'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record ? record.to ?? 'Open' : 'Undated'}</td>
+                <td className="px-3 py-2 text-right">{record && editAction(record, type + ' zone ' + number)}</td>
               </tr>
             ))}
           </tbody>
@@ -236,10 +240,10 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     setError('');
     try {
       if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
-        ? 'Choose a new effective-from date later than the existing version start. For a same-day correction, use Configuration History.'
+        ? 'Choose a new effective-from date on or after the existing version start.'
         : 'Enter a valid effective-from date.');
-      if (draft.to && (!isProfileDate(draft.to) || draft.to <= draft.from)) {
-        throw new Error('Effective-to date must be later than effective-from date.');
+      if (draft.to && (!isProfileDate(draft.to) || draft.to < draft.from)) {
+        throw new Error('Effective-to date must be on or after effective-from date.');
       }
       if (isZones(draft.kind)) {
         const problem = zoneDefinitionError(draft.kind, draft.zones);
@@ -325,13 +329,12 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                     <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
                     <td className="px-3 py-2">
                       <div>{displayValue(kind, input.value)}</div>
-                      <div className="text-xs text-app-muted">{input.provenance === 'legacy' ? 'Undated legacy fallback' : input.provenance}</div>
                       {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
                     </td>
                     <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : 'Not dated'}</td>
                     <td className="px-3 py-2 text-right">
-                      <button type="button" className={buttonClass} aria-label={'Create new dated ' + labels[kind][0]}
-                        onClick={() => begin(kind, record)}>{record ? 'New version' : 'Add'}</button>
+                      <button type="button" className={editLinkClass} aria-label={'Create new dated ' + labels[kind][0]}
+                        onClick={() => begin(kind, record)}>Edit</button>
                     </td>
                   </tr>
                 );
@@ -347,7 +350,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
           {draft.operation === 'correct'
             ? 'Configuration History: correction updates the selected record without changing its version number. It does not create a new effective version.'
             : draft.operation === 'version'
-              ? 'Choose a later effective date within the selected interval. Saving retains the previous value, closes its interval on that date and creates the next version. For a same-day correction, use Configuration History.'
+              ? 'Choose an effective date on or after the existing start, within the selected interval. Saving retains the previous value, closes its interval on that date and creates the next version. A same-day change retains the previous version with identical start and end dates.'
               : 'Saving creates a dated record with the next version number for this parameter or zone type.'}
         </p>
         <div className="grid sm:grid-cols-2 gap-3">

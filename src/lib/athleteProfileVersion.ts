@@ -18,11 +18,11 @@ export function createProfileVersion(
       normalised.records.some(record => record.id === successor.id)) {
     throw new Error('A new effective version requires a new record ID, the same parameter and revision 1.');
   }
-  if (!isProfileDate(successor.from) || successor.from <= previous.from ||
+  if (previous.from === previous.to || !isProfileDate(successor.from) || successor.from < previous.from ||
       (previous.to !== null && successor.from >= previous.to)) {
-    throw new Error('New effective date must be later than ' + previous.from +
+    throw new Error('New effective date must be on or after ' + previous.from +
       (previous.to === null ? '.' : ' and earlier than ' + previous.to + '.') +
-      ' To correct an existing version, use Configuration History.');
+      ' Select a nonempty effective interval. To correct an existing version, use Configuration History.');
   }
   if (successor.to !== previous.to) {
     throw new Error('A new version must retain the selected interval end.');
@@ -59,7 +59,7 @@ export function prepareProfileEdit(
       from: record.from, to: record.to ?? '' };
   }
   if (!record) return { id: null, revision: 0, operation: 'add', from: date, to: '' };
-  const canSuggest = isProfileDate(date) && date > record.from && (record.to === null || date < record.to);
+  const canSuggest = isProfileDate(date) && date >= record.from && (record.to === null || date < record.to);
   return { id: record.id, revision: record.revision, operation: 'version',
     from: canSuggest ? date : '', to: record.to ?? '' };
 }

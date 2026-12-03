@@ -125,7 +125,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
       !Number.isSafeInteger(record.revision) || record.revision < 1 ||
       (record.version !== undefined && (typeof record.version !== 'number' || !Number.isSafeInteger(record.version) || record.version < 1)) ||
       !kinds.includes(record.kind as ProfileKind) || !isProfileDate(record.from) ||
-      (record.to !== null && (!isProfileDate(record.to) || record.to <= record.from)) ||
+      (record.to !== null && (!isProfileDate(record.to) || record.to < record.from)) ||
       (record.provenance !== 'configured' && record.provenance !== 'estimated') ||
       (record.provenance === 'estimated' &&
         (typeof record.sourceActivityId !== 'string' || !record.sourceActivityId.trim())) ||
@@ -138,9 +138,12 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     records.push(structuredClone(record) as ProfileRecord);
   }
   records.sort((a, b) => a.kind.localeCompare(b.kind) || a.from.localeCompare(b.from));
-  for (let i = 1; i < records.length; i++) {
-    const previous = records[i - 1];
-    const next = records[i];
+  // Empty intervals retain superseded same-day versions but do not cover
+  // any activity date. Validate overlap across all nonempty intervals.
+  const activeIntervals = records.filter(record => record.from !== record.to);
+  for (let i = 1; i < activeIntervals.length; i++) {
+    const previous = activeIntervals[i - 1];
+    const next = activeIntervals[i];
     if (previous.kind === next.kind && (previous.to === null || previous.to > next.from)) {
       throw new Error('Overlapping athlete profile intervals: ' + previous.from + ' to ' + (previous.to ?? 'open') + ' conflicts with ' + next.from + ' to ' + (next.to ?? 'open') + '. Close or correct the existing interval first.');
     }
@@ -164,6 +167,9 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     record.version = version;
     nextVersions.set(record.kind, version + 1);
   }
+  // Stable order when several versions share the same effective start.
+  records.sort((a, b) => a.kind.localeCompare(b.kind) || a.from.localeCompare(b.from) ||
+    (a.version ?? 0) - (b.version ?? 0));
   for (const [kind, fallback] of Object.entries(input.fallbacks)) {
     if (!kinds.includes(kind as ProfileKind) || !object(fallback) ||
       (fallback.provenance !== 'legacy' && fallback.provenance !== 'default') ||

@@ -77,43 +77,46 @@ export function AthletePage(p: AthletePageProps) {
       <SettingPanel title="Athlete configuration" icon={UserRound} panel={p.physiology} tab="general">
         <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
       </SettingPanel>
-      <SettingPanel title="Current training zones" icon={ChartBar} panel={p.zones} tab="zones">
-        <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Create a new dated zone-set version. Existing versions can be corrected only through Configuration history. Changes are validated across the complete set.</p>
-        <div className="overflow-x-auto rounded-xl border border-app-border">
-          <table aria-label="Current training zones" className="w-full text-left text-sm">
-            <thead className="bg-app-bg/50 text-xs text-app-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2">Type</th>
-                <th scope="col" className="px-3 py-2">Zone number</th>
-                <th scope="col" className="px-3 py-2">Zone title</th>
-                <th scope="col" className="px-3 py-2">Zone percent range</th>
-                <th scope="col" className="px-3 py-2 text-right">Edit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {([{ kind: 'powerZoneDefinitions', label: 'Power (% CP)', zones: p.powerZones },
-                { kind: 'hrZoneDefinitions', label: 'Heart rate (% max HR)', zones: p.hrZones }] as const).flatMap(group =>
-                group.zones.map((zone, index) => (
-                  <tr key={group.kind + '-' + index} className="border-t border-app-border">
-                    <td className="px-3 py-2 text-app-muted">{group.label}</td>
-                    <td className="px-3 py-2 tabular-nums">{index + 1}</td>
-                    <th scope="row" className="px-3 py-2 font-medium">
-                      <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />{zone.name.replace(/^Z\d+\s+/i, '')}</span>
-                    </th>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button type="button" aria-label={'Create new dated ' + group.label + ' zone ' + (index + 1)} onClick={() => editZone(group.kind, index)}
-                        className="rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">New version</button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <SettingPanel title="Training Zone Configuration" icon={ChartBar} panel={p.zones} tab="zones">
+        <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Edit creates a new dated zone-set version. Existing versions can be corrected only through Configuration history.</p>
+        <div className="space-y-5">
+          {([{ kind: 'powerZoneDefinitions', label: 'Power Zone', unit: '% CP', zones: p.powerZones },
+            { kind: 'hrZoneDefinitions', label: 'Heart Rate Zone', unit: '% max HR', zones: p.hrZones }] as const).map(group => (
+            <div key={group.kind}>
+              <h4 className="font-bold mb-2">{group.label} <span className="text-xs font-normal text-app-muted">({group.unit})</span></h4>
+              <div className="overflow-x-auto rounded-xl border border-app-border">
+                <table aria-label={group.label} className="w-full text-left text-sm">
+                  <thead className="bg-app-bg/50 text-xs text-app-muted">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">Zone number</th>
+                      <th scope="col" className="px-3 py-2">Zone title</th>
+                      <th scope="col" className="px-3 py-2">Zone percent range</th>
+                      <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.zones.map((zone, index) => (
+                      <tr key={group.kind + '-' + index} className="border-t border-app-border">
+                        <td className="px-3 py-2 tabular-nums">{index + 1}</td>
+                        <th scope="row" className="px-3 py-2 font-medium">
+                          <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />{zone.name.replace(/^Z\d+\s+/i, '')}</span>
+                        </th>
+                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
+                        <td className="px-3 py-2 text-right">
+                          <button type="button" aria-label={'Create new dated ' + group.label + ' ' + (index + 1)} onClick={() => editZone(group.kind, index)}
+                            className="text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2">Edit</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
         </div>
       </SettingPanel>
       <SettingPanel title="Configuration history" icon={History} panel={p.configurationHistory} tab="general">
-        <AthleteConfigurationHistory profile={p.profile} onEditRecord={editHistoryRecord} />
+        <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} />
       </SettingPanel>
       <SettingPanel title="Equipment" icon={Bike} panel={p.equipmentPanel} tab="equipment" onEdit={p.onEdit}>
         {p.equipment.length === 0 ? <p className="text-sm text-app-muted">No equipment configured.</p> : (

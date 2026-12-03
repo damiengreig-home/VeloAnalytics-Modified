@@ -1,4 +1,5 @@
 import type { ProfileKind, ProfileRecord } from './athleteProfile';
+import type { AppliedProfileInputs } from './athleteCalculationProfile';
 import type { ZoneDefinition } from '../types';
 
 type ZoneRecord = ProfileRecord<'powerZoneDefinitions' | 'hrZoneDefinitions'>;
@@ -6,40 +7,63 @@ type ParameterRecord = Exclude<ProfileRecord, ZoneRecord>;
 type Labels = Readonly<Partial<Record<ProfileKind, readonly [string, string]>>>;
 
 interface ParameterHistoryRow {
-  record: ParameterRecord;
+  record: ParameterRecord | null;
+  kind: ProfileKind;
   parameter: string;
   unit: string;
+  value: unknown;
+  provenance: string;
 }
 
 interface ZoneHistoryRow {
-  record: ZoneRecord;
+  record: ZoneRecord | null;
+  kind: 'powerZoneDefinitions' | 'hrZoneDefinitions';
   type: 'Heart rate (% max HR)' | 'Power (% CP)';
   number: number;
   zone: ZoneDefinition;
+  provenance: string;
 }
 
-/** Display-only projection of dated records. Never sort or modify the source
- * collection or create dates for undated compatibility values.
+function compareRecords(a: ProfileRecord | null, b: ProfileRecord | null): number {
+  if (!a || !b) return a ? 1 : b ? -1 : 0;
+  return a.from.localeCompare(b.from) || (a.version ?? 0) - (b.version ?? 0) || a.id.localeCompare(b.id);
+}
+
+/** Display projection, including optional undated baseline inputs. Baselines
+ * are not dated records: no fabricated IDs, versions or effective boundaries.
  */
-export function configurationHistoryRows(records: readonly ProfileRecord[], labels: Labels) {
+export function configurationHistoryRows(records: readonly ProfileRecord[], labels: Labels, baseline?: AppliedProfileInputs) {
   const parameterRows: ParameterHistoryRow[] = [];
   const zoneRows: ZoneHistoryRow[] = [];
+  function appendZones(kind: ZoneHistoryRow['kind'], zones: readonly ZoneDefinition[], record: ZoneRecord | null, provenance: string) {
+    const type = kind === 'powerZoneDefinitions' ? 'Power (% CP)' : 'Heart rate (% max HR)';
+    zones.forEach((zone, index) => zoneRows.push({ record, kind, type, number: index + 1, zone, provenance }));
+  }
+  if (baseline) {
+    for (const kind of Object.keys(labels) as ProfileKind[]) {
+      const label = labels[kind];
+      if (!label) continue;
+      const input = baseline[kind];
+      if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
+        const zones = baseline[kind].value;
+        if (zones) appendZones(kind, zones, null, input.provenance);
+      } else {
+        parameterRows.push({ record: null, kind, parameter: label[0], unit: label[1],
+          value: input.value, provenance: input.provenance });
+      }
+    }
+  }
   for (const record of records) {
     const label = labels[record.kind];
     if (!label) continue;
     if (record.kind === 'powerZoneDefinitions' || record.kind === 'hrZoneDefinitions') {
-      const type = record.kind === 'powerZoneDefinitions' ? 'Power (% CP)' : 'Heart rate (% max HR)';
-      record.value.forEach((zone, index) => {
-        zoneRows.push({ record, type, number: index + 1, zone });
-      });
+      appendZones(record.kind, record.value, record, record.provenance);
     } else {
-      parameterRows.push({ record, parameter: label[0], unit: label[1] });
+      parameterRows.push({ record, kind: record.kind, parameter: label[0], unit: label[1],
+        value: record.value, provenance: record.provenance });
     }
   }
-  parameterRows.sort((a, b) => a.parameter.localeCompare(b.parameter, 'en') ||
-    a.record.from.localeCompare(b.record.from) || a.record.id.localeCompare(b.record.id));
-  zoneRows.sort((a, b) => a.type.localeCompare(b.type, 'en') ||
-    a.number - b.number || a.record.from.localeCompare(b.record.from) ||
-    a.record.id.localeCompare(b.record.id));
+  parameterRows.sort((a, b) => a.parameter.localeCompare(b.parameter, 'en') || compareRecords(a.record, b.record));
+  zoneRows.sort((a, b) => a.type.localeCompare(b.type, 'en') || a.number - b.number || compareRecords(a.record, b.record));
   return { parameterRows, zoneRows };
 }

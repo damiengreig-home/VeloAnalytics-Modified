@@ -80,3 +80,18 @@ test('pre-version calculation receipts remain current until effective inputs act
   assert.equal(next.inputs.cp.version, 1);
   assert.ok(!profileInputsMatch(old, next));
 });
+
+import { configurationHistoryRows } from '../src/lib/athleteProfileHistory.ts';
+
+test('history baseline reflects actual undated calculation inputs without fabricated dates or identities', () => {
+  const p = putProfileRecord(migrateLegacyAthleteProfile({cp:125},defaults),cp('a','2025-01-01',null,265));
+  const baseline = snapshotForActivity(p,undefined,defaults).inputs;
+  const labels = {cp:['Reference CP','W'],maxHR:['Maximum HR','BPM'],manualCP:['Manual CP','W'],powerZoneDefinitions:['Power zones','% CP'],hrZoneDefinitions:['Heart rate zones','% HR']};
+  const {parameterRows,zoneRows} = configurationHistoryRows(p.records,labels,baseline);
+  assert.deepEqual(parameterRows.filter(r=>r.kind==='cp').map(r=>[r.record?.id??null,r.value,r.provenance]),[[null,250,'legacy'],['a',265,'configured']]);
+  assert.equal(parameterRows.find(r=>r.kind==='manualCP').value,null);
+  assert.equal(parameterRows.find(r=>r.kind==='maxHR').value,defaults.maxHR);
+  assert.equal(zoneRows.length,defaults.powerZoneDefinitions.length+defaults.hrZoneDefinitions.length);
+  assert.ok(zoneRows.every(r=>r.record===null));
+  assert.equal(p.records.length,1);
+});

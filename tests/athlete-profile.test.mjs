@@ -39,7 +39,7 @@ test('invalid dates, values, duplicate IDs, overlaps and schemas fail closed', (
   assert.equal(isProfileDate('2024-02-29'), true);
   assert.throws(() => profile([cp('a', '2025-01-01', null, 0)]));
   assert.throws(() => profile([cp('a', '2025-01-01', null, Infinity)]));
-  assert.throws(() => profile([cp('a', '2025-01-01', '2025-01-01', 220)]));
+  assert.throws(() => profile([cp('a', '2025-01-01', '2024-12-31', 220)]));
   assert.throws(() => profile([cp('a', '2025-01-01', null, 220), cp('b', '2025-02-01', null, 245)]));
   assert.throws(() => profile([cp('a', '2025-01-01', '2025-02-01', 220), cp('a', '2025-02-01', null, 245)]));
   assert.throws(() => validateAthleteProfile({ ...emptyAthleteProfile(), schemaVersion: 99 }));
@@ -214,12 +214,12 @@ test('Type 2 transition within a closed interval preserves the subsequent schedu
   assert.equal(resolveProfileValue(next, 'cp', '2025-07-01').provenance, 'unknown');
   assert.deepEqual(next.records.find(r => r.id === 'scheduled'), original.records.find(r => r.id === 'scheduled'));
 });
-test('Type 2 transition fails atomically on same-day start, stale revision, wrong identity or invalid successor', () => {
+test('Type 2 transition fails atomically on out-of-range start, stale revision, wrong identity or invalid successor', () => {
   const original = profile([cp('old', '2025-01-01', '2025-07-01', 220)]);
   const before = structuredClone(original);
   const good = cp('new', '2025-04-01', '2025-07-01', 240);
   for (const bad of [
-    {...good, from: '2025-01-01'}, {...good, from: '2025-07-01'},
+    {...good, from: '2025-07-01'},
     {...good, from: '2024-12-31'}, {...good, id: 'old'}, {...good, revision: 2},
     {...good, to: null}, {...good, kind:'maxHR'}, {...good, value: 0},
   ]) assert.throws(() => createProfileVersion(original, 'old', 1, bad));
@@ -305,7 +305,7 @@ test('current configuration always prepares creation, including on the existing 
   const p = profile([cp('a', '2025-01-01', null, 250)]);
   const record = p.records[0];
   assert.deepEqual(prepareProfileEdit('new', '2025-01-01', record),
-    {id:'a', revision:1, operation:'version', from:'', to:''});
+    {id:'a', revision:1, operation:'version', from:'2025-01-01', to:''});
   assert.deepEqual(prepareProfileEdit('new', '2025-07-01', record),
     {id:'a', revision:1, operation:'version', from:'2025-07-01', to:''});
   assert.deepEqual(prepareProfileEdit('new', '2025-07-01'),
@@ -321,10 +321,10 @@ test('history correction keeps business version and cannot insert a different re
   assert.throws(() => applyProfileEdit(p, plan, cp('b','2025-07-01',null,265)), /selected history record changed/);
   assert.throws(() => applyProfileEdit(corrected, plan, cp('a','2025-01-01',null,260,2)), /selected history record changed/);
 });
-test('current configuration save creates a new version and rejects same-day or replacement attempts', () => {
+test('current configuration save creates a new version and rejects earlier-date or replacement attempts', () => {
   const p = profile([cp('a','2025-01-01',null,250)]);
   const plan = prepareProfileEdit('new','2025-01-01',p.records[0]);
-  assert.throws(() => applyProfileEdit(p, plan, cp('b','2025-01-01',null,265)), /Configuration History/);
+  assert.throws(() => applyProfileEdit(p, plan, cp('b','2024-12-31',null,265)), /Configuration History/);
   assert.throws(() => applyProfileEdit(p, plan, cp('a','2025-07-01',null,265,2)), /new record ID/);
   const next = applyProfileEdit(p, plan, cp('b','2025-07-01',null,265));
   assert.deepEqual(next.records.map(r => [r.id,r.version,r.value,r.from,r.to]), [
@@ -343,4 +343,40 @@ test('current zone version and history correction remain distinct for the same s
   assert.deepEqual(corrected.records.map(r => [r.version,r.value[0].percentMax,r.from,r.to]), [
     [1,62,'2025-01-01','2025-07-01'], [2,65,'2025-07-01',null],
   ]);
+});
+
+
+test('same-day successors retain every prior version as an empty interval and resolve only the active version', () => {
+  let p = profile([cp('a','2025-01-01',null,250)]);
+  p = createProfileVersion(p,'a',1,cp('b','2025-01-01',null,265));
+  p = createProfileVersion(p,'b',1,cp('c','2025-01-01',null,270));
+  assert.deepEqual(p.records.map(r => [r.id,r.version,r.value,r.from,r.to]), [
+    ['a',1,250,'2025-01-01','2025-01-01'], ['b',2,265,'2025-01-01','2025-01-01'], ['c',3,270,'2025-01-01',null],
+  ]);
+  assert.equal(resolveProfileValue(p,'cp','2025-01-01').recordId,'c');
+  assert.equal(resolveProfileValue(p,'cp','2024-12-31').value,null);
+  const fixed = putProfileRecord(p,{...p.records[0],revision:3,value:252});
+  assert.equal(fixed.records[0].version,1);
+  assert.equal(resolveProfileValue(fixed,'cp','2025-01-01').value,270);
+  assert.deepEqual(validateAthleteProfile(JSON.parse(JSON.stringify(fixed))),fixed);
+  assert.throws(() => createProfileVersion(fixed,'a',3,cp('d','2025-01-01','2025-01-01',275)));
+});
+
+test('empty history intervals cannot conceal overlap between effective versions', () => {
+  assert.throws(() => profile([
+    cp('a','2025-01-01',null,250), cp('empty','2025-03-01','2025-03-01',260),
+    cp('b','2025-04-01',null,270),
+  ]), /Overlapping/);
+  const p = profile([cp('a','2025-01-01',null,250), cp('empty','2025-03-01','2025-03-01',260)]);
+  assert.equal(resolveProfileValue(p,'cp','2025-03-01').recordId,'a');
+});
+
+test('same-day zone changes retain complete historical sets and only latest set resolves', () => {
+  const z = {id:'z1',kind:'powerZoneDefinitions',from:'2025-01-01',to:null,revision:1,provenance:'configured',value:zoneSet(999)};
+  const p = createProfileVersion(profile([z]),'z1',1,{...z,id:'z2',value:updateZoneLowerBoundary(z.value,1,65)});
+  const {zoneRows} = configurationHistoryRows(p.records,historyLabels);
+  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.version,r.record.from,r.record.to,r.zone.percentMax]), [
+    [1,'2025-01-01','2025-01-01',60], [2,'2025-01-01',null,65],
+  ]);
+  assert.equal(resolveProfileValue(p,'powerZoneDefinitions','2025-01-01').value[0].percentMax,65);
 });
