@@ -74,3 +74,6 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Replaced setter-before-reload v1 settings restore with validated, synchronous and verified persistence plus compensating rollback; retained legacy zone and metric snapshot shapes. Version-2 restore and full qualification remain outstanding.
 - Added source-attributable activity-start metadata through FIT, CSV, Garmin, manual logging and history; ambiguous/synthetic display timestamps cannot establish an effective date. No change to existing calculation inputs, source telemetry timestamps or activity identity. Added synthetic regression definitions; executable qualification pending.
+
+- Integrated canonical athlete settings and dated Athlete editor, v2 archive export/restore and v1 undated fallback merge; retained legacy source keys and explicitly attributed compatibility mappings.
+- Applied activity-specific profile snapshots, estimate/manual/default W' receipts, targeted historical refresh and stale-result withholding; retained original files and activity identity. Reconciled chart/reference labels, history scope, startup/persistence failures and Help; added boundary, archive and refresh regression definitions. Exact-revision executable qualification and owner acceptance remain outstanding.
