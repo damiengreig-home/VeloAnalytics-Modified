@@ -164,7 +164,7 @@ function sequenceRecords(records: readonly ProfileRecord[]): ProfileRecord[] {
 }
 
 /** Delete one dated parameter version, reconnect dates, and compact numbering.
- * Zone-set deletion is disabled until independent zone histories are integrated.
+ * Independent zone versions use deleteAthleteZoneVersion; never delete a set.
  */
 export function deleteProfileVersion(profile: AthleteProfile, id: string, expectedRevision: number): AthleteProfile {
   const current = normaliseProfileTimeline(profile);

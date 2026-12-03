@@ -228,7 +228,7 @@ export function resolveProfileValue<K extends ProfileKind>(
 ): ResolvedValue<K> {
   if (!isProfileDate(date)) return { value: null, provenance: 'unknown' };
   if (profile.schemaVersion === 2 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
-    const baseline = profile.fallbacks[kind]?.value;
+    const baseline = kind === 'powerZoneDefinitions' ? profile.fallbacks.powerZoneDefinitions?.value : profile.fallbacks.hrZoneDefinitions?.value;
     if (!baseline) throw new Error('Missing independent zone baseline');
     const {zones,sources}=resolveZoneVersions(kind,baseline,profile.zoneVersions ?? [],date);
     if (sources.length) {

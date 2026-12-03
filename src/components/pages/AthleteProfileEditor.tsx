@@ -363,6 +363,11 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     }
   }
 
+  function updateHistoricalZone(update: Partial<ZoneVersionValue>) {
+    setDraft(prev => prev?.operation === 'zone-correct' && prev.zoneValue
+      ? { ...prev, zoneValue: { ...prev.zoneValue, ...update } } : prev);
+  }
+
   function updateZone(index: number, update: Partial<ZoneDefinition>) {
     setDraft(prev => prev && ({
       ...prev, zones: prev.zones.map((z, i) => i === index ? { ...z, ...update } : z),
@@ -463,9 +468,9 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         </div>
         {draft.operation === 'zone-correct' ? (
           draft.zoneValue ? <div className="grid sm:grid-cols-3 gap-2">
-            <label className="text-xs">Zone name<input className={fieldClass} value={draft.zoneValue.name} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,name:e.target.value}})} /></label>
-            <label className="text-xs">Lower boundary %<input className={fieldClass} type="number" step="any" min="0" readOnly={draft.zoneRecord.number===1 && draft.zoneValue.percentMin===0} value={Number.isFinite(draft.zoneValue.percentMin)?draft.zoneValue.percentMin:''} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,percentMin:e.target.valueAsNumber}})} /></label>
-            <label className="text-xs">Colour<input className={fieldClass} type="color" value={draft.zoneValue.color} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,color:e.target.value}})} /></label>
+            <label className="text-xs">Zone name<input className={fieldClass} value={draft.zoneValue.name} onChange={e=>updateHistoricalZone({name:e.target.value})} /></label>
+            <label className="text-xs">Lower boundary %<input className={fieldClass} type="number" step="any" min="0" readOnly={draft.zoneRecord.number===1 && draft.zoneValue.percentMin===0} value={Number.isFinite(draft.zoneValue.percentMin)?draft.zoneValue.percentMin:''} onChange={e=>updateHistoricalZone({percentMin:e.target.valueAsNumber})} /></label>
+            <label className="text-xs">Colour<input className={fieldClass} type="color" value={draft.zoneValue.color} onChange={e=>updateHistoricalZone({color:e.target.value})} /></label>
             <p className="text-xs text-app-muted sm:col-span-3">The derived upper boundary is recalculated across all affected effective dates. Invalid neighbouring ranges prevent saving.</p>
           </div> : <p className="text-sm">This version records an absent zone. Its effective start may be corrected, or the version deleted from Configuration History.</p>
         ) : isZones(draft.kind) ? (

@@ -202,7 +202,16 @@ export function correctZoneVersion(kind: ZoneHistoryKind, baseline: readonly Zon
       (index+1<group.length&&order(replacement,group[index+1])>0)){
     throw new Error('Zone start must remain between its adjacent versions.');
   }
-  return qualifyZoneVersions(kind,baseline,current.map(r=>r.id===id?replacement:r));
+  const corrected=qualifyZoneVersions(kind,baseline,current.map(r=>r.id===id?replacement:r));
+  const updated=corrected.find(r=>r.id===id)!;
+  if(updated.value&&updated.from===updated.to&&updated.value.percentMin>=updated.value.observedUpper){
+    throw new Error('Historical lower boundary must be below its recorded upper boundary.');
+  }
+  if(updated.value&&updated.from!==updated.to){
+    const zone=resolveZoneVersions(kind,baseline,corrected,updated.from).zones[updated.number-1];
+    if(zone)return corrected.map(r=>r.id===id?{...r,value:{...updated.value!,observedUpper:zone.percentMax}}:r);
+  }
+  return corrected;
 }
 
 /** Remove only the selected numbered-zone version. Invalid resulting lower
