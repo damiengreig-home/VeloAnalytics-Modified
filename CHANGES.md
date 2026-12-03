@@ -103,3 +103,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Resequenced retained parameter versions following deletion and introduced independent numbered-zone histories with schema-2 profile migration, date-specific composition, selected correction/deletion, derived shared upper boundaries and independent version numbering. Added migration, persistence, projection and receipt regression definitions; recorded owner acceptance and revised V30 requirement.
 
 - Corrected V34: version creation compares complete effective zone ranges, producing separate dated records for both sides of an edited shared threshold. Added one-time migration of missing adjoining range histories and updated regression cases; preserved accepted independent deletion and resequencing semantics.
+
+- Enforced date/range consistency for zone-history mutations across effective transitions. Corrected uniquely linked neighbouring dates and compatible upper boundaries without allocating business versions; reject incompatible edits/deletions and preserve existing unaffected history. Recorded V34 acceptance and historical consistency defect.

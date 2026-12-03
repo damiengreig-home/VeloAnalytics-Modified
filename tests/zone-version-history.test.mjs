@@ -169,14 +169,14 @@ test('deleting an upper-only record cannot silently turn baseline into a multi-r
 });
 
 
-test('baseline correction cannot introduce a split range into an existing dated neighbour',()=>{
+test('compatible baseline correction preserves dated ranges',()=>{
   const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],null,changed(80))]);
   const updated=baseline.map((z,i)=>i===1?{...z,percentMax:82}:i===2?{...z,percentMin:82}:z);
   const corrected=reconcileZoneRangeMutation(kind,baseline,rows,updated,rows);
   assert.deepEqual(resolveZoneVersions(kind,updated,corrected,dates[0]).zones,changed(80));
   assert.deepEqual(resolveZoneVersions(kind,updated,corrected,null).zones,updated);
 });
-test('backdated creation cannot leave a new version with different effective ranges',()=>{
+test('compatible backdated name change preserves future ranges',()=>{
   const rows=migrateZoneVersions(kind,baseline,[record('future',1,dates[1],null,changed(85))]);
   const earlier=baseline.map((z,i)=>i===1?{...z,name:'New endurance'}:z);
   // A name-only change is valid because its predecessor ends at the later
@@ -196,4 +196,18 @@ test('an existing unresolved multi-range history cannot be corrected in place wi
   const normalised={...source,to:null};
   const legacy=incomplete.map(r=>r.id===source.id?normalised:r);
   assert.throws(()=>correctZoneVersion(kind,baseline,legacy,source.id,source.revision,source.from,{...source.value,name:'Corrected name'}),/different ranges within one effective interval/);
+});
+
+
+test('conflicting baseline change is rejected when a dated neighbour spans different ranges',()=>{
+  const first=baseline.map((z,i)=>i===1?{...z,name:'Endurance dated'}:z);
+  const second=first.map((z,i)=>i===2?{...z,name:'Tempo dated'}:z);
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],dates[1],first),record('two',2,dates[1],null,second)]);
+  assert.throws(()=>reconcileZoneRangeMutation(kind,baseline,rows,changed(80),rows),/different ranges within one effective interval/);
+});
+test('backdated threshold creation is rejected if a future name-only version would silently change its range',()=>{
+  const future=baseline.map((z,i)=>i===2?{...z,name:'Tempo dated'}:z);
+  const rows=migrateZoneVersions(kind,baseline,[record('future',1,dates[1],null,future)]);
+  let n=0;
+  assert.throws(()=>createZoneVersions(kind,baseline,rows,dates[0],changed(80),()=> 'new-'+(++n)),/different ranges within one effective interval/);
 });
