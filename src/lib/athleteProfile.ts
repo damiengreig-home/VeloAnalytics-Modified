@@ -68,25 +68,37 @@ export function isProfileTimeZone(value: unknown): value is string {
   }
 }
 
+export function zoneDefinitionError(
+  kind: 'powerZoneDefinitions' | 'hrZoneDefinitions', value: unknown, legacy = false,
+): string | null {
+  if (!Array.isArray(value) || value.length === 0) return 'At least one zone is required.';
+  const limit = kind === 'hrZoneDefinitions' && !legacy ? 100 : 999;
+  let previousMax = 0;
+  const names = new Set<string>();
+  for (const [index, zone] of value.entries()) {
+    const label = 'Zone ' + (index + 1);
+    if (!object(zone)) return label + ': invalid definition.';
+    if (typeof zone.name !== 'string' || !zone.name.trim()) return label + ': enter a zone name.';
+    if (names.has(zone.name)) return label + ': zone names must be unique.';
+    if (typeof zone.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(zone.color)) return label + ': enter a valid colour.';
+    if (typeof zone.percentMin !== 'number' || typeof zone.percentMax !== 'number' ||
+        !Number.isFinite(zone.percentMin) || !Number.isFinite(zone.percentMax)) return label + ': enter a valid numeric boundary.';
+    if (zone.percentMin < 0) return label + ': lower boundary cannot be negative.';
+    if (!legacy && zone.percentMin !== previousMax) return index === 0
+      ? 'Zone 1 must start at 0%.'
+      : label + ': lower boundary must equal the preceding upper boundary (' + previousMax + '%).';
+    if (zone.percentMax <= zone.percentMin) return label + ': upper boundary (' + zone.percentMax + '%) must be greater than lower boundary (' + zone.percentMin + '%).';
+    if (zone.percentMax > limit) return label + ': upper boundary cannot exceed ' + limit + '%.';
+    names.add(zone.name);
+    previousMax = zone.percentMax;
+  }
+  return null;
+}
+
 function validValue(kind: ProfileKind, value: unknown, legacy = false): boolean {
   if (kind === 'cpMode') return value === 'manual' || value === 'estimated';
   if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
-    if (!Array.isArray(value) || value.length === 0) return false;
-    let previousMax = 0;
-    const names = new Set<string>();
-    for (const zone of value) {
-      if (!object(zone) || typeof zone.name !== 'string' || !zone.name.trim() ||
-        names.has(zone.name) || typeof zone.color !== 'string' ||
-        !/^#[0-9a-f]{6}$/i.test(zone.color) ||
-        typeof zone.percentMin !== 'number' || typeof zone.percentMax !== 'number' ||
-        !Number.isFinite(zone.percentMin) || !Number.isFinite(zone.percentMax) ||
-        zone.percentMin < 0 || (!legacy && zone.percentMin !== previousMax) ||
-        zone.percentMax <= zone.percentMin ||
-        zone.percentMax > (kind === 'hrZoneDefinitions' && !legacy ? 100 : 999)) return false;
-      names.add(zone.name);
-      previousMax = zone.percentMax;
-    }
-    return true;
+    return zoneDefinitionError(kind, value, legacy) === null;
   }
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
@@ -126,7 +138,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     const previous = records[i - 1];
     const next = records[i];
     if (previous.kind === next.kind && (previous.to === null || previous.to > next.from)) {
-      throw new Error('Overlapping athlete profile intervals');
+      throw new Error('Overlapping athlete profile intervals: ' + previous.from + ' to ' + (previous.to ?? 'open') + ' conflicts with ' + next.from + ' to ' + (next.to ?? 'open') + '. Close or correct the existing interval first.');
     }
   }
   for (const [kind, fallback] of Object.entries(input.fallbacks)) {

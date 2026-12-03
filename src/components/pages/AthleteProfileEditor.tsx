@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { isProfileDate, putProfileRecord, validateAthleteProfile } from '../../lib/athleteProfile';
+import { isProfileDate, isProfileTimeZone, putProfileRecord, validateAthleteProfile, zoneDefinitionError } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
 import { snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
+import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
 export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
@@ -77,10 +78,15 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   const [timezone, setTimezone] = useState(profile.fallbackTimeZone ?? '');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
+  const [timezoneError, setTimezoneError] = useState('');
   const [notice, setNotice] = useState('');
   const effective = isProfileDate(asOf) ? snapshotForReferenceDate(profile, asOf, defaults) : null;
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
   const editorForm = useRef<HTMLFormElement>(null);
+  const recordError = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error && recordError.current) recordError.current.focus();
+  }, [error]);
 
   // Current training zones are a separate reference-date view. Open the
   // corresponding effective set, not the unrelated inspection-date record.
@@ -121,7 +127,19 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!draft) return;
+    setError('');
     try {
+      if (!isProfileDate(draft.from)) throw new Error('Enter a valid effective-from date.');
+      if (draft.to && (!isProfileDate(draft.to) || draft.to <= draft.from)) {
+        throw new Error('Effective-to date must be later than effective-from date.');
+      }
+      if (isZones(draft.kind)) {
+        const problem = zoneDefinitionError(draft.kind, draft.zones);
+        if (problem) throw new Error(problem);
+      } else if (draft.kind !== 'cpMode' &&
+        (!draft.numberValue.trim() || !Number.isFinite(Number(draft.numberValue)) || Number(draft.numberValue) <= 0)) {
+        throw new Error(labels[draft.kind][0] + ': enter a positive numeric value.');
+      }
       const value = isZones(draft.kind) ? draft.zones : draft.kind === 'cpMode'
         ? draft.mode : (draft.numberValue.trim() ? Number(draft.numberValue) : NaN);
       const candidate = {
@@ -157,8 +175,12 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         </div>
         <form onSubmit={e => {
           e.preventDefault();
-          try { save(validateAthleteProfile({ ...profile, fallbackTimeZone: timezone.trim() || null })); }
-          catch (err) { setError(err instanceof Error ? err.message : 'Invalid timezone'); }
+          setTimezoneError('');
+          try {
+            const value = timezone.trim();
+            if (value && !isProfileTimeZone(value)) throw new Error('Enter a valid IANA timezone, or leave it blank.');
+            save(validateAthleteProfile({ ...profile, fallbackTimeZone: value || null }));
+          } catch (err) { setTimezoneError(err instanceof Error ? err.message : 'Invalid timezone'); }
         }}>
           <label htmlFor="athlete-timezone" className="block text-sm font-bold mb-1">Fallback activity timezone</label>
           <div className="flex gap-2">
@@ -167,10 +189,10 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             <button className={buttonClass} type="submit">Save</button>
           </div>
           <p className="text-xs text-app-muted mt-1">IANA timezone or blank. Only used when an attributable instant exists but the local date is unavailable.</p>
+          {timezoneError && <p role="alert" className="mt-2 text-sm text-red-500">{timezoneError}</p>}
         </form>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
       {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
       <h3 className="font-bold">Effective parameters</h3>
       {effective ? (
@@ -230,7 +252,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         </div>
       )}
 
-      {draft && <form ref={editorForm} onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
+      {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
         <h3 className="font-bold">{draft.id ? 'Correct or close' : 'Add'} {labels[draft.kind][0]}</h3>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-sm">Effective from (inclusive)
@@ -244,19 +266,25 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         </div>
         {isZones(draft.kind) ? (
           <div className="space-y-3">
-            <p className="text-xs text-app-muted">Edit the complete dated zone set. Enter contiguous, ascending percentage ranges. Power maximum 999 represents the open upper range.</p>
+            <p className="text-xs text-app-muted">Edit lower boundaries; the preceding upper boundary follows automatically. Upper boundaries are read-only. Zone 1 starts at 0%. The terminal range is retained; power maximum 999 represents the open upper range.</p>
             {draft.zones.map((zone, index) => (
               <div key={index} className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded border border-app-border p-2">
                 <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>
-                <label className="text-xs">Minimum %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => updateZone(index, { percentMin: e.target.valueAsNumber })} /></label>
-                <label className="text-xs">Maximum %<input required className={fieldClass} name={'zoneMax' + index} type="number" step="any" min="0" value={Number.isFinite(zone.percentMax) ? zone.percentMax : ''} onChange={e => updateZone(index, { percentMax: e.target.valueAsNumber })} /></label>
+                <label className="text-xs">Lower boundary %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" readOnly={index === 0 && zone.percentMin === 0} value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => {
+                  const lower = e.target.valueAsNumber;
+                  setDraft(prev => prev && ({ ...prev, zones: updateZoneLowerBoundary(prev.zones, index, lower) }));
+                }} /></label>
+                <label className="text-xs">Upper boundary % (derived)<input readOnly className={fieldClass + ' opacity-70'} name={'zoneMax' + index} value={Number.isFinite(zone.percentMax) ? (zone.percentMax === 999 ? '∞' : String(zone.percentMax)) : ''} /></label>
                 <label className="text-xs">Colour<input className={fieldClass} name={'zoneColour' + index} type="color" value={zone.color} onChange={e => updateZone(index, { color: e.target.value })} /></label>
-                <button type="button" className={buttonClass} onClick={() => setDraft({ ...draft, zones: draft.zones.filter((_, i) => i !== index) })}>Remove zone</button>
+                <button type="button" disabled={draft.zones.length <= 1} className={buttonClass + ' disabled:opacity-50'} onClick={() => {
+                  try { setDraft({ ...draft, zones: removeZone(draft.zones, index) }); setError(''); }
+                  catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove zone'); }
+                }}>Remove zone</button>
               </div>
             ))}
             <button type="button" className={buttonClass} onClick={() => {
-              const min = draft.zones.at(-1)?.percentMax ?? 0;
-              setDraft({ ...draft, zones: [...draft.zones, { name: 'Zone ' + (draft.zones.length + 1), percentMin: min, percentMax: min + 10, color: '#94a3b8' }] });
+              try { setDraft({ ...draft, zones: appendZone(draft.zones) }); setError(''); }
+              catch (err) { setError(err instanceof Error ? err.message : 'Unable to add zone'); }
             }}>Add zone</button>
           </div>
         ) : draft.kind === 'cpMode' ? (
@@ -272,6 +300,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
               value={draft.numberValue} onChange={e => setDraft({ ...draft, numberValue: e.target.value })} />
           </label>
         )}
+        {error && <p ref={recordError} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Record not saved: {error}</p>}
         <div className="flex gap-2">
           <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>Save record</button>
           <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>

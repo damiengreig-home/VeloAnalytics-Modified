@@ -81,3 +81,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Recorded 65/65 owner-local regression passes and corrected two TypeScript narrowing defects identified by lint. Corrected candidate qualification remains outstanding.
 
 - Applied owner-requested Athlete parameter and current-zone tables, contextual dated zone editing and UI-only removal of run pace and swim speed thresholds; preserved multisport data and calculations. Added focused source regression coverage.
+
+- Implemented owner-requested linked lower zone boundary editing, read-only upper thresholds, contiguous zone insertion/removal and actionable record validation messages beside Save. Added four behavioural regression cases; qualification outstanding.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyAthleteProfile, validateAthleteProfile, resolveProfileValue, resolveActivityProfileDate,
-  putProfileRecord, profileInputKey, bodyMassToKg, isProfileDate,
+  putProfileRecord, profileInputKey, bodyMassToKg, isProfileDate, zoneDefinitionError,
 } from '../src/lib/athleteProfile.ts';
 
 const cp = (id, from, to, value, revision = 1) => ({
@@ -86,4 +86,56 @@ test('validated profile round trips with unchanged effective inputs', () => {
   const restored = validateAthleteProfile(JSON.parse(JSON.stringify(p)));
   assert.deepEqual(restored, p);
   assert.equal(profileInputKey(restored, '2025-01-01', ['cp', 'maxHR']), profileInputKey(p, '2025-01-01', ['maxHR', 'cp']));
+});
+
+import { updateZoneLowerBoundary, appendZone, removeZone } from '../src/lib/zoneEditing.ts';
+
+const zoneSet = (terminal = 100) => [
+  { name: 'Z1', percentMin: 0, percentMax: 60, color: '#94a3b8' },
+  { name: 'Z2', percentMin: 60, percentMax: 80, color: '#22c55e' },
+  { name: 'Z3', percentMin: 80, percentMax: terminal, color: '#ef4444' },
+];
+test('editing a lower boundary adjusts only the preceding upper boundary without mutation', () => {
+  const original = zoneSet();
+  const next = updateZoneLowerBoundary(original, 1, 65);
+  assert.equal(next[0].percentMax, 65);
+  assert.equal(next[1].percentMin, 65);
+  assert.equal(next[1].percentMax, 80);
+  assert.deepEqual(next[2], original[2]);
+  assert.deepEqual(original, zoneSet());
+  assert.equal(zoneDefinitionError('hrZoneDefinitions', next), null);
+});
+test('zone boundary validation explains invalid ordering, blank inputs, gaps and terminal bounds', () => {
+  const original = zoneSet();
+  assert.match(zoneDefinitionError('hrZoneDefinitions', updateZoneLowerBoundary(original, 1, 85)), /Zone 2: upper boundary .* greater than lower boundary/);
+  assert.match(zoneDefinitionError('hrZoneDefinitions', updateZoneLowerBoundary(original, 1, NaN)), /valid numeric boundary/);
+  assert.match(zoneDefinitionError('hrZoneDefinitions', updateZoneLowerBoundary(original, 0, 1)), /Zone 1 must start at 0/);
+  assert.match(zoneDefinitionError('hrZoneDefinitions', zoneSet(101)), /cannot exceed 100/);
+  const gap = original.map(z => ({...z}));
+  gap[1].percentMin = 61;
+  assert.match(zoneDefinitionError('hrZoneDefinitions', gap), /preceding upper boundary \(60%\)/);
+  assert.equal(zoneDefinitionError('hrZoneDefinitions', gap, true), null);
+});
+test('adding and removing zones preserves contiguous ranges and terminal bounds', () => {
+  for (const [kind, terminal] of [['hrZoneDefinitions', 100], ['powerZoneDefinitions', 999]]) {
+    const original = zoneSet(terminal);
+    const added = appendZone(original);
+    assert.equal(added.length, 4);
+    assert.equal(added.at(-1).percentMax, terminal);
+    assert.equal(zoneDefinitionError(kind, added), null);
+    assert.deepEqual(removeZone(added, 3), original);
+    for (let i = 0; i < original.length; i++) {
+      const removed = removeZone(original, i);
+      assert.equal(removed[0].percentMin, 0);
+      assert.equal(removed.at(-1).percentMax, terminal);
+      assert.equal(zoneDefinitionError(kind, removed), null);
+    }
+    assert.throws(() => removeZone([original[0]], 0), /At least one zone/);
+  }
+});
+test('overlap failure identifies the conflicting intervals without changing the original profile', () => {
+  const original = profile([cp('a', '2025-01-01', null, 220)]);
+  assert.throws(() => putProfileRecord(original, cp('b', '2025-07-01', null, 250)),
+    /2025-01-01 to open conflicts with 2025-07-01 to open/);
+  assert.equal(original.records.length, 1);
 });
