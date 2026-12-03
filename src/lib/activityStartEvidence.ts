@@ -94,7 +94,8 @@ export function manualActivityStart(date: unknown): ActivityStartEvidence {
 export function resolveEvidenceDate(
   evidence: ActivityStartEvidence | undefined, fallbackTimeZone: string | null,
 ): ActivityProfileDate {
-  if (!evidence || !['fit_session', 'fit_first_record', 'csv_first_record', 'garmin', 'manual'].includes(evidence.basis)) {
+  if (!evidence || evidence.basis === 'unknown' ||
+      !['fit_session', 'fit_first_record', 'csv_first_record', 'garmin', 'manual'].includes(evidence.basis)) {
     return { date: null, provenance: 'unknown' };
   }
   // Archived summaries are untrusted JSON; validate again at the analytical boundary.

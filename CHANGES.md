@@ -77,3 +77,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Integrated canonical athlete settings and dated Athlete editor, v2 archive export/restore and v1 undated fallback merge; retained legacy source keys and explicitly attributed compatibility mappings.
 - Applied activity-specific profile snapshots, estimate/manual/default W' receipts, targeted historical refresh and stale-result withholding; retained original files and activity identity. Reconciled chart/reference labels, history scope, startup/persistence failures and Help; added boundary, archive and refresh regression definitions. Exact-revision executable qualification and owner acceptance remain outstanding.
+
+- Recorded 65/65 owner-local regression passes and corrected two TypeScript narrowing defects identified by lint. Corrected candidate qualification remains outstanding.

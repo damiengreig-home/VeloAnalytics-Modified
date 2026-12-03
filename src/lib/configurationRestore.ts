@@ -133,8 +133,10 @@ export function planLegacyConfigRestore(
   }
   // Match the original restore ordering: nested Garmin key overrides top-level key.
   if (input.garminApiKey !== undefined && typeof input.garminApiKey !== 'string') invalid('garminApiKey');
-  const garmin = input.garminSettings;
-  if (garmin !== undefined && !object(garmin)) invalid('garminSettings');
+  const garminInput = input.garminSettings;
+  const garmin: Record<string, unknown> | undefined = garminInput === undefined
+    ? undefined
+    : object(garminInput) ? garminInput : invalid('garminSettings');
   const nestedKey = garmin?.apiKey;
   if (nestedKey !== undefined && typeof nestedKey !== 'string') invalid('garminSettings.apiKey');
   const key = nestedKey ?? input.garminApiKey;
