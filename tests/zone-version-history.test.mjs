@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion } from '../src/lib/zoneVersionHistory.ts';
+import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion, upgradeZoneRangeHistory } from '../src/lib/zoneVersionHistory.ts';
 const kind='powerZoneDefinitions';
 const baseline=[
   {name:'Z1',percentMin:0,percentMax:55,color:'#94a3b8'},
@@ -122,4 +122,15 @@ test('first shared-boundary edit preserves baseline and creates both version one
   ]);
   assert.deepEqual(resolveZoneVersions(kind,baseline,next,dates[0]).zones,changed(85));
   assert.throws(()=>createZoneVersions(kind,baseline,next,dates[0],changed(85),id),/No zone configuration changes/);
+});
+
+test('lower-only upgrade preserves existing source identity and dates, and creates missing upper versions',()=>{
+  const rows=[{id:'old1',kind,number:3,version:1,revision:1,from:dates[0],to:dates[1],value:{name:'Z3',color:'#ef4444',percentMin:80,terminalCap:999,observedUpper:999},provenance:'configured'}, {id:'old2',kind,number:3,version:2,revision:1,from:dates[1],to:null,value:{name:'Z3',color:'#ef4444',percentMin:85,terminalCap:999,observedUpper:999},provenance:'configured'}];
+  const original=structuredClone(rows);
+  const next=upgradeZoneRangeHistory(kind,baseline,rows);
+  assert.deepEqual(next.filter(r=>r.number===3),rows);
+  assert.deepEqual(next.filter(r=>r.number===2).map(r=>[r.version,r.from,r.to,r.value.observedUpper]),[[1,dates[0],dates[1],80],[2,dates[1],null,85]]);
+  assert.deepEqual(rows,original);
+  assert.deepEqual(resolveZoneVersions(kind,baseline,next,dates[1]).zones,changed(85));
+  assert.deepEqual(upgradeZoneRangeHistory(kind,baseline,next),next);
 });

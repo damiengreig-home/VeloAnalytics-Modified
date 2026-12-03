@@ -101,3 +101,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Derived continuous athlete/zone version boundaries, baseline end dates and final open intervals; added confirmed dated version deletion, predecessor/baseline reconciliation and persistent version allocation high-water marks. Simplified configuration history headings and displayed version 0 for fallback inputs. Added regression coverage.
 
 - Resequenced retained parameter versions following deletion and introduced independent numbered-zone histories with schema-2 profile migration, date-specific composition, selected correction/deletion, derived shared upper boundaries and independent version numbering. Added migration, persistence, projection and receipt regression definitions; recorded owner acceptance and revised V30 requirement.
+
+- Corrected V34: version creation compares complete effective zone ranges, producing separate dated records for both sides of an edited shared threshold. Added one-time migration of missing adjoining range histories and updated regression cases; preserved accepted independent deletion and resequencing semantics.
