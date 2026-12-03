@@ -89,3 +89,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Replaced configuration history cards with separately sorted Parameter History and Zone History tables, retaining exact-record editing and effective intervals. Recorded owner confirmation of panel controls and zone persistence.
 
 - Added explicit atomic Type 2 effective version transitions for athlete parameters and complete zone sets, distinct from same-interval corrections. History preserves superseded effective values and date boundaries; added transition and UI contract regressions.
+
+- Distinguished stable per-kind SCD business versions from technical write revisions, retained version on correction/closure and allocated new versions only for new intervals. Updated tables and regression definitions for legacy storage, zone sets and calculation receipt compatibility.

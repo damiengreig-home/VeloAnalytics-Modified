@@ -282,3 +282,20 @@ test('backdated insertion preserves previously allocated versions and effective 
   assert.deepEqual(next.records.map(r => [r.id, r.version]), [['a', 1], ['middle', 3], ['b', 2]]);
   assert.deepEqual(next.records.find(r => r.id === 'b'), original.records.find(r => r.id === 'b'));
 });
+
+
+test('zone-set correction retains the version and interval for every displayed zone row', () => {
+  const initial = profile([{ id: 'zones', kind: 'powerZoneDefinitions', from: '2025-01-01', to: null,
+    value: zoneSet(999), revision: 4, provenance: 'configured' }]);
+  const split = createProfileVersion(initial, 'zones', 4, {
+    id: 'zones-next', kind: 'powerZoneDefinitions', from: '2025-07-01', to: null,
+    value: updateZoneLowerBoundary(zoneSet(999), 1, 65), revision: 1, provenance: 'configured',
+  });
+  const corrected = putProfileRecord(split, { ...split.records[0], revision: 6,
+    value: updateZoneLowerBoundary(zoneSet(999), 1, 62) });
+  const { zoneRows } = configurationHistoryRows(corrected.records, historyLabels);
+  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.version, r.record.from, r.record.to, r.zone.percentMax]), [
+    [1, '2025-01-01', '2025-07-01', 62], [2, '2025-07-01', null, 65],
+  ]);
+  assert.deepEqual(corrected.records[1], split.records[1]);
+});

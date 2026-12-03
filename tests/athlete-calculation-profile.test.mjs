@@ -64,3 +64,19 @@ test('closing an open interval does not invalidate an unchanged earlier result',
   assert.ok(profileInputsMatch(original, snapshotForActivity(p, manualDate('2025-06-30'), defaults)));
   assert.ok(!profileInputsMatch(original, snapshotForActivity(p, manualDate('2025-07-01'), defaults)));
 });
+
+
+test('pre-version calculation receipts remain current until effective inputs actually change', () => {
+  const p = putProfileRecord(emptyAthleteProfile(), cp('a', '2025-01-01', null, 250));
+  const evidence = manualDate('2025-06-30');
+  const current = snapshotForActivity(p, evidence, defaults);
+  const old = structuredClone(current);
+  delete old.inputs.cp.version;
+  old.key = JSON.stringify([old.date, old.inputs]);
+  assert.equal(current.inputs.cp.version, 1);
+  assert.ok(profileInputsMatch(old, current));
+  const corrected = putProfileRecord(p, cp('a', '2025-01-01', null, 255, 2));
+  const next = snapshotForActivity(corrected, evidence, defaults);
+  assert.equal(next.inputs.cp.version, 1);
+  assert.ok(!profileInputsMatch(old, next));
+});

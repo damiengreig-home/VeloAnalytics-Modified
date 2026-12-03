@@ -120,3 +120,22 @@ test('legacy zone gaps and overlaps are retained without treating them as valida
     to: null, value: zones, provenance: 'configured',
   }));
 });
+
+
+test('existing dated storage gains stable business versions without modifying original bytes until a verified save', () => {
+  const legacy = { ...emptyAthleteProfile(), records: [
+    { id: 'late', revision: 4, kind: 'cp', from: '2025-07-01', to: null, value: 265, provenance: 'configured' },
+    { id: 'early', revision: 2, kind: 'cp', from: '2025-01-01', to: '2025-07-01', value: 250, provenance: 'configured' },
+  ] };
+  const raw = JSON.stringify(legacy);
+  const storage = memoryStorage({ [ATHLETE_PROFILE_STORAGE_KEY]: raw });
+  const migrated = loadOrMigrateAthleteProfile(storage, defaults);
+  assert.deepEqual(migrated.records.map(r => [r.id, r.version, r.revision]), [['early',1,2], ['late',2,4]]);
+  assert.equal(storage.writes, 0);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), raw);
+  const corrected = putProfileRecord(migrated, { ...migrated.records[0], revision: 3, value: 255 });
+  writeAthleteProfile(storage, corrected, raw);
+  assert.deepEqual(readAthleteProfile(storage), corrected);
+  assert.deepEqual(profileFromConfigBundle({ schemaVersion: 2, athleteProfile: corrected }, defaults), corrected);
+  assert.equal(storage.writes, 1);
+});
