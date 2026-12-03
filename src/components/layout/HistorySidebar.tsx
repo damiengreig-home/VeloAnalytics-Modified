@@ -29,6 +29,7 @@ interface HistorySidebarProps {
   selectedHistoryIds: string[];
   setSelectedHistoryIds: (ids: string[] | ((prev: string[]) => string[])) => void;
   history: HistoricalActivity[];
+  staleProfileActivityIds: ReadonlySet<string>;
   sortedHistory: HistoricalActivity[];
   currentActivityId: string | null;
   searchQuery: string;
@@ -64,6 +65,7 @@ export const HistorySidebar = React.memo(({
   selectedHistoryIds,
   setSelectedHistoryIds,
   history,
+  staleProfileActivityIds,
   sortedHistory,
   currentActivityId,
   searchQuery,
@@ -106,8 +108,8 @@ export const HistorySidebar = React.memo(({
       return filters.every(filter => {
         const { field, value } = filter;
         
-        const bikeScore = h.bikeScore?.toString() || '';
-        const avgPower = h.avgPower?.toString() || '';
+        const bikeScore = staleProfileActivityIds.has(h.id) ? '' : h.bikeScore?.toString() || '';
+        const avgPower = staleProfileActivityIds.has(h.id) ? '' : h.avgPower?.toString() || '';
         const name = (h.name || '').toLowerCase();
         const date = (h.date || '').toLowerCase();
         const fileName = (h.originalFileName || '').toLowerCase();
@@ -150,7 +152,7 @@ export const HistorySidebar = React.memo(({
                sport.includes(value);
       });
     });
-  }, [sortedHistory, searchQuery, sportFilter]);
+  }, [sortedHistory, searchQuery, sportFilter, staleProfileActivityIds]);
   const allFilteredSelected = filteredHistory.length > 0 && filteredHistory.every(h => selectedHistoryIds.includes(h.id));
 
   return (
@@ -304,6 +306,7 @@ export const HistorySidebar = React.memo(({
                       const meta = SPORT_CONFIG[sport] || SPORT_CONFIG.other;
                       const SportIcon = getSportIcon(sport);
                       const isActive = h.id === currentActivityId;
+                      const stale = staleProfileActivityIds.has(h.id);
 
                       let detailMetric = '';
                       if (sport === 'strength') {
@@ -316,7 +319,7 @@ export const HistorySidebar = React.memo(({
                         detailMetric = ` • ${formatPace(h.avgPaceSecPerKm / 10)} /100M`;
                       } else if ((sport === 'running' || sport === 'hiking' || sport === 'skiing') && h.avgPaceSecPerKm) {
                         detailMetric = ` • ${formatPace(h.avgPaceSecPerKm)} /KM`;
-                      } else if (h.avgPower !== undefined && h.avgPower > 0) {
+                      } else if (!stale && h.avgPower !== undefined && h.avgPower > 0) {
                         detailMetric = ` • ${Math.round(h.avgPower)}W`;
                       } else if (h.avgHeartRate) {
                         detailMetric = ` • ${Math.round(h.avgHeartRate)} BPM`;
@@ -366,12 +369,13 @@ export const HistorySidebar = React.memo(({
                               </div>
                               <div className="text-[9px] sm:text-[10px] text-app-muted font-medium tracking-wide truncate tabular-nums">
                                 {formatHistoryDisplayDate(h.date)} • {formatDuration(h.duration)}{detailMetric}
+                                {stale && <span className="block text-orange-500">Profile refresh required</span>}
                               </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
                             <div className="text-right hidden sm:block font-bold">
-                              <div className="text-xs tabular-nums" style={{ color: meta.color }}>{Math.round(h.bikeScore || 0)}</div>
+                              <div className="text-xs tabular-nums" style={{ color: meta.color }}>{stale ? 'Not current' : Math.round(h.bikeScore || 0)}</div>
                               <div className="text-[10px] text-app-muted uppercase tracking-widest">{stressUnit}</div>
                             </div>
                             <div className="flex items-center gap-1 sm:gap-2">

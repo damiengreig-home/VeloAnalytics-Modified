@@ -211,8 +211,8 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
                   powerZoneDefinitions={powerZoneDefinitions}
                   hrZoneDefinitions={hrZoneDefinitions}
                   maxHR={maxHR}
-                  showCP={cpMode === 'manual'}
-                  showECP={cpMode === 'estimated'}
+                  showCP={true}
+                  showECP={true}
                 />
               ))}
             </div>
