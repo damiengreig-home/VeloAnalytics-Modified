@@ -91,3 +91,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added explicit atomic Type 2 effective version transitions for athlete parameters and complete zone sets, distinct from same-interval corrections. History preserves superseded effective values and date boundaries; added transition and UI contract regressions.
 
 - Distinguished stable per-kind SCD business versions from technical write revisions, retained version on correction/closure and allocated new versions only for new intervals. Updated tables and regression definitions for legacy storage, zone sets and calculation receipt compatibility.
+
+- Enforced owner-directed SCD operation by originating section: history correction only, Athlete configuration and current zones new effective version only. Removed operation selector; same-day version creation fails without replacing the original record. Added focused behavioural tests and save guards.
