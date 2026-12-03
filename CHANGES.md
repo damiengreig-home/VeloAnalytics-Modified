@@ -109,3 +109,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Owner-authorised simplification: global power and HR zone ranges, independent zone editor, unbounded terminal HR zone, physiological Parameter History only, schema-3 migration with archived legacy zone history and current-policy receipt invalidation. Removed obsolete dated-zone mutation code and adapted regression definitions.
 
 - Added explicit terminal-range classification and historical global-zone refresh regression definitions; focused migration and receipt tests 7/7 pass in agent scratch qualification. Full application and owner-local acceptance pending.
+
+- Corrected native Node TypeScript import resolution in the analytical consumer dependency chain after owner-local 117 passing cases and one module-load failure; full consumer tests and build qualification pending.
