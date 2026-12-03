@@ -1,4 +1,6 @@
-import { migrateLegacyAthleteProfile } from './athleteProfileStorage.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, profileFromConfigBundle } from './athleteProfileStorage.ts';
+import { validateAthleteProfile } from './athleteProfile.ts';
+import type { AthleteProfile, ProfileKind } from './athleteProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 
 export type RestoreStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -53,6 +55,7 @@ export function planLegacyConfigRestore(
   currentGarminKey: string,
   normaliseAi: (value: Record<string, unknown>) => unknown,
   defaultPmcSports: Record<string, boolean>,
+  allowEmpty = false,
 ): RestoreEntry[] {
   if (!object(input) || input.schemaVersion !== 1 ||
     (input.backupType !== undefined && input.backupType !== 'config_bundle' &&
@@ -160,7 +163,7 @@ export function planLegacyConfigRestore(
       apiKey: typeof key === 'string' ? key.trim() : currentGarminKey,
     }));
   }
-  if (entries.size === 0) throw new Error('Configuration contains no recognised settings');
+  if (entries.size === 0 && !allowEmpty) throw new Error('Configuration contains no recognised settings');
   return [...entries];
 }
 
@@ -209,4 +212,64 @@ export function persistConfigRestore(storage: RestoreStorage, entries: readonly 
     if (rollbackFailed) throw new Error('Configuration restore failed; rollback could not be verified');
     throw new Error('Configuration restore failed; prior values retained');
   }
+}
+
+
+/** Plan canonical configuration restoration in the same verified storage operation.
+ * V1 imports merge supplied undated fallbacks only; they cannot erase dated records.
+ * V2 explicitly restores a complete validated profile. Legacy profile storage keys
+ * are preserved as migration evidence and never become a second authority.
+ */
+export function planCanonicalConfigRestore(
+  input: unknown, current: AthleteProfile, defaults: LegacyProfileDefaults,
+  currentWeightUnit: 'kg' | 'lbs',
+  currentGarminSettings: Record<string, unknown>, currentGarminKey: string,
+  normaliseAi: (value: Record<string, unknown>) => unknown,
+  defaultPmcSports: Record<string, boolean>,
+): RestoreEntry[] {
+  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2)) {
+    throw new Error('Invalid or unsupported configuration bundle');
+  }
+  let profile: AthleteProfile;
+  if (input.schemaVersion === 2) {
+    profile = profileFromConfigBundle(input, defaults);
+  } else {
+    if (input.athleteProfile !== undefined) throw new Error('Unsupported athlete profile bundle');
+    const legacy = migrateLegacyAthleteProfile({
+      ...input, weightUnit: input.weightUnit ?? currentWeightUnit,
+    }, defaults);
+    const fallbacks = { ...current.fallbacks };
+    const update = (kind: ProfileKind, supplied: boolean) => {
+      if (!supplied) return;
+      const value = legacy.fallbacks[kind];
+      if (value === undefined) delete fallbacks[kind];
+      else Object.assign(fallbacks, { [kind]: value });
+    };
+    for (const kind of ['cp', 'maxHR', 'cpMode', 'manualCP', 'manualWPrime', 'powerZoneDefinitions', 'hrZoneDefinitions'] as const) {
+      update(kind, input[kind] !== undefined);
+    }
+    update('bodyMassKg', input.userWeight !== undefined);
+    const thresholds = input.multisportThresholds;
+    if (object(thresholds)) {
+      for (const kind of ['restingHR', 'thresholdRunPaceSecPerKm', 'criticalSwimSpeedSecPer100m'] as const) {
+        update(kind, thresholds[kind] !== undefined);
+      }
+    }
+    profile = validateAthleteProfile({ ...current, fallbacks });
+  }
+  const legacyInput: Record<string, unknown> = { ...input, schemaVersion: 1 };
+  delete legacyInput.athleteProfile;
+  // Ignore redundant compatibility projections in a v2 archive.
+  const profileFields = ['cp', 'maxHR', 'cpMode', 'manualCP', 'manualWPrime', 'userWeight',
+    'powerZoneDefinitions', 'hrZoneDefinitions', 'multisportThresholds'];
+  if (input.schemaVersion === 2) for (const field of profileFields) delete legacyInput[field];
+  const excludedKeys = new Set([
+    'veloanalytics_cp', 'veloanalytics_max_hr', 'veloanalytics_cp_mode',
+    'veloanalytics_manual_cp', 'veloanalytics_manual_wprime', 'veloanalytics_user_weight',
+    'veloanalytics_power_zones', 'veloanalytics_hr_zones', 'veloanalytics_multisport_thresholds',
+  ]);
+  const legacyEntries = planLegacyConfigRestore(legacyInput, defaults, currentGarminSettings,
+    currentGarminKey, normaliseAi, defaultPmcSports, input.schemaVersion === 2);
+  return [...legacyEntries.filter(([key]) => !excludedKeys.has(key)),
+    [ATHLETE_PROFILE_STORAGE_KEY, JSON.stringify(profile)]];
 }

@@ -1,0 +1,39 @@
+import { useState, useRef, useCallback, useMemo } from 'react';
+import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../lib/athleteProfileStorage';
+import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
+import type { AthleteProfile } from '../lib/athleteProfile';
+import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
+import { calculationSettings, profileReferenceDate, snapshotForActivity, snapshotForReferenceDate } from '../lib/athleteCalculationProfile';
+
+export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, weightUnit: 'kg' | 'lbs') {
+  const [athleteProfile, setAthleteProfile] = useState(() =>
+    loadOrMigrateAthleteProfile(localStorage, defaults));
+  const profileRef = useRef(athleteProfile);
+  const profileRawRef = useRef(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY));
+  const commitAthleteProfile = useCallback((candidate: AthleteProfile) => {
+    const saved = writeAthleteProfile(localStorage, candidate, profileRawRef.current);
+    profileRawRef.current = JSON.stringify(saved);
+    profileRef.current = saved;
+    setAthleteProfile(saved);
+  }, []);
+  const resolveActivityProfile = useCallback((evidence: ActivityStartEvidence | undefined) =>
+    snapshotForActivity(profileRef.current, evidence, defaults), [defaults]);
+  const requireCurrentProfile = useCallback(() => {
+    if (localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== profileRawRef.current) {
+      throw new Error('Athlete profile changed; refresh before editing or restoring');
+    }
+    return profileRef.current;
+  }, []);
+
+  const referenceDate = profileReferenceDate(athleteProfile);
+  const referenceSnapshot = useMemo(() =>
+    snapshotForReferenceDate(athleteProfile, referenceDate, defaults),
+    [athleteProfile, referenceDate, defaults]);
+  const referenceSettings = useMemo(() =>
+    calculationSettings(referenceSnapshot, defaults, weightUnit),
+    [referenceSnapshot, defaults, weightUnit]);
+  return {
+    athleteProfile, commitAthleteProfile, resolveActivityProfile, requireCurrentProfile,
+    referenceDate, referenceSnapshot, ...referenceSettings,
+  };
+}
