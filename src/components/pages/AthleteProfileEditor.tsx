@@ -1,0 +1,228 @@
+import React, { useState } from 'react';
+import { isProfileDate, putProfileRecord, validateAthleteProfile } from '../../lib/athleteProfile';
+import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
+import { PROFILE_KINDS, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
+import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
+import type { ZoneDefinition } from '../../types';
+
+const labels: Record<ProfileKind, [string, string]> = {
+  cp: ['Reference critical power', 'W'],
+  manualCP: ['Manual CP override', 'W'],
+  manualWPrime: ["Manual W' capacity", 'J'],
+  bodyMassKg: ['Body mass', 'kg'],
+  maxHR: ['Maximum heart rate', 'BPM'],
+  restingHR: ['Resting heart rate', 'BPM'],
+  cpMode: ['W’ analysis mode', ''],
+  powerZoneDefinitions: ['Power zones', '% CP'],
+  hrZoneDefinitions: ['Heart rate zones', '% maximum HR'],
+  thresholdRunPaceSecPerKm: ['Threshold run pace', 's/km'],
+  criticalSwimSpeedSecPer100m: ['Critical swim speed', 's/100 m'],
+};
+const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
+const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
+const isZones = (kind: ProfileKind) => kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions';
+
+interface Draft {
+  id: string | null;
+  revision: number;
+  kind: ProfileKind;
+  from: string;
+  to: string;
+  numberValue: string;
+  mode: 'manual' | 'estimated';
+  zones: ZoneDefinition[];
+}
+function makeDraft(kind: ProfileKind, from: string, value: unknown, record?: ProfileRecord): Draft {
+  return {
+    id: record?.id ?? null, revision: record?.revision ?? 0,
+    kind, from: record?.from ?? from, to: record?.to ?? '',
+    numberValue: typeof value === 'number' ? String(value) : '',
+    mode: value === 'manual' ? 'manual' : 'estimated',
+    zones: Array.isArray(value) ? structuredClone(value) : [],
+  };
+}
+
+function displayValue(kind: ProfileKind, value: unknown): React.ReactNode {
+  if (value === null || value === undefined) return 'Unknown';
+  if (Array.isArray(value)) return (
+    <ul className="space-y-1">
+      {value.map((z: ZoneDefinition, i: number) => (
+        <li key={i} className="flex items-center gap-2">
+          <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: z.color }} />
+          {z.name}: {z.percentMin}% to {z.percentMax === 999 ? 'unbounded' : z.percentMax + '%'}
+        </li>
+      ))}
+    </ul>
+  );
+  return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
+}
+
+export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave }: {
+  profile: AthleteProfile;
+  defaults: LegacyProfileDefaults;
+  referenceDate: string;
+  onSave: (candidate: AthleteProfile) => void;
+}) {
+  const [asOf, setAsOf] = useState(referenceDate);
+  const [timezone, setTimezone] = useState(profile.fallbackTimeZone ?? '');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const effective = isProfileDate(asOf) ? snapshotForReferenceDate(profile, asOf, defaults) : null;
+
+  function save(candidate: AthleteProfile) {
+    onSave(candidate);
+    setError('');
+    setNotice('Profile saved. Affected activity calculations are checked against the new configuration.');
+  }
+
+  function begin(kind: ProfileKind, record?: ProfileRecord) {
+    setError('');
+    setNotice('');
+    setDraft(makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
+      record?.value ?? effective?.inputs[kind].value, record));
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!draft) return;
+    try {
+      const value = isZones(draft.kind) ? draft.zones : draft.kind === 'cpMode'
+        ? draft.mode : (draft.numberValue.trim() ? Number(draft.numberValue) : NaN);
+      const candidate = {
+        id: draft.id ?? crypto.randomUUID(),
+        revision: draft.revision + 1,
+        kind: draft.kind,
+        from: draft.from,
+        to: draft.to || null,
+        value,
+        provenance: 'configured',
+      } as ProfileRecord;
+      save(putProfileRecord(profile, candidate));
+      setDraft(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save athlete record');
+    }
+  }
+
+  function updateZone(index: number, update: Partial<ZoneDefinition>) {
+    setDraft(prev => prev && ({
+      ...prev, zones: prev.zones.map((z, i) => i === index ? { ...z, ...update } : z),
+    }));
+  }
+
+  return (
+    <div className="space-y-5 pt-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="athlete-as-of" className="block text-sm font-bold mb-1">Inspect profile as of</label>
+          <input id="athlete-as-of" name="athleteAsOf" type="date" className={fieldClass}
+            value={asOf} onChange={e => setAsOf(e.target.value)} />
+          <p className="text-xs text-app-muted mt-1">Inspection only. Activity calculations use their own attributable start date. Today's reference uses {profile.fallbackTimeZone ?? 'UTC'}.</p>
+        </div>
+        <form onSubmit={e => {
+          e.preventDefault();
+          try { save(validateAthleteProfile({ ...profile, fallbackTimeZone: timezone.trim() || null })); }
+          catch (err) { setError(err instanceof Error ? err.message : 'Invalid timezone'); }
+        }}>
+          <label htmlFor="athlete-timezone" className="block text-sm font-bold mb-1">Fallback activity timezone</label>
+          <div className="flex gap-2">
+            <input id="athlete-timezone" name="athleteTimezone" className={fieldClass}
+              placeholder="Australia/Perth" value={timezone} onChange={e => setTimezone(e.target.value)} />
+            <button className={buttonClass} type="submit">Save</button>
+          </div>
+          <p className="text-xs text-app-muted mt-1">IANA timezone or blank. Only used when an attributable instant exists but the local date is unavailable.</p>
+        </form>
+      </div>
+
+      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
+      <h3 className="font-bold">Effective parameters</h3>
+      {effective ? (
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {PROFILE_KINDS.map(kind => {
+            const input = effective.inputs[kind];
+            return (
+              <div key={kind} className="rounded-xl border border-app-border p-3">
+                <dt className="text-xs font-bold text-app-muted">{labels[kind][0]}</dt>
+                <dd className="mt-1 text-sm">{displayValue(kind, input.value)}</dd>
+                <dd className="text-xs text-app-muted mt-1">
+                  {input.provenance === 'legacy' ? 'Undated legacy fallback' : input.provenance}
+                  {'recordId' in input ? ' · revision ' + input.revision : ''}
+                  {input.compatibility ? ' · original 125 W, inherited 250 W compatibility input' : ''}
+                </dd>
+                <button type="button" className={buttonClass + ' mt-2'} onClick={() => begin(kind)}>Add dated value</button>
+              </div>
+            );
+          })}
+        </dl>
+      ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
+
+      <h3 className="font-bold">Configuration history</h3>
+      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. To introduce a new value after an open interval, close the existing interval first. Gaps use labelled compatibility values or remain unknown.</p>
+      {profile.records.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
+        <div className="space-y-2">
+          {profile.records.map(record => (
+            <div key={record.id} className="flex flex-wrap justify-between gap-3 border border-app-border rounded-xl p-3">
+              <div>
+                <div className="font-bold text-sm">{labels[record.kind][0]}</div>
+                <div className="text-xs text-app-muted">{record.from} to {record.to ?? 'open'} · {record.provenance} · revision {record.revision}</div>
+                <div className="text-sm mt-1">{displayValue(record.kind, record.value)}</div>
+                {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
+              </div>
+              <button type="button" className={buttonClass + ' self-start'} onClick={() => begin(record.kind, record)}>Edit / close</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {draft && <form onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
+        <h3 className="font-bold">{draft.id ? 'Correct or close' : 'Add'} {labels[draft.kind][0]}</h3>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="text-sm">Effective from (inclusive)
+            <input required name="effectiveFrom" type="date" className={fieldClass} value={draft.from}
+              onChange={e => setDraft({ ...draft, from: e.target.value })} />
+          </label>
+          <label className="text-sm">Effective to (exclusive; blank = open)
+            <input name="effectiveTo" type="date" className={fieldClass} value={draft.to}
+              onChange={e => setDraft({ ...draft, to: e.target.value })} />
+          </label>
+        </div>
+        {isZones(draft.kind) ? (
+          <div className="space-y-3">
+            <p className="text-xs text-app-muted">Enter contiguous, ascending percentage ranges. Power maximum 999 represents the open upper range.</p>
+            {draft.zones.map((zone, index) => (
+              <div key={index} className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded border border-app-border p-2">
+                <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>
+                <label className="text-xs">Minimum %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => updateZone(index, { percentMin: e.target.valueAsNumber })} /></label>
+                <label className="text-xs">Maximum %<input required className={fieldClass} name={'zoneMax' + index} type="number" step="any" min="0" value={Number.isFinite(zone.percentMax) ? zone.percentMax : ''} onChange={e => updateZone(index, { percentMax: e.target.valueAsNumber })} /></label>
+                <label className="text-xs">Colour<input className={fieldClass} name={'zoneColour' + index} type="color" value={zone.color} onChange={e => updateZone(index, { color: e.target.value })} /></label>
+                <button type="button" className={buttonClass} onClick={() => setDraft({ ...draft, zones: draft.zones.filter((_, i) => i !== index) })}>Remove zone</button>
+              </div>
+            ))}
+            <button type="button" className={buttonClass} onClick={() => {
+              const min = draft.zones.at(-1)?.percentMax ?? 0;
+              setDraft({ ...draft, zones: [...draft.zones, { name: 'Zone ' + (draft.zones.length + 1), percentMin: min, percentMax: min + 10, color: '#94a3b8' }] });
+            }}>Add zone</button>
+          </div>
+        ) : draft.kind === 'cpMode' ? (
+          <label className="text-sm">Analysis mode
+            <select name="profileCpMode" className={fieldClass} value={draft.mode}
+              onChange={e => setDraft({ ...draft, mode: e.target.value === 'manual' ? 'manual' : 'estimated' })}>
+              <option value="manual">Manual</option><option value="estimated">Estimated</option>
+            </select>
+          </label>
+        ) : (
+          <label className="text-sm">{labels[draft.kind][0]} ({labels[draft.kind][1]})
+            <input required name="profileValue" className={fieldClass} type="number" step="any"
+              value={draft.numberValue} onChange={e => setDraft({ ...draft, numberValue: e.target.value })} />
+          </label>
+        )}
+        <div className="flex gap-2">
+          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>Save record</button>
+          <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>
+        </div>
+      </form>}
+    </div>
+  );
+}
