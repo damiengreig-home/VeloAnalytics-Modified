@@ -1,23 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { isProfileDate, isProfileTimeZone, validateAthleteProfile, zoneDefinitionError } from '../../lib/athleteProfile';
+import { isProfileDate, isProfileTimeZone, validateAthleteProfile } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
 import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
-import type { ZoneDefinition } from '../../types';
-import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
 import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
 import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
 import { prepareProfileEdit, applyProfileEdit, deleteProfileVersion } from '../../lib/athleteProfileVersion';
 import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
-import { saveGlobalZoneConfiguration, zoneConfigurationKey } from '../../lib/globalZoneConfiguration';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
-export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
-export interface ZoneEditRequest {
-  kind: ZoneProfileKind;
-  index: number;
-}
-const labels: Record<(typeof parameterKinds)[number] | ZoneProfileKind, [string, string]> = {
+const labels: Record<(typeof parameterKinds)[number], [string, string]> = {
   cp: ['Reference critical power', 'W'],
   manualCP: ['Manual CP override', 'W'],
   manualWPrime: ["Manual W' capacity", 'J'],
@@ -25,24 +17,18 @@ const labels: Record<(typeof parameterKinds)[number] | ZoneProfileKind, [string,
   maxHR: ['Maximum heart rate', 'BPM'],
   restingHR: ['Resting heart rate', 'BPM'],
   cpMode: ['W’ analysis mode', ''],
-  powerZoneDefinitions: ['Power zones', '% CP'],
-  hrZoneDefinitions: ['Heart rate zones', '% maximum HR'],
 };
 const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const editLinkClass = 'text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2';
-const isZones = (kind: ProfileKind): kind is ZoneProfileKind => kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions';
 type EditableKind = keyof typeof labels;
-const isEditable = (kind: ProfileKind): kind is EditableKind => !isZones(kind) && Object.prototype.hasOwnProperty.call(labels, kind);
+const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
 
 type Draft = (ProfileEditPlan |
-  { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string } |
-  { id: null; revision: 0; operation: 'zone-global'; from: string; to: string; expectedKey: string }) & {
+  { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string }) & {
   kind: EditableKind;
-  focusZoneIndex?: number;
   numberValue: string;
   mode: 'manual' | 'estimated';
-  zones: ZoneDefinition[];
 }
 function makeDraft(kind: EditableKind, from: string, value: unknown, intent: ProfileEditIntent, record?: ProfileRecord): Draft {
   return {
@@ -50,22 +36,11 @@ function makeDraft(kind: EditableKind, from: string, value: unknown, intent: Pro
     kind,
     numberValue: typeof value === 'number' ? String(value) : '',
     mode: value === 'manual' ? 'manual' : 'estimated',
-    zones: Array.isArray(value) ? structuredClone(value) : [],
   };
 }
 
 function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return 'Unknown';
-  if (Array.isArray(value)) return (
-    <ul className="space-y-1">
-      {value.map((z: ZoneDefinition, i: number) => (
-        <li key={i} className="flex items-center gap-2">
-          <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: z.color }} />
-          {z.name}: {z.percentMin}% to {z.percentMax === 999 ? 'unbounded' : z.percentMax + '%'}
-        </li>
-      ))}
-    </ul>
-  );
   return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
 }
 
@@ -78,7 +53,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   const [deleteError, setDeleteError] = useState('');
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
   const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
-  const { parameterRows } = configurationHistoryRows(visibleRecords, Object.fromEntries(parameterKinds.map(kind => [kind, labels[kind]])), baseline);
+  const { parameterRows } = configurationHistoryRows(visibleRecords, labels, baseline);
   function removeVersion(record: ProfileRecord) {
     setDeleteError('');
     const subject = labels[record.kind as EditableKind][0];
@@ -138,13 +113,11 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   );
 }
 
-export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, zoneEditRequest, onZoneEditConsumed, historyEditRequest, onHistoryEditConsumed }: {
+export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, historyEditRequest, onHistoryEditConsumed }: {
   profile: AthleteProfile;
   defaults: LegacyProfileDefaults;
   referenceDate: string;
   onSave: (candidate: AthleteProfile) => void;
-  zoneEditRequest: ZoneEditRequest | null;
-  onZoneEditConsumed: () => void;
   historyEditRequest: HistoryEditRequest | null;
   onHistoryEditConsumed: () => void;
 }) {
@@ -160,19 +133,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   useEffect(() => {
     if (error && recordError.current) recordError.current.focus();
   }, [error]);
-
-  // Zone policies are global; the inspection date does not participate.
-  useEffect(() => {
-    if (!zoneEditRequest) return;
-    const { kind, index } = zoneEditRequest;
-    const input = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
-    setError('');
-    setNotice('');
-    setDraft({ ...makeDraft(kind, referenceDate, input.value, 'new'),
-      id:null, revision:0, operation:'zone-global', from:'', to:'',
-      expectedKey:zoneConfigurationKey(profile,kind), focusZoneIndex:index });
-    onZoneEditConsumed();
-  }, [zoneEditRequest, profile, defaults, referenceDate, onZoneEditConsumed]);
 
   // A historical edit uses its own interval, even when the current
   // configuration panel was collapsed or inspecting a different date.
@@ -202,13 +162,11 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
 
   useEffect(() => {
     if (!draft || !editorForm.current) return;
-    const target = draft.focusZoneIndex === undefined
-      ? editorForm.current.querySelector<HTMLElement>(draft.operation === 'baseline'
-          ? '[name="profileValue"], [name="profileCpMode"]' : '[name="effectiveFrom"]')
-      : editorForm.current.querySelector<HTMLInputElement>('[name="zoneName' + draft.focusZoneIndex + '"]');
+    const target = editorForm.current.querySelector<HTMLElement>(draft.operation === 'baseline'
+      ? '[name="profileValue"], [name="profileCpMode"]' : '[name="effectiveFrom"]');
     editorForm.current.scrollIntoView({ block: 'nearest' });
     target?.focus({ preventScroll: true });
-  }, [draft?.kind, draft?.id, draft?.operation, draft?.focusZoneIndex]);
+  }, [draft?.kind, draft?.id, draft?.operation]);
 
   function save(candidate: AthleteProfile) {
     onSave(candidate);
@@ -229,12 +187,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     if (!draft) return;
     setError('');
     try {
-      if (draft.operation === 'zone-global') {
-        if (!isZones(draft.kind)) throw new Error('Invalid zone configuration type');
-        save(saveGlobalZoneConfiguration(profile, draft.kind, draft.zones, draft.expectedKey));
-        setDraft(null);
-        return;
-      }
       if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
         ? 'Choose a new effective-from date on or after the existing version start.'
         : 'Enter a valid effective-from date.');
@@ -242,15 +194,12 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         throw new Error('New effective start must be earlier than the next version.');
       }
       const optionalBaseline = draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind);
-      if (isZones(draft.kind)) {
-        const problem = zoneDefinitionError(draft.kind, draft.zones);
-        if (problem) throw new Error(problem);
-      } else if (draft.kind !== 'cpMode' &&
+      if (draft.kind !== 'cpMode' &&
         !(optionalBaseline && !draft.numberValue.trim()) &&
         (!draft.numberValue.trim() || !Number.isFinite(Number(draft.numberValue)) || Number(draft.numberValue) <= 0)) {
         throw new Error(labels[draft.kind][0] + ': enter a positive numeric value.');
       }
-      const value = isZones(draft.kind) ? draft.zones : draft.kind === 'cpMode'
+      const value = draft.kind === 'cpMode'
         ? draft.mode : (draft.numberValue.trim() ? Number(draft.numberValue) : null);
       if (draft.operation === 'baseline') {
         save(correctProfileBaseline(profile, draft.kind, value, draft.expectedKey, defaults));
@@ -273,12 +222,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save athlete record');
     }
-  }
-
-  function updateZone(index: number, update: Partial<ZoneDefinition>) {
-    setDraft(prev => prev && ({
-      ...prev, zones: prev.zones.map((z, i) => i === index ? { ...z, ...update } : z),
-    }));
   }
 
   return (
@@ -348,11 +291,9 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
 
       {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
-        <h3 className="font-bold">{draft.operation === 'zone-global' ? 'Edit global configuration: ' : draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
+        <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
         <p className="text-xs text-app-muted">
-          {draft.operation === 'zone-global'
-            ? 'These percentage ranges apply to all activities. Absolute thresholds use each activity’s effective CP or maximum heart rate. Changed zone calculations may require refresh.'
-            : draft.operation === 'baseline'
+          {draft.operation === 'baseline'
             ? 'Corrects the fallback value only, retaining version 0 and derived baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
             : draft.operation === 'correct'
             ? 'Parameter History: correction updates the selected record without changing its version number. It does not create a new effective version.'
@@ -360,7 +301,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
               ? 'Choose an effective date on or after the existing start, within the selected interval. Saving retains the previous value, closes its interval on that date and creates the next version. A same-day change retains the previous version with identical start and end dates.'
               : 'Saving creates a dated record with the next version number for this parameter.'}
         </p>
-        {draft.operation !== 'zone-global' && <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-sm">Effective from (inclusive)
             <input required name="effectiveFrom" type="date" readOnly={draft.operation === 'baseline'} className={fieldClass} value={draft.from}
               onChange={e => setDraft({ ...draft, from: e.target.value })} />
@@ -370,31 +311,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
               aria-describedby="profile-end-help" />
           </label>
           <p id="profile-end-help" className="text-xs text-app-muted sm:col-span-2">End dates are determined by the next version. The final version is open.</p>
-        </div>}
-        {isZones(draft.kind) ? (
-          <div className="space-y-3">
-            <p className="text-xs text-app-muted">Edit lower boundaries; the preceding upper boundary follows automatically. Upper boundaries are read-only. Zone 1 starts at 0%. The final zone is unbounded.</p>
-            {draft.zones.map((zone, index) => (
-              <div key={index} className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded border border-app-border p-2">
-                <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>
-                <label className="text-xs">Lower boundary %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" readOnly={index === 0} value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => {
-                  const lower = e.target.valueAsNumber;
-                  setDraft(prev => prev && ({ ...prev, zones: updateZoneLowerBoundary(prev.zones, index, lower) }));
-                }} /></label>
-                <label className="text-xs">Upper boundary % (derived)<input readOnly className={fieldClass + ' opacity-70'} name={'zoneMax' + index} value={Number.isFinite(zone.percentMax) ? (zone.percentMax === 999 ? '∞' : String(zone.percentMax)) : ''} /></label>
-                <label className="text-xs">Colour<input className={fieldClass} name={'zoneColour' + index} type="color" value={zone.color} onChange={e => updateZone(index, { color: e.target.value })} /></label>
-                {draft.operation === 'zone-global' && <button type="button" disabled={draft.zones.length <= 1} className={buttonClass + ' disabled:opacity-50'} onClick={() => {
-                  try { setDraft({ ...draft, zones: removeZone(draft.zones, index) }); setError(''); }
-                  catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove zone'); }
-                }}>Remove zone</button>}
-              </div>
-            ))}
-            {draft.operation === 'zone-global' && <button type="button" className={buttonClass} onClick={() => {
-              try { setDraft({ ...draft, zones: appendZone(draft.zones, draft.kind === 'hrZoneDefinitions' ? 'hrZoneDefinitions' : 'powerZoneDefinitions') }); setError(''); }
-              catch (err) { setError(err instanceof Error ? err.message : 'Unable to add zone'); }
-            }}>Add zone</button>}
-          </div>
-        ) : draft.kind === 'cpMode' ? (
+        </div>
+        {draft.kind === 'cpMode' ? (
           <label className="text-sm">Analysis mode
             <select name="profileCpMode" className={fieldClass} value={draft.mode}
               onChange={e => setDraft({ ...draft, mode: e.target.value === 'manual' ? 'manual' : 'estimated' })}>
@@ -409,7 +327,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         )}
         {error && <p ref={recordError} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Record not saved: {error}</p>}
         <div className="flex gap-2">
-          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'zone-global' ? 'Save zone configuration' : draft.operation === 'correct' || draft.operation === 'baseline' ? 'Save correction' : 'Save new version'}</button>
+          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'correct' || draft.operation === 'baseline' ? 'Save correction' : 'Save new version'}</button>
           <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>
         </div>
       </form>}

@@ -6,7 +6,8 @@ import type { Equipment, ZoneDefinition } from '../../types';
 import type { AthleteProfile } from '../../lib/athleteProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import { AthleteProfileEditor, AthleteConfigurationHistory } from './AthleteProfileEditor';
-import type { ZoneEditRequest, ZoneProfileKind } from './AthleteProfileEditor';
+import { TrainingZoneEditor } from './TrainingZoneEditor';
+import type { GlobalZoneKind } from '../../lib/globalZoneConfiguration';
 import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
 
 type EditTab = 'general' | 'zones' | 'equipment';
@@ -59,8 +60,8 @@ function Value({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function AthletePage(p: AthletePageProps) {
-  const [zoneEditRequest, setZoneEditRequest] = useState<ZoneEditRequest | null>(null);
-  const consumeZoneEdit = useCallback(() => setZoneEditRequest(null), []);
+  const [zoneEditRequest, setZoneEditRequest] = useState<{ kind: GlobalZoneKind; index: number } | null>(null);
+  const [zoneNotice, setZoneNotice] = useState('');
   const [historyEditRequest, setHistoryEditRequest] = useState<HistoryEditRequest | null>(null);
   const consumeHistoryEdit = useCallback(() => setHistoryEditRequest(null), []);
   function editHistoryRecord(request: HistoryEditRequest) {
@@ -68,15 +69,14 @@ export function AthletePage(p: AthletePageProps) {
     setZoneEditRequest(null);
     setHistoryEditRequest(request);
   }
-  function editZone(kind: ZoneProfileKind, index: number) {
-    p.physiology.setExpanded(true);
-    setHistoryEditRequest(null);
+  function editZone(kind: GlobalZoneKind, index: number) {
+    setZoneNotice('');
     setZoneEditRequest({ kind, index });
   }
   return (
     <div className="space-y-6">
       <SettingPanel title="Athlete configuration" icon={UserRound} panel={p.physiology} tab="general">
-        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
+        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
       </SettingPanel>
       <SettingPanel title="Training Zone Configuration" icon={ChartBar} panel={p.zones} tab="zones">
         <p className="text-xs text-app-muted mb-3">Global percentage ranges apply to every activity using its effective CP or maximum heart rate.</p>
@@ -115,6 +115,9 @@ export function AthletePage(p: AthletePageProps) {
             </div>
           ))}
         </div>
+        {zoneNotice && <p role="status" className="text-sm text-app-muted mt-3">{zoneNotice}</p>}
+        {zoneEditRequest && <TrainingZoneEditor key={zoneEditRequest.kind + ':' + zoneEditRequest.index} profile={p.profile} kind={zoneEditRequest.kind} index={zoneEditRequest.index}
+          onSave={candidate => { p.onSaveProfile(candidate); setZoneNotice('Zone configuration saved. Affected calculations are checked against the new policy.'); }} onClose={() => setZoneEditRequest(null)} />}
       </SettingPanel>
       <SettingPanel title="Parameter History" icon={History} panel={p.configurationHistory} tab="general">
         <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} onSaveProfile={p.onSaveProfile} />
