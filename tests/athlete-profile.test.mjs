@@ -441,7 +441,7 @@ test('deleting the first of several versions extends only baseline coverage', ()
   const next=deleteProfileVersion(p,'a',1);
   assert.equal(baselineEnd(next.records,'cp'),'2025-07-01');
   assert.equal(resolveProfileValue(next,'cp','2025-05-01').value,200);
-  assert.deepEqual(next.records,[p.records[1]]);
+  assert.deepEqual(next.records,[{...p.records[1],version:1}]);
   assert.throws(()=>normaliseProfileTimeline(profile([cp('ancient','1899-12-31',null,220)])),/baseline date/);
 });
 
