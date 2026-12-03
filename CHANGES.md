@@ -87,3 +87,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Separated Configuration history into its own initially collapsed Athlete panel with global expansion integration and shared exact-record editing. Recorded owner zone adjacency acceptance and outstanding qualification gates.
 
 - Replaced configuration history cards with separately sorted Parameter History and Zone History tables, retaining exact-record editing and effective intervals. Recorded owner confirmation of panel controls and zone persistence.
+
+- Added explicit atomic Type 2 effective version transitions for athlete parameters and complete zone sets, distinct from same-interval corrections. History preserves superseded effective values and date boundaries; added transition and UI contract regressions.

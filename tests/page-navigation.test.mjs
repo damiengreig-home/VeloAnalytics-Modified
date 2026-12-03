@@ -158,3 +158,14 @@ test('Configuration history uses two accessible tables with exact requested colu
   assert.match(history, /editAction\(record, type \+ ' zone ' \+ number\)/);
   assert.equal((history.match(/record\.to \?\? 'Open'/g) || []).length, 2);
 });
+
+
+test('Athlete editor distinguishes effective version transitions from corrections', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  assert.match(editor, /New effective version \(retain previous value\)/);
+  assert.match(editor, /Correct \/ close existing interval/);
+  assert.match(editor, /id: isVersion \? crypto\.randomUUID\(\)/);
+  assert.match(editor, /save\(createProfileVersion\(profile, draft\.id, draft\.revision, candidate\)\)/);
+  assert.match(editor, /save\(putProfileRecord\(profile, candidate\)\)/);
+  assert.match(editor, /readOnly=\{draft\.operation === 'version'\}/);
+});

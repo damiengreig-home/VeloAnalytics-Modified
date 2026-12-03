@@ -190,3 +190,53 @@ test('zone history flattens sets by type, numerical zone position and ascending 
   assert.equal(zoneRows.at(-1).zone.percentMax, 999);
   assert.deepEqual(records, before);
 });
+
+
+import { createProfileVersion } from '../src/lib/athleteProfileVersion.ts';
+test('Type 2 transition preserves the original value, closes its interval and inserts a new version', () => {
+  const original = profile([cp('old', '2025-01-01', null, 220), {...cp('hr', '2025-01-01', null, 190), kind:'maxHR'}]);
+  const before = structuredClone(original);
+  const next = createProfileVersion(original, 'old', 1, cp('new', '2025-07-01', null, 245));
+  assert.deepEqual(original, before);
+  assert.deepEqual(next.records.filter(r => r.kind === 'cp'), [
+    cp('old', '2025-01-01', '2025-07-01', 220, 2),
+    cp('new', '2025-07-01', null, 245),
+  ]);
+  assert.equal(resolveProfileValue(next, 'cp', '2025-06-30').value, 220);
+  assert.equal(resolveProfileValue(next, 'cp', '2025-07-01').value, 245);
+  assert.deepEqual(next.records.find(r => r.id === 'hr'), original.records.find(r => r.id === 'hr'));
+});
+test('Type 2 transition within a closed interval preserves the subsequent scheduled version and gap', () => {
+  const original = profile([cp('old', '2025-01-01', '2025-07-01', 220), cp('scheduled', '2025-08-01', null, 260)]);
+  const next = createProfileVersion(original, 'old', 1, cp('new', '2025-04-01', '2025-07-01', 240));
+  assert.equal(resolveProfileValue(next, 'cp', '2025-03-31').value, 220);
+  assert.equal(resolveProfileValue(next, 'cp', '2025-04-01').value, 240);
+  assert.equal(resolveProfileValue(next, 'cp', '2025-07-01').provenance, 'unknown');
+  assert.deepEqual(next.records.find(r => r.id === 'scheduled'), original.records.find(r => r.id === 'scheduled'));
+});
+test('Type 2 transition fails atomically on same-day start, stale revision, wrong identity or invalid successor', () => {
+  const original = profile([cp('old', '2025-01-01', '2025-07-01', 220)]);
+  const before = structuredClone(original);
+  const good = cp('new', '2025-04-01', '2025-07-01', 240);
+  for (const bad of [
+    {...good, from: '2025-01-01'}, {...good, from: '2025-07-01'},
+    {...good, from: '2024-12-31'}, {...good, id: 'old'}, {...good, revision: 2},
+    {...good, to: null}, {...good, kind:'maxHR'}, {...good, value: 0},
+  ]) assert.throws(() => createProfileVersion(original, 'old', 1, bad));
+  assert.throws(() => createProfileVersion(original, 'old', 2, good), /revision conflict/);
+  assert.deepEqual(original, before);
+});
+test('Type 2 zone transitions retain both complete sets and expose each interval as zone history rows', () => {
+  const oldZones = zoneSet(999);
+  const newZones = updateZoneLowerBoundary(oldZones, 1, 65);
+  const record = (id, from, to, value) => ({ id, kind:'powerZoneDefinitions', from, to, value, revision:1, provenance:'configured' });
+  const original = profile([record('old', '2025-01-01', null, oldZones)]);
+  const next = createProfileVersion(original, 'old', 1, record('new', '2025-07-01', null, newZones));
+  const {zoneRows} = configurationHistoryRows(next.records, historyLabels);
+  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.from, r.record.to, r.zone.percentMax]), [
+    ['2025-01-01','2025-07-01',60], ['2025-07-01',null,65],
+  ]);
+  assert.equal(zoneRows.length, 6);
+  assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-06-30').value, oldZones);
+  assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-07-01').value, newZones);
+});
