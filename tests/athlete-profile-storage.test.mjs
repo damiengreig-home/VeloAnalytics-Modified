@@ -155,3 +155,18 @@ test('same-day superseded intervals survive profile persistence and version-2 re
   assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:JSON.parse(JSON.stringify(next))},defaults),next);
   assert.equal(next.records[0].from,next.records[0].to);
 });
+
+
+import { baselineEditKey, correctProfileBaseline } from '../src/lib/athleteProfileHistory.ts';
+test('corrected baseline values persist and round-trip without adding dated records', () => {
+  const initial = loadOrMigrateAthleteProfile(memoryStorage(),defaults);
+  const storage = memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:JSON.stringify(initial)});
+  const original = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  const corrected = correctProfileBaseline(initial,'cp',225,baselineEditKey(initial,'cp'),defaults);
+  writeAthleteProfile(storage,corrected,original);
+  const loaded = readAthleteProfile(storage);
+  assert.deepEqual(loaded,corrected);
+  assert.deepEqual(loaded.records,[]);
+  assert.deepEqual(loaded.fallbacks.cp,{value:225,provenance:'configured_baseline'});
+  assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:loaded},defaults),corrected);
+});

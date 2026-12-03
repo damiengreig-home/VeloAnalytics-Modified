@@ -217,9 +217,9 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     } else {
       const record = profile.records.find(r => r.id === historyEditRequest.recordId);
       if (record && isEditable(record.kind)) {
-      setAsOf(record.from);
-      setError('');
-      setNotice('');
+        setAsOf(record.from);
+        setError('');
+        setNotice('');
         setDraft(makeDraft(record.kind, record.from, record.value, 'correct', record));
       }
     }
@@ -229,7 +229,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   useEffect(() => {
     if (!draft || !editorForm.current) return;
     const target = draft.focusZoneIndex === undefined
-      ? editorForm.current.querySelector<HTMLInputElement>('[name="effectiveFrom"]')
+      ? editorForm.current.querySelector<HTMLElement>(draft.operation === 'baseline'
+          ? '[name="profileValue"], [name="profileCpMode"]' : '[name="effectiveFrom"]')
       : editorForm.current.querySelector<HTMLInputElement>('[name="zoneName' + draft.focusZoneIndex + '"]');
     editorForm.current.scrollIntoView({ block: 'nearest' });
     target?.focus({ preventScroll: true });
@@ -418,7 +419,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
           </label>
         ) : (
           <label className="text-sm">{labels[draft.kind][0]} ({labels[draft.kind][1]})
-            <input required name="profileValue" className={fieldClass} type="number" step="any"
+            <input required={!(draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind))} name="profileValue" className={fieldClass} type="number" step="any"
               value={draft.numberValue} onChange={e => setDraft({ ...draft, numberValue: e.target.value })} />
           </label>
         )}

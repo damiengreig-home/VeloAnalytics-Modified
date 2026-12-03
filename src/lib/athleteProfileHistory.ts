@@ -3,6 +3,7 @@ import type { AthleteProfile, ProfileKind, ProfileRecord } from './athleteProfil
 import { snapshotAtDate } from './athleteCalculationProfile.ts';
 import type { AppliedProfileInputs } from './athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
+import type { ZoneDefinition } from '../types';
 
 export const BASELINE_START = '1900-01-01';
 export const BASELINE_VERSION = 0;
@@ -23,7 +24,6 @@ export function correctProfileBaseline(
     throw new Error('The baseline changed. Reopen it from Configuration History.');
   }
   const current = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
-  if (JSON.stringify(current.value) === JSON.stringify(value)) return validateAthleteProfile(profile);
   const fallbacks = { ...profile.fallbacks };
   if (value === null) {
     if (!['manualCP', 'manualWPrime', 'bodyMassKg'].includes(kind)) {
@@ -33,10 +33,10 @@ export function correctProfileBaseline(
   } else {
     Object.assign(fallbacks, { [kind]: { value, provenance: 'configured_baseline' } });
   }
-  return validateAthleteProfile({ ...profile, fallbacks });
+  const corrected = validateAthleteProfile({ ...profile, fallbacks });
+  // Preserve original provenance and legacy CP source value on a no-op save.
+  return JSON.stringify(current.value) === JSON.stringify(value) ? validateAthleteProfile(profile) : corrected;
 }
-
-import type { ZoneDefinition } from '../types';
 
 type ZoneRecord = ProfileRecord<'powerZoneDefinitions' | 'hrZoneDefinitions'>;
 type ParameterRecord = Exclude<ProfileRecord, ZoneRecord>;

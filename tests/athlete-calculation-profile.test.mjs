@@ -132,6 +132,7 @@ test('baseline optional value and zone corrections preserve dated records and va
   assert.equal(snapshotForActivity(withMass,undefined,defaults).inputs.bodyMassKg.value,75);
   const cleared = correctProfileBaseline(withMass,'bodyMassKg',null,baselineEditKey(withMass,'bodyMassKg'),defaults);
   assert.equal(snapshotForActivity(cleared,undefined,defaults).inputs.bodyMassKg.value,null);
+  assert.throws(()=>correctProfileBaseline(cleared,'bodyMassKg',NaN,baselineEditKey(cleared,'bodyMassKg'),defaults));
   const zones = [{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
   const next = correctProfileBaseline(cleared,'hrZoneDefinitions',zones,baselineEditKey(cleared,'hrZoneDefinitions'),defaults);
   assert.deepEqual(snapshotForActivity(next,undefined,defaults).inputs.hrZoneDefinitions.value,zones);
