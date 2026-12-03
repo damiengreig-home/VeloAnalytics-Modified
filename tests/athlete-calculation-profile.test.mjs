@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
 import { migrateLegacyAthleteProfile } from '../src/lib/athleteProfileStorage.ts';
 import {
-  snapshotForActivity, snapshotForReferenceDate, calculationSettings, profileReferenceDate,
+  snapshotForActivity, snapshotForReferenceDate, calculationSettings, profileReferenceDate, profileInputsMatch,
 } from '../src/lib/athleteCalculationProfile.ts';
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
 const defaults = { cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55,
@@ -54,4 +54,13 @@ test('current reference date uses configured timezone, else explicit UTC', () =>
   const now = new Date('2025-06-30T16:30:00Z');
   assert.equal(profileReferenceDate(emptyAthleteProfile(), now), '2025-06-30');
   assert.equal(profileReferenceDate({ ...emptyAthleteProfile(), fallbackTimeZone: 'Australia/Perth' }, now), '2025-07-01');
+});
+
+test('closing an open interval does not invalidate an unchanged earlier result', () => {
+  let p = putProfileRecord(emptyAthleteProfile(), cp('early', '2025-01-01', null, 220));
+  const original = snapshotForActivity(p, manualDate('2025-06-30'), defaults);
+  p = putProfileRecord(p, cp('early', '2025-01-01', '2025-07-01', 220, 2));
+  p = putProfileRecord(p, cp('late', '2025-07-01', null, 240));
+  assert.ok(profileInputsMatch(original, snapshotForActivity(p, manualDate('2025-06-30'), defaults)));
+  assert.ok(!profileInputsMatch(original, snapshotForActivity(p, manualDate('2025-07-01'), defaults)));
 });

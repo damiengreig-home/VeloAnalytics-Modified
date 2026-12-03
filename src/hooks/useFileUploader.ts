@@ -462,7 +462,7 @@ export const useFileUploader = (
           setSummary(summary);
           setData(points);
           setCpWPrime(cpWPrimeResult);
-          setEstimatedCp(cpWPrimeResult?.cp ? Math.round(cpWPrimeResult.cp) : null);
+          setEstimatedCp(summary.powerModel?.estimated.cp ?? null);
           setIsEditingName(false);
           setEditedName('');
           setOriginalFile(file);

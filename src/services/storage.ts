@@ -24,23 +24,17 @@ export async function openDB(): Promise<IDBDatabase> {
 }
 
 export async function saveActivityData(id: string, data: any): Promise<void> {
+  const db = await openDB();
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.put({ id, data });
-
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error || new Error('Activity transaction aborted'));
+      transaction.onerror = () => reject(transaction.error || new Error('Activity transaction failed'));
+      transaction.objectStore(STORE_NAME).put({ id, data });
     });
-  } catch (err) {
-    console.warn(`[IndexedDB] Could not save activity data for ${id}:`, err);
+  } finally {
+    db.close();
   }
 }
 

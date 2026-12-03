@@ -5,9 +5,15 @@ import type { AthleteProfile } from '../lib/athleteProfile';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
 import { calculationSettings, profileReferenceDate, snapshotForActivity, snapshotForReferenceDate } from '../lib/athleteCalculationProfile';
 
+export class AthleteProfileStartupError extends Error {
+  constructor() { super('Local athlete profile could not be validated or migrated'); this.name = 'AthleteProfileStartupError'; }
+}
+
 export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, weightUnit: 'kg' | 'lbs') {
-  const [athleteProfile, setAthleteProfile] = useState(() =>
-    loadOrMigrateAthleteProfile(localStorage, defaults));
+  const [athleteProfile, setAthleteProfile] = useState(() => {
+    try { return loadOrMigrateAthleteProfile(localStorage, defaults); }
+    catch { throw new AthleteProfileStartupError(); }
+  });
   const profileRef = useRef(athleteProfile);
   const profileRawRef = useRef(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY));
   const commitAthleteProfile = useCallback((candidate: AthleteProfile) => {

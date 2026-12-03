@@ -89,12 +89,11 @@ test('Activity equipment selector has a stable identity, accessible name and foc
   assert.ok(opening[1].split(/\s+/).includes('focus-visible:outline'));
 });
 
-test('Manual W prime configuration uses joules consistently without changing storage', () => {
-  const settings = read('src/components/modals/SettingsModal.tsx');
-  const field = settings.slice(settings.indexOf('id="settings-manual-wprime"'));
-  const control = field.slice(0, field.indexOf('</div>'));
-  assert.match(control, />J<\/span>/);
-  assert.match(control, /setManualWPrime\(e\.target\.value \? parseInt\(e\.target\.value\) : null\)/);
-  assert.match(read('src/components/pages/AthletePage.tsx'), /p\.manualWPrime \+ ' J'/);
+test('Manual W prime configuration uses joules consistently in the canonical editor', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  assert.match(editor, /manualWPrime: \["Manual W' capacity", 'J'\]/);
+  assert.match(editor, /Number\(draft\.numberValue\)/);
   assert.match(read('src/services/metrics.ts'), /DEFAULT_FALLBACK_WPRIME = 15000; \/\/ 15kJ/);
+  assert.doesNotMatch(read('src/App.tsx'), /useDataRecalculator\(/);
+  assert.match(read('src/App.tsx'), /summary && activityProfileCurrent \?/);
 });

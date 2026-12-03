@@ -528,6 +528,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       });
     } catch (e) {
       console.error('Failed to save activity data to IndexedDB:', e);
+      throw new Error('Activity storage failed; catalogue was not updated');
     }
 
     if (options?.debounceCommit) {
@@ -562,7 +563,6 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     items: Array<{ summary: ActivitySummary; data: CyclingDataPoint[]; file?: File }>
   ): Promise<string[]> => {
     if (!items || items.length === 0) return [];
-    const ids: string[] = [];
     const batchEntries: Array<{
       id: string;
       sig: string;
@@ -601,7 +601,6 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       const existingId = workingSigs.get(targetSig);
       const id = existingId || `${dateStr}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       workingSigs.set(targetSig, id);
-      ids.push(id);
 
       const newActivity: HistoricalActivity = {
         id,
@@ -658,18 +657,20 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       });
     }
 
-    await Promise.all(
-      batchEntries.map(entry =>
-        saveActivityData(entry.id, entry.storagePayload).catch(e =>
-          console.error('Failed to save batch activity data to IndexedDB:', e)
-        )
-      )
-    );
+    const committedEntries: typeof batchEntries = [];
+    for (const entry of batchEntries) {
+      try {
+        await saveActivityData(entry.id, entry.storagePayload);
+        committedEntries.push(entry);
+      } catch (e) {
+        console.error('Failed to save batch activity data to IndexedDB:', e);
+      }
+    }
 
-    if (batchEntries.length > 0) {
+    if (committedEntries.length > 0) {
       setHistory(prev => {
         const updated = [...prev];
-        for (const entry of batchEntries) {
+        for (const entry of committedEntries) {
           const existingIdx = updated.findIndex(
             h => h.id === entry.id || getActivitySignature(h) === entry.sig
           );
@@ -683,7 +684,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       });
     }
 
-    return ids;
+    return committedEntries.map(entry => entry.id);
   }, [settings.activeBikeId]);
 
   const loadGenerationRef = useRef(0);
@@ -708,7 +709,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         id,
         date: formatLocalDate(summaryDate),
         profileStartEvidence: stored.fullSummary.profileStartEvidence,
-        profileInputIdentity: stored.fullSummary.profileSnapshot ? profileSemanticKey(stored.fullSummary.profileSnapshot) : undefined,
+        profileInputIdentity: undefined, // Requalify the hydrated receipt before publishing identity.
         name: stored.fullSummary.name,
         bikeId: settings.activeBikeId,
         bikeScore: stored.fullSummary.bikeScore || 0,
@@ -910,6 +911,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       });
     } catch (e) {
       console.error('Failed to persist manual activity:', e);
+      throw new Error('Manual activity storage failed; catalogue was not updated');
     }
 
     setHistory(prev => [...prev, entry]);
