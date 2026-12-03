@@ -105,3 +105,18 @@ test('legacy config and versioned config profile restore validate without mutati
   assert.throws(() => profileFromConfigBundle({ schemaVersion: 2, athleteProfile: null }, defaults));
   assert.throws(() => profileFromConfigBundle({ schemaVersion: 1, cp: '250' }, defaults));
 });
+
+
+test('legacy zone gaps and overlaps are retained without treating them as validated dated sets', () => {
+  const zones = [
+    { name: 'First', percentMin: 0, percentMax: 65, color: '#94a3b8' },
+    { name: 'Second', percentMin: 60, percentMax: 80, color: '#22c55e' },
+    { name: 'Third', percentMin: 90, percentMax: 100, color: '#ef4444' },
+  ];
+  const p = migrateLegacyAthleteProfile({ hrZoneDefinitions: zones }, defaults);
+  assert.deepEqual(p.fallbacks.hrZoneDefinitions, { value: zones, provenance: 'legacy' });
+  assert.throws(() => putProfileRecord(p, {
+    id: 'new-zone', revision: 1, kind: 'hrZoneDefinitions', from: '2025-01-01',
+    to: null, value: zones, provenance: 'configured',
+  }));
+});

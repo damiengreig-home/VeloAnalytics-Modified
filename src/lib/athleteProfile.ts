@@ -68,7 +68,7 @@ export function isProfileTimeZone(value: unknown): value is string {
   }
 }
 
-function validValue(kind: ProfileKind, value: unknown): boolean {
+function validValue(kind: ProfileKind, value: unknown, legacy = false): boolean {
   if (kind === 'cpMode') return value === 'manual' || value === 'estimated';
   if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
     if (!Array.isArray(value) || value.length === 0) return false;
@@ -80,8 +80,9 @@ function validValue(kind: ProfileKind, value: unknown): boolean {
         !/^#[0-9a-f]{6}$/i.test(zone.color) ||
         typeof zone.percentMin !== 'number' || typeof zone.percentMax !== 'number' ||
         !Number.isFinite(zone.percentMin) || !Number.isFinite(zone.percentMax) ||
-        zone.percentMin !== previousMax || zone.percentMax <= zone.percentMin ||
-        zone.percentMax > (kind === 'hrZoneDefinitions' ? 100 : 999)) return false;
+        zone.percentMin < 0 || (!legacy && zone.percentMin !== previousMax) ||
+        zone.percentMax <= zone.percentMin ||
+        zone.percentMax > (kind === 'hrZoneDefinitions' && !legacy ? 100 : 999)) return false;
       names.add(zone.name);
       previousMax = zone.percentMax;
     }
@@ -131,7 +132,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
   for (const [kind, fallback] of Object.entries(input.fallbacks)) {
     if (!kinds.includes(kind as ProfileKind) || !object(fallback) ||
       (fallback.provenance !== 'legacy' && fallback.provenance !== 'default') ||
-      !validValue(kind as ProfileKind, fallback.value)) {
+      !validValue(kind as ProfileKind, fallback.value, fallback.provenance === 'legacy')) {
       throw new Error('Invalid athlete profile fallback');
     }
   }

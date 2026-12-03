@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planLegacyConfigRestore, persistConfigRestore } from '../src/lib/configurationRestore.ts';
+
+const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
+const defaults = {
+  cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55,
+  thresholdRunPaceSecPerKm: 270, criticalSwimSpeedSecPer100m: 110,
+  powerZoneDefinitions: zones, hrZoneDefinitions: zones,
+};
+const plan = (input) => planLegacyConfigRestore(input, defaults,
+  { syncActivities: true, apiKey: 'synthetic-old' }, 'synthetic-old', value => value, { cycling: true });
+function storage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    values, getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => { values.set(key, value); },
+    removeItem: key => { values.delete(key); },
+  };
+}
+
+test('restore plans before mutation and preserves absent keys, null overrides and unrelated data', () => {
+  const s = storage({ veloanalytics_manual_cp: '222', unrelated: 'preserved', veloanalytics_cp: '200' });
+  const entries = plan({ schemaVersion: 1, cp: 245, manualCP: null, theme: 'dark' });
+  assert.equal(s.getItem('veloanalytics_cp'), '200');
+  persistConfigRestore(s, entries);
+  assert.equal(s.getItem('veloanalytics_cp'), '245');
+  assert.equal(s.getItem('veloanalytics_manual_cp'), null);
+  assert.equal(s.getItem('veloanalytics_theme'), 'dark');
+  assert.equal(s.getItem('unrelated'), 'preserved');
+});
+
+test('malformed and unsupported profile bundles fail before any storage action', () => {
+  for (const input of [
+    { schemaVersion: 1, cp: 0, theme: 'dark' },
+    { schemaVersion: 1, maxHR: '190' },
+    { schemaVersion: 1, cp: 240, garminApiKey: {} },
+    { schemaVersion: 1, cp: 240, equipment: [] },
+    { schemaVersion: 1, cp: 240, athleteProfile: {} },
+    { schemaVersion: 2, athleteProfile: {} },
+    { schemaVersion: 99, cp: 240 },
+    { schemaVersion: 1 },
+  ]) assert.throws(() => plan(input));
+});
+
+test('full archive restores catalogue and legacy settings without touching original data keys', () => {
+  const s = storage({ original: 'opaque', veloanalytics_history: '[]' });
+  const history = [{ id: 'synthetic', date: '2025-01-01' }];
+  persistConfigRestore(s, plan({ schemaVersion: 1, backupType: 'full_vault_archive', history, cp: 240 }));
+  assert.deepEqual(JSON.parse(s.getItem('veloanalytics_history')), history);
+  assert.equal(s.getItem('original'), 'opaque');
+  assert.equal(s.getItem('veloanalytics_cp'), '240');
+});
+
+test('Garmin precedence and token invalidation are preserved without network access', () => {
+  const s = storage({ veloanalytics_garmin_api_key: 'synthetic-old', veloanalytics_garmin_cached_token: 'opaque' });
+  persistConfigRestore(s, plan({ schemaVersion: 1, garminApiKey: 'synthetic-top', garminSettings: { apiKey: ' synthetic-new ', syncHrv: false } }));
+  assert.equal(s.getItem('veloanalytics_garmin_api_key'), 'synthetic-new');
+  assert.equal(s.getItem('veloanalytics_garmin_cached_token'), null);
+  assert.deepEqual(JSON.parse(s.getItem('veloanalytics_garmin_settings')), {
+    syncActivities: true, apiKey: 'synthetic-new', syncHrv: false,
+  });
+});
+
+test('a failed write rolls back touched keys and does not expose imported values', () => {
+  const s = storage({ veloanalytics_cp: '200', veloanalytics_theme: 'light' });
+  const originalWrite = s.setItem;
+  s.setItem = (key, value) => {
+    if (key === 'veloanalytics_theme' && value === 'dark') throw new Error('synthetic-private-value');
+    originalWrite(key, value);
+  };
+  assert.throws(() => persistConfigRestore(s, plan({ schemaVersion: 1, cp: 245, theme: 'dark' })), /prior values retained/);
+  assert.equal(s.getItem('veloanalytics_cp'), '200');
+  assert.equal(s.getItem('veloanalytics_theme'), 'light');
+});
+
+test('verification failures roll back and failed rollback is distinguished', () => {
+  const s = storage({ veloanalytics_cp: '200' });
+  const originalWrite = s.setItem;
+  s.setItem = (key, value) => {
+    if (key === 'veloanalytics_theme') return;
+    originalWrite(key, value);
+  };
+  assert.throws(() => persistConfigRestore(s, plan({ schemaVersion: 1, cp: 245, theme: 'dark' })), /prior values retained/);
+  assert.equal(s.getItem('veloanalytics_cp'), '200');
+  s.setItem = (key, value) => {
+    if (key === 'veloanalytics_theme' || (key === 'veloanalytics_cp' && value === '200')) return;
+    originalWrite(key, value);
+  };
+  assert.throws(() => persistConfigRestore(s, plan({ schemaVersion: 1, cp: 245, theme: 'dark' })), /rollback could not be verified/);
+});

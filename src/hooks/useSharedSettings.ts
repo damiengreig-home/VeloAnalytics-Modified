@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { planLegacyConfigRestore, persistConfigRestore } from '../lib/configurationRestore';
 import {
   ZoneDefinition,
   RidingPosition,
@@ -30,9 +31,7 @@ import {
 import { downloadActivityFit } from '../services/garmin/garminActivities';
 import { 
   getGarminApiKey, 
-  setGarminApiKey, 
-  getGarminSettings, 
-  saveGarminSettings 
+  getGarminSettings
 } from '../services/garmin/garminAuth';
 import {
   CLOUD_SENIOR_COACH_PROMPT,
@@ -598,49 +597,27 @@ export function useSharedSettings() {
    */
   const importSettings = (json: string) => {
     try {
-      const config = JSON.parse(json);
-      
-      if (config.cp !== undefined) setCP(config.cp);
-      if (config.autoUpdateCP !== undefined) setAutoUpdateCP(config.autoUpdateCP);
-      if (config.manualCP !== undefined) setManualCP(config.manualCP);
-      if (config.manualWPrime !== undefined) setManualWPrime(config.manualWPrime);
-      if (config.userWeight !== undefined) setUserWeight(config.userWeight);
-      if (config.weightUnit !== undefined) setWeightUnit(config.weightUnit);
-      if (config.enableVirtualPower !== undefined) setEnableVirtualPower(config.enableVirtualPower);
-      if (config.equipment !== undefined) setEquipment(config.equipment);
-      if (config.activeBikeId !== undefined) setActiveBikeId(config.activeBikeId);
-      if (config.maxHR !== undefined) setMaxHR(config.maxHR);
-      if (config.theme !== undefined) setTheme(config.theme);
-      if (config.smoothingWindow !== undefined) setSmoothingWindow(config.smoothingWindow);
-      if (config.cpMode !== undefined) setCpMode(config.cpMode);
-      if (config.powerZoneDefinitions !== undefined) setPowerZoneDefinitions(config.powerZoneDefinitions);
-      if (config.hrZoneDefinitions !== undefined) setHrZoneDefinitions(config.hrZoneDefinitions);
-      if (config.aiSettings !== undefined) setAiSettings(normalizeAiSettings(config.aiSettings));
-      if (config.sleepHistory !== undefined) setSleepHistory(config.sleepHistory);
-      if (config.hrvHistory !== undefined) setHrvHistory(config.hrvHistory);
-      if (config.pmcIncludedSports !== undefined) setPmcIncludedSports({ ...DEFAULT_PMC_INCLUDED_SPORTS, ...config.pmcIncludedSports });
-      if (config.multisportThresholds !== undefined) setMultisportThresholds({ ...DEFAULT_MULTISPORT_THRESHOLDS, ...config.multisportThresholds });
-      if (config.strengthTemplates !== undefined) setStrengthTemplates(config.strengthTemplates);
-      
-      // Restore Garmin Connect API Key and sync preferences
-      if (config.garminApiKey !== undefined) {
-        setGarminApiKey(config.garminApiKey);
-      }
-      if (config.garminSettings !== undefined) {
-        saveGarminSettings(config.garminSettings);
-      }
-      
-      // Full data restoration (if provided in Full Vault Archive)
-      if (config.history) localStorage.setItem('veloanalytics_history', JSON.stringify(config.history));
-      if (config.metrics) localStorage.setItem('veloanalytics_metrics_snapshots', JSON.stringify(config.metrics));
-      
-      // Reload page to ensure all hooks/states across the app pick up the new localStorage contents
-      window.location.reload();
-      return true;
-    } catch (e) {
-      console.error('Import failed:', e);
+      const entries = planLegacyConfigRestore(
+        JSON.parse(json),
+        {
+          cp: 250, maxHR: 190, cpMode: 'estimated',
+          powerZoneDefinitions: DEFAULT_POWER_ZONES,
+          hrZoneDefinitions: DEFAULT_HR_ZONES,
+          ...DEFAULT_MULTISPORT_THRESHOLDS,
+        },
+        { ...getGarminSettings() }, getGarminApiKey(),
+        normalizeAiSettings, DEFAULT_PMC_INCLUDED_SPORTS,
+      );
+      persistConfigRestore(localStorage, entries);
+    } catch {
+      // Imported content can include secrets. Do not print it or parser errors.
+      console.error('Configuration restore failed. Reload was not initiated; verify local settings.');
       return false;
     }
+
+    // All touched localStorage values have been synchronously read back.
+    window.location.reload();
+    return true;
   };
 
   // Sync to localStorage

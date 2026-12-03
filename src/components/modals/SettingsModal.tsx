@@ -1516,7 +1516,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           )}
                         >
                           {importStatus === 'success' ? 'Settings Imported!' :
-                           importStatus === 'error' ? 'Invalid File Format' :
+                           importStatus === 'error' ? 'Restore failed; verify local settings' :
                            'Select Config File'}
                         </button>
                       </div>
