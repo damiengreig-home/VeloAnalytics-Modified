@@ -9,12 +9,15 @@ import {
 } from '../types';
 import {
   saveActivityData,
+  commitActivityProfileRefresh,
   getActivityData,
   deleteActivityData,
   ensureActivityFilename,
   reconstructStoredFile,
 } from '../services/storage';
-import { processActivityData, ProcessingContext } from '../services/activityProcessor';
+import { refreshProfileMetrics } from '../services/profileRecalculation';
+import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculationProfile';
+import { PROFILE_DEFAULTS } from './useSharedSettings';
 import { calculateAerobicDecoupling } from '../services/metrics';
 import { formatLocalDate, getActivitySignature } from '../lib/utils';
 import { DEFAULT_PMC_INCLUDED_SPORTS, normalizeStressSource } from '../services/sportUtils';
@@ -100,7 +103,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   const [originalFile, setOriginalFile] = useState<File | null>(null);
   const [currentActivityId, setCurrentActivityId] = useState<string | null>(null);
   
-  const [pmcData, setPmcData] = useState<PMCDataPoint[]>([]);
+  const [pmcResult, setPmcResult] = useState<{ key: string; data: PMCDataPoint[] } | null>(null);
+  const [profileRefreshIssue, setProfileRefreshIssue] = useState<{ id: string; message: string } | null>(null);
   const [isCalculatingPmc, setIsCalculatingPmc] = useState(false);
   const [pmcDateRange, setPmcDateRange] = useState<'all' | '1year' | '6months' | '3months' | '6weeks'>('all');
   const [pmcFocus, setPmcFocus] = useState<string | null>(null);
@@ -119,67 +123,59 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     return sport === pmcSportFilter;
   }, [pmcSportFilter, settings.pmcIncludedSports]);
 
+  const staleProfileActivityIds = useMemo(() => new Set(history.filter(h =>
+    h.profileInputIdentity !== profileSemanticKey(settings.resolveActivityProfile(h.profileStartEvidence))
+  ).map(h => h.id)), [history, settings.athleteProfile, settings.resolveActivityProfile]);
+  const scopedLoadHistory = useMemo(() => history.filter(isActivityInLoadScope), [history, isActivityInLoadScope]);
+  // Do not present a partial stress history as complete.
+  const loadAnalyticsBlocked = scopedLoadHistory.some(h => staleProfileActivityIds.has(h.id));
+  const pmcInputs = useMemo(() => loadAnalyticsBlocked ? [] : [...scopedLoadHistory]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(h => ({
+      date: h.date,
+      bikeScore: Number.isFinite(h.bikeScore) ? h.bikeScore : 0,
+      relativeIntensity: Number.isFinite(h.relativeIntensity) ? h.relativeIntensity
+        : (h.xPower && h.cp && h.cp > 0 ? Number((h.xPower / h.cp).toFixed(2)) : undefined),
+    })), [scopedLoadHistory, loadAnalyticsBlocked]);
+  const pmcKey = JSON.stringify([pmcDateRange, pmcInputs]);
+  const pmcData = !loadAnalyticsBlocked && pmcResult?.key === pmcKey ? pmcResult.data : [];
+
   // Sync history to localStorage (stripped version)
   useEffect(() => {
     try {
-      const strippedHistory = history.map(({ fullSummary, fullData, originalFile, ...rest }) => rest);
+      const strippedHistory = history.map(({ fullSummary, fullData, originalFile, profileSnapshot, powerModel, powerProcessing, ...rest }) => rest);
       localStorage.setItem('veloanalytics_history', JSON.stringify(strippedHistory));
     } catch (e) {
       console.error('Failed to save history to localStorage:', e);
     }
   }, [history]);
 
-  // PMC Calculation logic
   useEffect(() => {
-    if (history.length === 0) {
-      setPmcData([]);
+    let cancelled = false;
+    if (loadAnalyticsBlocked || pmcInputs.length === 0) {
+      setPmcResult(null);
+      setIsCalculatingPmc(false);
       return;
     }
-
-    const filteredForPmc = history.filter(isActivityInLoadScope);
-    if (filteredForPmc.length === 0) {
-      setPmcData([]);
-      return;
-    }
-
     const calculatePmcAsync = async () => {
       setIsCalculatingPmc(true);
       try {
-        const sortedHistory = [...filteredForPmc].sort((a, b) => a.date.localeCompare(b.date));
-        const historyData = sortedHistory.map(h => ({ 
-          date: h.date, 
-          bikeScore: Number.isFinite(h.bikeScore) ? h.bikeScore : 0,
-          relativeIntensity: Number.isFinite(h.relativeIntensity) 
-            ? h.relativeIntensity 
-            : (h.xPower && h.cp && h.cp > 0 ? Number((h.xPower / h.cp).toFixed(2)) : undefined)
-        }));
-        
-        let allData = await workers.calculatePMC(historyData);
-        
+        let allData = await workers.calculatePMC(pmcInputs);
         if (pmcDateRange !== 'all') {
-          const now = new Date();
-          let filterDate: Date | null = null;
-          if (pmcDateRange === '6weeks') filterDate = subDays(now, 42);
-          else if (pmcDateRange === '3months') filterDate = subDays(now, 90);
-          else if (pmcDateRange === '6months') filterDate = subDays(now, 180);
-          else if (pmcDateRange === '1year') filterDate = subDays(now, 365);
-
-          if (filterDate) {
-            const filterStr = formatLocalDate(filterDate);
-            allData = allData.filter(d => d.date >= filterStr);
-          }
+          const days = { '6weeks': 42, '3months': 90, '6months': 180, '1year': 365 }[pmcDateRange];
+          const filterStr = formatLocalDate(subDays(new Date(), days));
+          allData = allData.filter((d: PMCDataPoint) => d.date >= filterStr);
         }
-        
-        setPmcData(allData);
-      } catch (err) {
-        console.error('Failed to calculate PMC in worker:', err);
+        if (!cancelled) setPmcResult({ key: pmcKey, data: allData });
+      } catch {
+        if (!cancelled) setPmcResult(null);
       } finally {
-        setIsCalculatingPmc(false);
+        if (!cancelled) setIsCalculatingPmc(false);
       }
     };
-
     calculatePmcAsync();
-  }, [history, pmcDateRange, isActivityInLoadScope, workers.calculatePMC]);
+    return () => { cancelled = true; };
+  }, [pmcKey, loadAnalyticsBlocked, pmcDateRange, workers.calculatePMC]);
 
   const currentPMC = useMemo(() => {
     if (pmcData.length === 0) return null;
@@ -202,7 +198,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   // Stats and Curves (strictly cycling or native power activities)
   const allTimeBestCurve = useMemo(() => {
     if (history.length === 0) return [];
-    const powerActivities = history.filter(h => (h.sportCategory || 'cycling') === 'cycling' || (h.avgPower || 0) > 0);
+    const powerActivities = history.filter(h => !staleProfileActivityIds.has(h.id) && ((h.sportCategory || 'cycling') === 'cycling' || (h.avgPower || 0) > 0));
     const durations = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600];
     return durations.map(d => {
       let maxPower = 0;
@@ -218,12 +214,12 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       };
       return { duration: d, power: maxPower, label: labelMap[d] || `${d}s` };
     }).filter(p => p.power > 0);
-  }, [history]);
+  }, [history, staleProfileActivityIds]);
 
   const rolling90DayBestCurve = useMemo(() => {
     if (history.length === 0) return [];
     const ninetyDaysAgoStr = formatLocalDate(subDays(new Date(), 90));
-    const recentHistory = history.filter(h => h.date >= ninetyDaysAgoStr && ((h.sportCategory || 'cycling') === 'cycling' || (h.avgPower || 0) > 0));
+    const recentHistory = history.filter(h => !staleProfileActivityIds.has(h.id) && h.date >= ninetyDaysAgoStr && ((h.sportCategory || 'cycling') === 'cycling' || (h.avgPower || 0) > 0));
     
     const durations = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600];
     return durations.map(d => {
@@ -240,7 +236,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       };
       return { duration: d, power: maxPower, label: labelMap[d] || `${d}s` };
     }).filter(p => p.power > 0);
-  }, [history]);
+  }, [history, staleProfileActivityIds]);
 
   const summarizeLoadBucket = (label: string, bucketActivities: HistoricalActivity[]) => {
     const sumSport = (s: SportCategory) =>
@@ -267,6 +263,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   };
 
   const trainingLoadData = useMemo(() => {
+    if (loadAnalyticsBlocked) return [];
     const scoped = history.filter(isActivityInLoadScope);
     if (scoped.length === 0) return [];
     const now = new Date();
@@ -299,7 +296,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       }
     }
     return data;
-  }, [history, trainingLoadRange, isActivityInLoadScope]);
+  }, [history, trainingLoadRange, isActivityInLoadScope, loadAnalyticsBlocked]);
 
   const volumeTrendsData = useMemo(() => {
     const scoped = history.filter(isActivityInLoadScope);
@@ -352,6 +349,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   }, [history, volumeTrendsRange, isActivityInLoadScope]);
 
   const bikeScoreSummaryData = useMemo(() => {
+    if (loadAnalyticsBlocked) return [];
     const scoped = history.filter(isActivityInLoadScope);
     if (scoped.length === 0) return [];
     const sortedHistory = [...scoped].sort((a, b) => a.date.localeCompare(b.date));
@@ -385,7 +383,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       summary[key].bikeScore += score;
     });
     return Object.values(summary).sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [history, bikeScoreSummaryView, isActivityInLoadScope]);
+  }, [history, bikeScoreSummaryView, isActivityInLoadScope, loadAnalyticsBlocked]);
 
   // Handlers
   const pendingActivitiesRef = useRef<HistoricalActivity[]>([]);
@@ -469,6 +467,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       date: dateStr,
       startTime: startDate.toISOString(),
       profileStartEvidence: target.profileStartEvidence,
+      profileInputIdentity: target.profileSnapshot ? profileSemanticKey(target.profileSnapshot) : undefined,
       name: target.name,
       sportCategory: target.sportCategory || 'cycling',
       subSport: target.subSport,
@@ -476,7 +475,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       stressSource: target.stressSource ? normalizeStressSource(target.stressSource) : undefined,
       rpe: target.rpe,
       calories: target.calories,
-      bikeId: (target.sportCategory || 'cycling') === 'cycling' ? settings.activeBikeId : undefined,
+      bikeId: (target.sportCategory || 'cycling') === 'cycling' ? (existingInHistory?.bikeId ?? (existingInPendingIdx >= 0 ? pendingActivitiesRef.current[existingInPendingIdx].bikeId : undefined) ?? settings.activeBikeId) : undefined,
       bikeScore: target.bikeScore || 0,
       duration: target.duration,
       distance: target.distance,
@@ -497,7 +496,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       totalSets: target.strengthSummary?.activeSets,
       totalReps: target.strengthSummary?.totalReps,
       avgSwolf: target.swimSummary?.avgSwolf,
-      cp: settings.cp,
+      cp: target.profileSnapshot?.inputs.cp.value ?? undefined,
       powerCurve: target.powerCurve,
       fullSummary: target,
       // Keep in-memory history state lightweight (IndexedDB holds fullData & originalFileBytes)
@@ -557,7 +556,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     }
 
     return id;
-  }, [summary, data, originalFile, settings.cp, settings.activeBikeId, flushHistoryBuffer]);
+  }, [summary, data, originalFile, settings.activeBikeId, flushHistoryBuffer]);
 
   const addBatchToHistory = useCallback(async (
     items: Array<{ summary: ActivitySummary; data: CyclingDataPoint[]; file?: File }>
@@ -609,6 +608,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         date: dateStr,
         startTime: startDate.toISOString(),
         profileStartEvidence: target.profileStartEvidence,
+        profileInputIdentity: target.profileSnapshot ? profileSemanticKey(target.profileSnapshot) : undefined,
         name: target.name,
         sportCategory: target.sportCategory || 'cycling',
         subSport: target.subSport,
@@ -616,7 +616,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         stressSource: target.stressSource ? normalizeStressSource(target.stressSource) : undefined,
         rpe: target.rpe,
         calories: target.calories,
-        bikeId: (target.sportCategory || 'cycling') === 'cycling' ? settings.activeBikeId : undefined,
+        bikeId: (target.sportCategory || 'cycling') === 'cycling' ? (historyRef.current.find(h => h.id === id)?.bikeId ?? settings.activeBikeId) : undefined,
         bikeScore: target.bikeScore || 0,
         duration: target.duration,
         distance: target.distance,
@@ -637,7 +637,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         totalSets: target.strengthSummary?.activeSets,
         totalReps: target.strengthSummary?.totalReps,
         avgSwolf: target.swimSummary?.avgSwolf,
-        cp: settings.cp,
+        cp: target.profileSnapshot?.inputs.cp.value ?? undefined,
         powerCurve: target.powerCurve,
         fullSummary: target,
         fullData: undefined,
@@ -684,7 +684,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     }
 
     return ids;
-  }, [settings.cp, settings.activeBikeId]);
+  }, [settings.activeBikeId]);
 
   const loadGenerationRef = useRef(0);
   const cancelPendingLoad = useCallback(() => { loadGenerationRef.current++; }, []);
@@ -708,6 +708,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         id,
         date: formatLocalDate(summaryDate),
         profileStartEvidence: stored.fullSummary.profileStartEvidence,
+        profileInputIdentity: stored.fullSummary.profileSnapshot ? profileSemanticKey(stored.fullSummary.profileSnapshot) : undefined,
         name: stored.fullSummary.name,
         bikeId: settings.activeBikeId,
         bikeScore: stored.fullSummary.bikeScore || 0,
@@ -725,7 +726,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         totalAscent: stored.fullSummary.totalAscent,
         work: stored.fullSummary.work,
         aerobicDecoupling: stored.fullSummary.aerobicDecoupling,
-        cp: settings.cp,
+        cp: stored.fullSummary.profileSnapshot?.inputs.cp.value ?? undefined,
         powerCurve: stored.fullSummary.powerCurve,
         fullSummary: stored.fullSummary,
         fullData: undefined,
@@ -736,8 +737,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
 
     if (!activity && !stored) return false;
 
-    let fullSummary = activity?.fullSummary || stored?.fullSummary;
-    let fullData = activity?.fullData || stored?.fullData;
+    let fullSummary = stored?.fullSummary || activity?.fullSummary;
+    let fullData = stored?.fullData || activity?.fullData;
     let originalFileBlob = activity?.originalFile || stored?.originalFile;
     let originalFileName = activity?.originalFileName || stored?.originalFileName;
 
@@ -749,55 +750,54 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         profileStartEvidence: fullSummary!.profileStartEvidence ?? activity?.profileStartEvidence,
         laps: fullSummary!.laps?.map(l => ({ ...l, startTime: new Date(l.startTime) }))
       };
-      const restoredData = fullData.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
+      let restoredData: CyclingDataPoint[] = fullData.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
 
-      let cpWPrimeResult: { cp: number; wPrime: number } | null = null;
-      let readySummary: ActivitySummary = restoredSummary;
-
-      // FAST PATH: If summary was already processed and has metrics/powerCurve or non-cycling stressSource,
-      // hydrate immediately without re-running heavy power curve & W' simulations.
-      const hasPrecomputedMetrics =
-        (Array.isArray(readySummary.powerCurve) && readySummary.powerCurve.length > 0) ||
-        readySummary.stressSource !== undefined ||
-        (readySummary.sportCategory && readySummary.sportCategory !== 'cycling');
-
-      if (!hasPrecomputedMetrics && restoredData.length > 0) {
-        // Fallback only if activity was saved with incomplete summary data
-        const ctx: ProcessingContext = {
-          profileStartEvidence: restoredSummary.profileStartEvidence,
-          cp: settings.cp,
-          maxHR: settings.maxHR,
-          restingHR: settings.multisportThresholds?.restingHR,
-          thresholdRunPaceSecPerKm: settings.multisportThresholds?.thresholdRunPaceSecPerKm,
-          criticalSwimSpeedSecPer100m: settings.multisportThresholds?.criticalSwimSpeedSecPer100m,
-          manualCP: settings.manualCP,
-          manualWPrime: settings.manualWPrime,
-          cpMode: settings.cpMode,
-          userWeight: settings.userWeight,
-          weightUnit: settings.weightUnit,
-          bikeWeight: settings.bikeWeight,
-          enableVirtualPower: settings.enableVirtualPower,
-          ridingPosition: settings.ridingPosition,
-          surfaceType: settings.surfaceType,
-          powerZoneDefinitions: settings.powerZoneDefinitions,
-          hrZoneDefinitions: settings.hrZoneDefinitions,
-          sportCategory: readySummary.sportCategory,
-          subSport: readySummary.subSport,
-          source: readySummary.source,
-          workerCalculatePowerCurve: workers.calculatePowerCurve,
-          workerEstimateCPWPrime: workers.estimateCPWPrime,
-          workerCalculateWPrimeBalance: workers.calculateWPrimeBalance
-        };
-        const processed = await processActivityData(restoredData, restoredSummary.name, ctx, restoredSummary.laps);
-        cpWPrimeResult = processed.cpWPrimeResult;
-        readySummary = processed.summary;
-      } else if (activity.cp && (readySummary.sportCategory || 'cycling') === 'cycling') {
-        cpWPrimeResult = { cp: activity.cp, wPrime: settings.manualWPrime || 20000 };
+      let readySummary: ActivitySummary = { ...restoredSummary, name: activity?.name || restoredSummary.name };
+      const currentProfile = settings.resolveActivityProfile(readySummary.profileStartEvidence);
+      let issue: string | null = null;
+      if (!profileInputsMatch(readySummary.profileSnapshot, currentProfile)) {
+        try {
+          const refreshed = await refreshProfileMetrics(readySummary, restoredData, currentProfile, PROFILE_DEFAULTS, workers.calculateWPrimeBalance);
+          if (loadGenerationRef.current !== generation) return false;
+          if (refreshed.status === 'blocked') {
+            issue = refreshed.reason;
+          } else if (!stored?.fullSummary || !stored?.fullData) {
+            issue = 'The stored cache is unavailable for a verified refresh.';
+          } else {
+            const committed = await commitActivityProfileRefresh(id, {
+              fullSummary: stored.fullSummary, fullData: stored.fullData,
+            }, { fullSummary: refreshed.summary, fullData: refreshed.data }, () =>
+              loadGenerationRef.current === generation &&
+              profileInputsMatch(currentProfile, settings.resolveActivityProfile(readySummary.profileStartEvidence)));
+            if (committed) {
+              readySummary = refreshed.summary;
+              restoredData = refreshed.data;
+            } else {
+              issue = 'The activity or profile changed before refresh could be committed. Reopen the activity.';
+            }
+          }
+        } catch {
+          issue = 'Profile-dependent recalculation or persistence failed. Existing activity data has been retained.';
+        }
       }
-
-      if (readySummary.aerobicDecoupling === undefined && (readySummary.sportCategory || 'cycling') === 'cycling') {
-        readySummary.aerobicDecoupling = calculateAerobicDecoupling(restoredData);
+      const currentAtCompletion = profileInputsMatch(readySummary.profileSnapshot, settings.resolveActivityProfile(readySummary.profileStartEvidence));
+      if (loadGenerationRef.current !== generation) return false;
+      if (currentAtCompletion && readySummary.profileSnapshot) {
+        const identity = profileSemanticKey(readySummary.profileSnapshot);
+        const calculated = readySummary;
+        setHistory(prev => prev.map(h => h.id === id ? {
+          ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
+          cp: calculated.profileSnapshot?.inputs.cp.value ?? undefined,
+          bikeScore: calculated.bikeScore ?? 0, relativeIntensity: calculated.relativeIntensity,
+          stressSource: calculated.stressSource, xPower: calculated.xPower,
+          maxHeartRate: calculated.maxHeartRate, fullSummary: calculated,
+        } : h));
+      } else if (!issue) {
+        issue = 'The profile changed during selection. Reopen the activity to refresh affected results.';
       }
+      const estimate = readySummary.powerModel?.estimated;
+      const cpWPrimeResult = estimate?.cp != null && estimate.wPrime != null
+        ? { cp: estimate.cp, wPrime: estimate.wPrime } : null;
 
       const reconstructedFile = await reconstructStoredFile(
         stored || {
@@ -812,12 +812,13 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       setSummary(readySummary);
       setData(restoredData);
       setCpWPrime(cpWPrimeResult);
-      setEstimatedCp(cpWPrimeResult?.cp ? Math.round(cpWPrimeResult.cp) : (activity.cp ? Math.round(activity.cp) : null));
+      setEstimatedCp(estimate?.cp != null ? Math.round(estimate.cp) : null);
+      setProfileRefreshIssue(issue ? { id, message: issue } : null);
       setOriginalFile(reconstructedFile);
       return true;
     }
     return false;
-  }, [history, settings, workers, processActivityData]);
+  }, [history, settings, workers]);
 
   const removeFromHistory = useCallback(async (id: string) => {
     setHistory(prev => prev.filter(h => h.id !== id));
@@ -877,6 +878,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       date: dateStr,
       startTime: startDate.toISOString(),
       profileStartEvidence: activitySummary.profileStartEvidence,
+      profileInputIdentity: activitySummary.profileSnapshot ? profileSemanticKey(activitySummary.profileSnapshot) : undefined,
+      cp: activitySummary.profileSnapshot?.inputs.cp.value ?? undefined,
       name: activitySummary.name,
       sportCategory: activitySummary.sportCategory || 'strength',
       subSport: activitySummary.subSport,
@@ -935,6 +938,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         ...h,
         name: updatedSummary.name,
         profileStartEvidence: updatedSummary.profileStartEvidence ?? h.profileStartEvidence,
+        profileInputIdentity: updatedSummary.profileSnapshot ? profileSemanticKey(updatedSummary.profileSnapshot) : h.profileInputIdentity,
         bikeScore: updatedSummary.bikeScore ?? h.bikeScore,
         stressSource: updatedSummary.stressSource ? normalizeStressSource(updatedSummary.stressSource) : h.stressSource,
         rpe: updatedSummary.rpe,
@@ -968,7 +972,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     originalFile, setOriginalFile,
     currentActivityId, setCurrentActivityId,
     
-    pmcData, setPmcData,
+    pmcData, staleProfileActivityIds, loadAnalyticsBlocked, profileRefreshIssue,
     isCalculatingPmc,
     pmcDateRange, setPmcDateRange,
     pmcFocus, setPmcFocus,
