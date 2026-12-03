@@ -107,7 +107,7 @@ test('Athlete parameters and current zones use accessible tables with scoped edi
   assert.ok(parameterTable);
   assert.ok(zoneTable);
   const headers = table => [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
-  assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Version', 'Edit']);
+  assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Version']);
   assert.deepEqual(headers(zoneTable), ['Zone number', 'Zone title', 'Zone percent range']);
   assert.match(parameterTable, /begin\(kind, record\)/);
   assert.match(zoneTable, /editZone\(group\.kind, index\)/);
@@ -165,7 +165,7 @@ test('Configuration history uses three accessible tables with exact requested co
   assert.match(history, /onEditRecord\(record \? \{ recordId: record\.id \} : \{ baselineKind: kind, zoneIndex \}\)/);
   assert.match(history, /editAction\(record, kind, parameter\)/);
   assert.match(history, /editAction\(record, kind, group\.title \+ ' zone ' \+ number, number - 1\)/);
-  assert.equal((history.match(/record\?\.to \?\? 'Open'/g) || []).length, 2);
+  assert.equal((history.match(/record \? record\.to : baselineEnd\(visibleRecords, kind\)/g) || []).length, 2);
 });
 
 
@@ -178,7 +178,7 @@ test('Athlete editor fixes version or correction intent by entry point, never by
   assert.match(editor, /prepareProfileEdit\(intent, from, record\)/);
   assert.match(editor, /save\(applyProfileEdit\(profile, draft, candidate\)\)/);
   assert.doesNotMatch(editor, /name="profileChangeType"|suggestedFrom/);
-  assert.match(editor, /readOnly=\{draft\.operation === 'version' \|\| draft\.operation === 'baseline'\}/);
+  assert.match(editor, /name="effectiveTo" type="date" readOnly/);
   assert.match(editor, /draft\.operation === 'correct' \|\| draft\.operation === 'baseline' \? 'Save correction' : 'Save new version'/);
   assert.match(page, />Edit<\/button>/);
 });
@@ -204,4 +204,16 @@ test('configuration history baseline dates and all row edit actions are consiste
   assert.doesNotMatch(history, /\{provenance\}|>Edit \/ close<\/button>/);
   assert.match(editor, /save\(correctProfileBaseline\(profile, draft\.kind, value, draft\.expectedKey, defaults\)\)/);
   assert.match(read('src/lib/athleteProfileHistory.ts'), /BASELINE_START = '1900-01-01'/);
+});
+
+
+test('history supports confirmed dated deletion and derived baseline boundaries', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  const history = editor.slice(editor.indexOf('export function AthleteConfigurationHistory('),editor.indexOf('export function AthleteProfileEditor('));
+  assert.doesNotMatch(history, />Zone History<\/h4>/);
+  assert.match(history, /window\.confirm\(/);
+  assert.match(history, /onSaveProfile\(deleteProfileVersion\(profile, record\.id, record\.revision\)\)/);
+  assert.match(history, /\{record && <> \/ <button/);
+  assert.match(history, /baselineEnd\(visibleRecords, kind\)/);
+  assert.match(editor, /input\.version \?\? 'Not assigned' : BASELINE_VERSION/);
 });

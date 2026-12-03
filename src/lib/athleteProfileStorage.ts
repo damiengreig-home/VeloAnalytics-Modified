@@ -2,6 +2,7 @@ import {
   bodyMassToKg, emptyAthleteProfile, validateAthleteProfile,
 } from './athleteProfile.ts';
 import type { AthleteProfile, ProfileValues } from './athleteProfile.ts';
+import { normaliseProfileTimeline } from './athleteProfileVersion.ts';
 
 export const ATHLETE_PROFILE_STORAGE_KEY = 'veloanalytics_athlete_profile';
 export type ProfileStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -112,7 +113,7 @@ export function readLegacyAthleteConfig(storage: ProfileStorage): Record<string,
 export function readAthleteProfile(storage: ProfileStorage): AthleteProfile | null {
   const raw = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
   if (raw === null) return null;
-  return validateAthleteProfile(JSON.parse(raw));
+  return normaliseProfileTimeline(JSON.parse(raw));
 }
 
 /**
@@ -123,7 +124,7 @@ export function readAthleteProfile(storage: ProfileStorage): AthleteProfile | nu
 export function writeAthleteProfile(
   storage: ProfileStorage, input: unknown, expectedRaw: string | null,
 ): AthleteProfile {
-  const profile = validateAthleteProfile(input);
+  const profile = normaliseProfileTimeline(input);
   const raw = JSON.stringify(profile);
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
     throw new Error('Athlete profile changed before persistence');
@@ -154,6 +155,6 @@ export function profileFromConfigBundle(
 ): AthleteProfile {
   if (!object(input)) throw new Error('Invalid configuration bundle');
   if (input.schemaVersion === 1) return migrateLegacyAthleteProfile(input, defaults);
-  if (input.schemaVersion === 2) return validateAthleteProfile(input.athleteProfile);
+  if (input.schemaVersion === 2) return normaliseProfileTimeline(input.athleteProfile);
   throw new Error('Unsupported configuration bundle schema');
 }

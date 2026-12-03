@@ -7,6 +7,12 @@ import type { ZoneDefinition } from '../types';
 
 export const BASELINE_START = '1900-01-01';
 export const BASELINE_VERSION = 0;
+
+/** The baseline covers dates before the earliest dated version. Its fallback
+ * value is also retained for activities with unknown dates. */
+export function baselineEnd(records: readonly ProfileRecord[], kind: ProfileKind): string | null {
+  return records.filter(r => r.kind === kind).map(r => r.from).sort()[0] ?? null;
+}
 export type HistoryEditRequest = { recordId: string } | { baselineKind: ProfileKind; zoneIndex?: number };
 
 export function baselineEditKey(profile: AthleteProfile, kind: ProfileKind): string {

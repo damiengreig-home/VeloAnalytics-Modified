@@ -117,7 +117,7 @@ export function AthletePage(p: AthletePageProps) {
         </div>
       </SettingPanel>
       <SettingPanel title="Configuration history" icon={History} panel={p.configurationHistory} tab="general">
-        <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} />
+        <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} onSaveProfile={p.onSaveProfile} />
       </SettingPanel>
       <SettingPanel title="Equipment" icon={Bike} panel={p.equipmentPanel} tab="equipment" onEdit={p.onEdit}>
         {p.equipment.length === 0 ? <p className="text-sm text-app-muted">No equipment configured.</p> : (

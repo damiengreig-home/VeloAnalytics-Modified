@@ -141,7 +141,7 @@ test('overlap failure identifies the conflicting intervals without changing the 
 });
 
 
-import { configurationHistoryRows } from '../src/lib/athleteProfileHistory.ts';
+import { configurationHistoryRows, baselineEnd } from '../src/lib/athleteProfileHistory.ts';
 const historyLabels = {
   cp: ['Reference critical power', 'W'],
   bodyMassKg: ['Body mass', 'kg'],
@@ -192,7 +192,7 @@ test('zone history flattens sets by type, numerical zone position and ascending 
 });
 
 
-import { createProfileVersion, prepareProfileEdit, applyProfileEdit } from '../src/lib/athleteProfileVersion.ts';
+import { createProfileVersion, prepareProfileEdit, applyProfileEdit, normaliseProfileTimeline, deleteProfileVersion } from '../src/lib/athleteProfileVersion.ts';
 test('Type 2 transition preserves the original value, closes its interval and inserts a new version', () => {
   const original = profile([cp('old', '2025-01-01', null, 220), {...cp('hr', '2025-01-01', null, 190), kind:'maxHR'}]);
   const before = structuredClone(original);
@@ -379,4 +379,59 @@ test('same-day zone changes retain complete historical sets and only latest set 
     [1,'2025-01-01','2025-01-01',60], [2,'2025-01-01',null,65],
   ]);
   assert.equal(resolveProfileValue(p,'powerZoneDefinitions','2025-01-01').value[0].percentMax,65);
+});
+
+
+test('continuous timeline closes gaps and opens only the final dated version, without modifying input', () => {
+  const p = profile([cp('a','2025-01-01','2025-03-01',220),cp('b','2025-07-01','2025-08-01',250),
+    {...cp('hidden','2025-01-01','2025-03-01',270),kind:'thresholdRunPaceSecPerKm'}]);
+  const before = structuredClone(p);
+  const next = normaliseProfileTimeline(p);
+  assert.deepEqual(next.records.filter(r=>r.kind==='cp').map(r=>[r.id,r.to,r.revision]),[['a','2025-07-01',2],['b',null,2]]);
+  assert.equal(next.records.find(r=>r.id==='hidden').to,'2025-03-01');
+  assert.equal(baselineEnd(next.records,'cp'),'2025-01-01');
+  assert.equal(baselineEnd(next.records,'maxHR'),null);
+  assert.equal(resolveProfileValue(next,'cp','2025-04-01').value,220);
+  assert.deepEqual(normaliseProfileTimeline(next),next);
+  assert.deepEqual(p,before);
+});
+test('deletion reconnects middle and latest versions, preserves numbers and does not reuse deleted versions', () => {
+  let p=profile([cp('a','2025-01-01','2025-04-01',220),cp('b','2025-04-01','2025-07-01',240),cp('c','2025-07-01',null,260)]);
+  p=deleteProfileVersion(p,'b',1);
+  assert.deepEqual(p.records.map(r=>[r.id,r.version,r.to]),[['a',1,'2025-07-01'],['c',3,null]]);
+  p=deleteProfileVersion(p,'c',1);
+  assert.deepEqual(p.records.map(r=>[r.id,r.version,r.to]),[['a',1,null]]);
+  assert.equal(p.versionHighWater.cp,3);
+  assert.equal(resolveProfileValue(p,'cp','2025-08-01').value,220);
+  assert.throws(()=>deleteProfileVersion(p,'a',1),/changed/);
+  const next=createProfileVersion(p,'a',p.records[0].revision,cp('d','2025-09-01',null,275));
+  assert.equal(next.records[1].version,4);
+});
+test('deletion of first/only dated record returns baseline coverage; same-day history remains coherent', () => {
+  let p=profile([cp('a','2025-01-01','2025-01-01',220),cp('b','2025-01-01',null,250)],{cp:{value:200,provenance:'default'}});
+  p=deleteProfileVersion(p,'b',1);
+  assert.equal(p.records[0].to,null);
+  assert.equal(resolveProfileValue(p,'cp','2025-01-01').value,220);
+  p=deleteProfileVersion(p,'a',p.records[0].revision);
+  assert.equal(baselineEnd(p.records,'cp'),null);
+  assert.equal(resolveProfileValue(p,'cp','2025-01-01').value,200);
+  assert.equal(putProfileRecord(p,cp('c','2025-01-01',null,260)).records[0].version,3);
+});
+test('historical start correction updates preceding end and preserves business versions', () => {
+  const p=profile([cp('a','2025-01-01','2025-07-01',220),cp('b','2025-07-01',null,250)]);
+  const plan=prepareProfileEdit('correct','2025-07-01',p.records[1]);
+  const fixed=applyProfileEdit(p,plan,cp('b','2025-06-01',null,255,2));
+  assert.deepEqual(fixed.records.map(r=>[r.id,r.version,r.from,r.to]),[['a',1,'2025-01-01','2025-06-01'],['b',2,'2025-06-01',null]]);
+  assert.throws(()=>applyProfileEdit(p,plan,cp('b','2024-12-01',null,255,2)),/adjacent/);
+  const backdated=applyProfileEdit(p,prepareProfileEdit('new','2024-01-01'),cp('early','2024-01-01',null,200));
+  assert.equal(backdated.records[0].to,'2025-01-01');
+  assert.equal(backdated.records[0].version,3);
+});
+test('zone deletion removes a complete set and does not change other parameter timelines', () => {
+  const z={id:'z1',kind:'powerZoneDefinitions',from:'2025-01-01',to:'2025-07-01',revision:1,provenance:'configured',value:zoneSet(999)};
+  const p=profile([z,{...z,id:'z2',from:'2025-07-01',to:null,value:updateZoneLowerBoundary(z.value,1,65)},cp('cp','2025-01-01',null,250)]);
+  const next=deleteProfileVersion(p,'z2',1);
+  assert.deepEqual(next.records.find(r=>r.id==='cp'),p.records.find(r=>r.id==='cp'));
+  assert.equal(next.records.find(r=>r.id==='z1').to,null);
+  assert.equal(configurationHistoryRows(next.records,historyLabels).zoneRows.length,z.value.length);
 });

@@ -5,9 +5,9 @@ import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalcu
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
-import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
+import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
 import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
-import { prepareProfileEdit, applyProfileEdit } from '../../lib/athleteProfileVersion';
+import { prepareProfileEdit, applyProfileEdit, deleteProfileVersion } from '../../lib/athleteProfileVersion';
 import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
@@ -67,22 +67,38 @@ function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
   return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
 }
 
-export function AthleteConfigurationHistory({ profile, defaults, onEditRecord }: {
+export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, onSaveProfile }: {
   profile: AthleteProfile;
   defaults: LegacyProfileDefaults;
   onEditRecord: (request: HistoryEditRequest) => void;
+  onSaveProfile: (candidate: AthleteProfile) => void;
 }) {
+  const [deleteError, setDeleteError] = useState('');
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
   const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
   const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels, baseline);
+  function removeVersion(record: ProfileRecord) {
+    setDeleteError('');
+    const subject = labels[record.kind as EditableKind][0];
+    if (!window.confirm('Delete ' + subject + ' version ' + record.version + ' (' + record.from +
+      ' to ' + (record.to ?? 'Open') + ')? ' +
+      (isZones(record.kind) ? 'This deletes the complete zone set. ' : '') +
+      'The preceding version or baseline will cover the removed interval. Affected activity calculations may require refresh.')) return;
+    try { onSaveProfile(deleteProfileVersion(profile, record.id, record.revision)); }
+    catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete version'); }
+  }
   const editAction = (record: ProfileRecord | null, kind: ProfileKind, description: string, zoneIndex?: number) => (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
     <button type="button" className={editLinkClass}
       aria-label={'Edit ' + description + ' from ' + (record?.from ?? BASELINE_START) + ', version ' + (record?.version ?? BASELINE_VERSION)}
       onClick={() => onEditRecord(record ? { recordId: record.id } : { baselineKind: kind, zoneIndex })}>Edit</button>
+      {record && <> / <button type="button" className={editLinkClass} aria-label={'Delete ' + description + ' version ' + record.version} onClick={() => removeVersion(record)}>Delete</button></>}
+    </span>
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. This history permits corrections to existing records only, without changing their version numbers. Create new effective versions in Athlete configuration or Training Zone Configuration. Same-day superseded versions have identical start and end dates and are never effective for activity calculations. Baseline version 0 displays 1900-01-01 to Open and applies when no dated version is effective, including unknown activity dates. Editing a baseline corrects its fallback value without creating a dated version.</p>
+      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes a complete dated version and reconnects the previous interval. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
+      {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
         <table aria-label="Parameter History" className="w-full text-left text-sm">
@@ -110,15 +126,13 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord }:
                 </td>
                 <td className="px-3 py-2 tabular-nums">{record?.version ?? BASELINE_VERSION}</td>
                 <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? BASELINE_START}</td>
-                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.to ?? 'Open'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{(record ? record.to : baselineEnd(visibleRecords, kind)) ?? 'Open'}</td>
                 <td className="px-3 py-2 text-right">{editAction(record, kind, parameter)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <h4 className="font-bold">Zone History</h4>
-      <p className="text-xs text-app-muted">Edit opens the complete selected zone set, retaining shared boundaries and validation.</p>
       {([{kind: 'powerZoneDefinitions', title: 'Power Zone History', unit: '% CP'},
         {kind: 'hrZoneDefinitions', title: 'Heart Rate Zone History', unit: '% maximum HR'}] as const).map(group => (
         <div key={group.kind} className="space-y-2">
@@ -150,7 +164,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord }:
                     <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
                     <td className="px-3 py-2 tabular-nums">{record?.version ?? BASELINE_VERSION}</td>
                     <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? BASELINE_START}</td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.to ?? 'Open'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{(record ? record.to : baselineEnd(visibleRecords, kind)) ?? 'Open'}</td>
                     <td className="px-3 py-2 text-right">{editAction(record, kind, group.title + ' zone ' + number, number - 1)}</td>
                   </tr>
                 ))}
@@ -211,7 +225,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         setError('');
         setNotice('');
         setDraft({ ...makeDraft(kind, BASELINE_START, input.value, 'new'),
-          id: null, revision: 0, operation: 'baseline', from: BASELINE_START, to: '',
+          id: null, revision: 0, operation: 'baseline', from: BASELINE_START, to: baselineEnd(profile.records, kind) ?? '',
           expectedKey: baselineEditKey(profile, kind), focusZoneIndex: historyEditRequest.zoneIndex });
       }
     } else {
@@ -257,8 +271,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
         ? 'Choose a new effective-from date on or after the existing version start.'
         : 'Enter a valid effective-from date.');
-      if (draft.to && (!isProfileDate(draft.to) || draft.to < draft.from)) {
-        throw new Error('Effective-to date must be on or after effective-from date.');
+      if (draft.operation === 'version' && draft.to && draft.to <= draft.from) {
+        throw new Error('New effective start must be earlier than the next version.');
       }
       const optionalBaseline = draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind);
       if (isZones(draft.kind)) {
@@ -339,7 +353,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                 <th scope="col" className="px-3 py-2">Parameter</th>
                 <th scope="col" className="px-3 py-2">Value</th>
                 <th scope="col" className="px-3 py-2">Version</th>
-                <th scope="col" className="px-3 py-2 text-right">Edit</th>
+                <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
               </tr>
             </thead>
             <tbody>
@@ -353,7 +367,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                       <div>{displayValue(kind, input.value)}</div>
                       {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
                     </td>
-                    <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : 'Not dated'}</td>
+                    <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : BASELINE_VERSION}</td>
                     <td className="px-3 py-2 text-right">
                       <button type="button" className={editLinkClass} aria-label={'Create new dated ' + labels[kind][0]}
                         onClick={() => begin(kind, record)}>Edit</button>
@@ -370,7 +384,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
         <p className="text-xs text-app-muted">
           {draft.operation === 'baseline'
-            ? 'Corrects the fallback value only, retaining version 0 and fixed baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
+            ? 'Corrects the fallback value only, retaining version 0 and derived baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
             : draft.operation === 'correct'
             ? 'Configuration History: correction updates the selected record without changing its version number. It does not create a new effective version.'
             : draft.operation === 'version'
@@ -382,10 +396,11 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             <input required name="effectiveFrom" type="date" readOnly={draft.operation === 'baseline'} className={fieldClass} value={draft.from}
               onChange={e => setDraft({ ...draft, from: e.target.value })} />
           </label>
-          <label className="text-sm">Effective to (exclusive; blank = open)
-            <input name="effectiveTo" type="date" readOnly={draft.operation === 'version' || draft.operation === 'baseline'} className={fieldClass} value={draft.to}
-              onChange={e => setDraft({ ...draft, to: e.target.value })} />
+          <label className="text-sm">Effective to (derived; blank = open)
+            <input name="effectiveTo" type="date" readOnly className={fieldClass} value={draft.to}
+              aria-describedby="profile-end-help" />
           </label>
+          <p id="profile-end-help" className="text-xs text-app-muted sm:col-span-2">End dates are determined by the next version. The final version is open.</p>
         </div>
         {isZones(draft.kind) ? (
           <div className="space-y-3">

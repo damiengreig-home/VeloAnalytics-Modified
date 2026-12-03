@@ -1,5 +1,5 @@
 import { isProfileDate, putProfileRecord, validateAthleteProfile } from './athleteProfile.ts';
-import type { AthleteProfile, ProfileRecord } from './athleteProfile.ts';
+import type { AthleteProfile, ProfileKind, ProfileRecord } from './athleteProfile.ts';
 
 /** Type 2 effective-date transition: close the selected version, retain its
  * original value, and insert its successor in one validated document.
@@ -68,21 +68,101 @@ export function prepareProfileEdit(
 export function applyProfileEdit(
   profile: AthleteProfile, plan: ProfileEditPlan, candidate: ProfileRecord,
 ): AthleteProfile {
-  const existing = profile.records.find(record => record.id === candidate.id);
+  const current = normaliseProfileTimeline(profile);
+  const existing = current.records.find(record => record.id === candidate.id);
+  if (!isProfileDate(candidate.from) || candidate.from < '1900-01-01') {
+    throw new Error('Effective start must be on or after 1900-01-01.');
+  }
   switch (plan.operation) {
-    case 'correct':
+    case 'correct': {
       if (!plan.id || !existing || candidate.id !== plan.id ||
-          existing.revision !== plan.revision || candidate.revision !== plan.revision + 1) {
+          existing.kind !== candidate.kind || existing.revision !== plan.revision ||
+          candidate.revision !== plan.revision + 1 ||
+          (candidate.version !== undefined && candidate.version !== existing.version)) {
         throw new Error('The selected history record changed. Reopen it from Configuration History.');
       }
-      return putProfileRecord(profile, candidate);
+      if (!continuousKinds.includes(existing.kind)) return putProfileRecord(current, candidate);
+      const ordered = current.records.filter(r => r.kind === existing.kind).sort(timelineOrder);
+      const index = ordered.findIndex(r => r.id === existing.id);
+      const replacement = { ...candidate, version: existing.version, to: existing.to };
+      if ((index > 0 && timelineOrder(ordered[index - 1], replacement) > 0) ||
+          (index + 1 < ordered.length && timelineOrder(replacement, ordered[index + 1]) > 0)) {
+        throw new Error('Start date must remain between adjacent versions. Correct the relevant history record instead.');
+      }
+      const replaced = current.records.map(r => r.id === existing.id ? replacement : r);
+      // The edited record already carries its incremented technical revision.
+      const chained = chainRecords(replaced, existing.kind).map(r =>
+        r.id === existing.id ? { ...r, revision: candidate.revision } : r);
+      return validateAthleteProfile({ ...current,
+        records: [...replaced.filter(r => r.kind !== existing.kind), ...chained] });
+    }
     case 'version':
       if (!plan.id) throw new Error('Select an existing record to create a new version.');
-      return createProfileVersion(profile, plan.id, plan.revision, candidate);
-    case 'add':
-      if (plan.id !== null || existing || candidate.revision !== 1) {
+      return createProfileVersion(current, plan.id, plan.revision, candidate);
+    case 'add': {
+      if (plan.id !== null || existing || candidate.revision !== 1 || candidate.version !== undefined) {
         throw new Error('A new dated record requires a new identity. Use Configuration History for corrections.');
       }
-      return putProfileRecord(profile, candidate);
+      if (!continuousKinds.includes(candidate.kind)) return putProfileRecord(current, candidate);
+      const first = current.records.find(r => r.kind === candidate.kind);
+      if (first && candidate.from >= first.from) {
+        throw new Error('A dated version already exists on that date. Inspect that date and create a new version from its effective record.');
+      }
+      return putProfileRecord(current, { ...candidate, to: first?.from ?? null });
+    }
   }
+}
+
+
+/** Visible athlete configuration types use a continuous SCD timeline.
+ * Hidden multisport thresholds retain their existing interval contract.
+ */
+const continuousKinds: readonly ProfileKind[] = [
+  'cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR',
+  'cpMode', 'powerZoneDefinitions', 'hrZoneDefinitions',
+];
+
+function timelineOrder(a: ProfileRecord, b: ProfileRecord): number {
+  return a.from.localeCompare(b.from) || (a.version ?? Number.MAX_SAFE_INTEGER) -
+    (b.version ?? Number.MAX_SAFE_INTEGER);
+}
+
+function chainRecords(records: readonly ProfileRecord[], kind: ProfileKind): ProfileRecord[] {
+  const ordered = records.filter(r => r.kind === kind).sort(timelineOrder);
+  return ordered.map((record, index) => {
+    const to = ordered[index + 1]?.from ?? null;
+    return record.to === to ? record : { ...record, to, revision: record.revision + 1 };
+  });
+}
+
+/** Validate legacy intervals first, then extend each valid visible interval
+ * to its successor (or open end). Never silently repair corrupt overlaps.
+ */
+export function normaliseProfileTimeline(input: unknown): AthleteProfile {
+  const profile = validateAthleteProfile(input);
+  const records = [
+    ...profile.records.filter(r => !continuousKinds.includes(r.kind)),
+    ...continuousKinds.flatMap(kind => chainRecords(profile.records, kind)),
+  ];
+  return validateAthleteProfile({ ...profile, records });
+}
+
+/** Delete one dated version and reconnect its predecessor to the next start.
+ * The implicit baseline covers dates before the first retained version.
+ * Preserve the allocation high-water mark so deleted versions are not reused.
+ */
+export function deleteProfileVersion(profile: AthleteProfile, id: string, expectedRevision: number): AthleteProfile {
+  const current = normaliseProfileTimeline(profile);
+  const target = current.records.find(r => r.id === id);
+  if (!target || target.revision !== expectedRevision || !continuousKinds.includes(target.kind)) {
+    throw new Error('The selected dated version changed or is unavailable. Reopen Configuration History.');
+  }
+  const highest = Math.max(current.versionHighWater?.[target.kind] ?? 0,
+    ...current.records.filter(r => r.kind === target.kind).map(r => r.version ?? 0));
+  const remaining = current.records.filter(r => r.id !== id);
+  return validateAthleteProfile({
+    ...current,
+    versionHighWater: { ...current.versionHighWater, [target.kind]: highest },
+    records: [...remaining.filter(r => r.kind !== target.kind), ...chainRecords(remaining, target.kind)],
+  });
 }

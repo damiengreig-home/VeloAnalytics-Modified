@@ -139,3 +139,15 @@ test('baseline optional value and zone corrections preserve dated records and va
   assert.deepEqual(next.records,p.records);
   assert.throws(()=>correctProfileBaseline(next,'hrZoneDefinitions',[{...zones[0],percentMax:0}],baselineEditKey(next,'hrZoneDefinitions'),defaults));
 });
+
+
+import { deleteProfileVersion } from '../src/lib/athleteProfileVersion.ts';
+test('deleting a dated version invalidates only affected resolved activity inputs', () => {
+  const p=putProfileRecord(emptyAthleteProfile(),cp('a','2025-01-01',null,250));
+  const next=createProfileVersion(p,'a',1,cp('b','2025-07-01',null,265));
+  const removed=deleteProfileVersion(next,'b',1);
+  for (const [date,match] of [['2025-06-30',true],['2025-07-01',false]]) {
+    const evidence=manualDate(date);
+    assert.equal(profileInputsMatch(snapshotForActivity(next,evidence,defaults),snapshotForActivity(removed,evidence,defaults)),match);
+  }
+});

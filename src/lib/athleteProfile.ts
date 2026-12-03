@@ -38,6 +38,8 @@ export interface AthleteProfile {
   records: ProfileRecord[];
   fallbacks: ProfileFallbacks;
   fallbackTimeZone: string | null;
+  /** Highest allocated business version for kinds with deleted history. */
+  versionHighWater?: Partial<Record<ProfileKind, number>>;
 }
 export type ResolvedValue<K extends ProfileKind> =
   | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; version?: number; sourceActivityId?: string }
@@ -152,6 +154,17 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
   // Explicit versions are immutable and unique within each parameter kind.
   const usedVersions = new Map<ProfileKind, Set<number>>();
   const nextVersions = new Map<ProfileKind, number>();
+  const versionHighWater: Partial<Record<ProfileKind, number>> = {};
+  if (input.versionHighWater !== undefined) {
+    if (!object(input.versionHighWater)) throw new Error('Invalid profile version allocation metadata');
+    for (const [kind, value] of Object.entries(input.versionHighWater)) {
+      if (!kinds.includes(kind as ProfileKind) || typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+        throw new Error('Invalid profile version allocation metadata');
+      }
+      versionHighWater[kind as ProfileKind] = value;
+      nextVersions.set(kind as ProfileKind, value + 1);
+    }
+  }
   for (const record of records) {
     if (record.version === undefined) continue;
     const used = usedVersions.get(record.kind) ?? new Set<number>();
@@ -182,6 +195,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     records,
     fallbacks: structuredClone(input.fallbacks) as ProfileFallbacks,
     fallbackTimeZone: input.fallbackTimeZone as string | null,
+    ...(Object.keys(versionHighWater).length ? { versionHighWater } : {}),
   };
 }
 
