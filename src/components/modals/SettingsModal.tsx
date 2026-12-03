@@ -262,7 +262,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                   <div className="sm:col-span-2 space-y-3">
-                    <p className="text-sm text-app-muted">Physiological parameters and dated training zones are managed on the Athlete page.</p>
+                    <p className="text-sm text-app-muted">Effective-dated physiological parameters and global training zones are managed on the Athlete page.</p>
                     <button type="button" onClick={onOpenAthlete} className="rounded-full border border-app-border px-4 py-2 font-bold text-orange-500">Manage athlete profile</button>
                   </div>
                   <label className="flex items-center gap-2 text-sm">
@@ -432,7 +432,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-12"
               >
-                <p className="text-sm text-app-muted">Power and heart rate zone definitions are effective-dated athlete records.</p>
+                <p className="text-sm text-app-muted">Power and heart rate zone percentage ranges apply globally; each activity uses its effective CP or maximum heart rate.</p>
                 <button type="button" onClick={onOpenAthlete} className="rounded-full border border-app-border px-4 py-2 font-bold text-orange-500">Manage athlete zones</button>
               </motion.div>
             )}

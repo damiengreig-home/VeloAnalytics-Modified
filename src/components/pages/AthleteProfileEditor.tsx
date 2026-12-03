@@ -213,7 +213,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   function save(candidate: AthleteProfile) {
     onSave(candidate);
     setError('');
-    setNotice('Profile saved. Affected activity calculations are checked against the new configuration.');
+    setNotice('Configuration saved. Affected activity calculations are checked against the new configuration.');
   }
 
   function begin(kind: EditableKind, record?: ProfileRecord) {
@@ -390,7 +390,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
               </div>
             ))}
             {draft.operation === 'zone-global' && <button type="button" className={buttonClass} onClick={() => {
-              try { setDraft({ ...draft, zones: appendZone(draft.zones) }); setError(''); }
+              try { setDraft({ ...draft, zones: appendZone(draft.zones, draft.kind === 'hrZoneDefinitions' ? 'hrZoneDefinitions' : 'powerZoneDefinitions') }); setError(''); }
               catch (err) { setError(err instanceof Error ? err.message : 'Unable to add zone'); }
             }}>Add zone</button>}
           </div>

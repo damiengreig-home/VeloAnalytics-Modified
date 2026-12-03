@@ -8,13 +8,14 @@ export function updateZoneLowerBoundary(zones: readonly ZoneDefinition[], index:
 }
 
 /** Split the final interval without changing its terminal boundary. */
-export function appendZone(zones: readonly ZoneDefinition[]): ZoneDefinition[] {
+export function appendZone(zones: readonly ZoneDefinition[], kind: 'powerZoneDefinitions' | 'hrZoneDefinitions' = 'powerZoneDefinitions'): ZoneDefinition[] {
   const last = zones.at(-1);
   if (!last) throw new Error('At least one zone is required.');
   const min = last.percentMin;
   const max = last.percentMax;
-  const boundary = max === 999 && min + 10 < max ? min + 10 : min + (max - min) / 2;
-  if (!Number.isFinite(boundary) || boundary <= min || boundary >= max) {
+  const limit = kind === 'hrZoneDefinitions' && max === 999 ? 100 : max;
+  const boundary = max === 999 && kind === 'powerZoneDefinitions' && min + 10 < max ? min + 10 : min + (limit - min) / 2;
+  if (!Number.isFinite(boundary) || boundary <= min || boundary >= limit) {
     throw new Error('The final zone must have a valid range before it can be split.');
   }
   const names = new Set(zones.map(z => z.name));

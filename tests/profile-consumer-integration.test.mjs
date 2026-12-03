@@ -4,6 +4,7 @@ import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile
 import { snapshotForActivity, calculationSettings } from '../src/lib/athleteCalculationProfile.ts';
 import { processActivityData } from '../src/services/activityProcessor.ts';
 import { refreshProfileMetrics } from '../src/services/profileRecalculation.ts';
+import { withGlobalZoneConfiguration } from '../src/lib/globalZoneConfiguration.ts';
 
 const zones = [
   { name: 'Z1', percentMin: 0, percentMax: 80, color: '#94a3b8' },
@@ -17,6 +18,7 @@ for (const [kind, first, second] of [['cp', 200, 300], ['maxHR', 180, 200]]) {
   profile = putProfileRecord(profile, { id: kind+'-a', kind, from:'2025-01-01', to:'2025-07-01', value:first, revision:1, provenance:'configured' });
   profile = putProfileRecord(profile, { id: kind+'-b', kind, from:'2025-07-01', to:null, value:second, revision:1, provenance:'configured' });
 }
+profile=withGlobalZoneConfiguration(profile,defaults,'2025-07-01');
 const points = date => Array.from({length:61}, (_, i) => ({
   timestamp: new Date(Date.parse(date+'T00:00:00Z') + i*1000), power:180, heartRate:150,
   speed:36, distance:i*10, altitude:10, cadence:90,

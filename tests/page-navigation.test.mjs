@@ -111,13 +111,13 @@ test('Athlete parameters and current zones use accessible tables with scoped edi
   assert.deepEqual(headers(zoneTable), ['Zone number', 'Zone title', 'Zone percent range']);
   assert.match(parameterTable, /begin\(kind, record\)/);
   assert.match(zoneTable, /editZone\(group\.kind, index\)/);
-  assert.match(athlete, /date: p\.referenceDate/);
+  assert.match(athlete, /setZoneEditRequest\(\{ kind, index \}\)/);
   assert.match(athlete, /title="Training Zone Configuration"/);
   assert.match(athlete, /label: 'Power Zone'/);
   assert.match(athlete, /label: 'Heart Rate Zone'/);
   assert.match(zoneTable, /aria-label="Actions"/);
   assert.doesNotMatch(parameterTable, /input\.provenance/);
-  assert.match(editor, /snapshotForReferenceDate\(profile, date, defaults\)/);
+  assert.match(editor, /snapshotAtDate\(profile, \{ date: null, provenance: 'unknown' \}, defaults\)\.inputs\[kind\]/);
   assert.match(editor, /focusZoneIndex: index/);
   assert.doesNotMatch(editor, /thresholdRunPaceSecPerKm|criticalSwimSpeedSecPer100m/);
   assert.match(editor, /profile\.records\.filter\(record => isEditable\(record\.kind\)\)/);
@@ -131,12 +131,12 @@ test('Athlete configuration history is a separate controlled panel with a shared
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const app = read('src/App.tsx');
   const dashboard = read('src/hooks/useDashboardState.ts');
-  const historyPanel = page.match(/<SettingPanel title="Configuration history"[\s\S]*?<\/SettingPanel>/)?.[0];
+  const historyPanel = page.match(/<SettingPanel title="Parameter History"[\s\S]*?<\/SettingPanel>/)?.[0];
   assert.ok(historyPanel);
   assert.match(historyPanel, /panel=\{p\.configurationHistory\}/);
   assert.match(historyPanel, /<AthleteConfigurationHistory profile=\{p\.profile\} defaults=\{p\.defaults\} onEditRecord=\{editHistoryRecord\}/);
   assert.match(page, /function editHistoryRecord\(request: HistoryEditRequest\) \{\s*p\.physiology\.setExpanded\(true\);/);
-  assert.match(editor, /onEditRecord\(record \? \{ recordId: record\.id \} : \{ baselineKind: kind, zoneIndex \}\)/);
+  assert.match(editor, /onEditRecord\(record \? \{ recordId: record\.id \} : \{ baselineKind: kind \}\)/);
   assert.match(editor, /profile\.records\.find\(r => r\.id === historyEditRequest\.recordId\)/);
   assert.match(editor, /setAsOf\(record\.from\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
@@ -147,41 +147,29 @@ test('Athlete configuration history is a separate controlled panel with a shared
 });
 
 
-test('Configuration history uses three accessible tables with exact requested columns and retained edit actions', () => {
+test('Parameter History retains accessible columns and contains no zone history', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const history = editor.slice(editor.indexOf('export function AthleteConfigurationHistory('), editor.indexOf('export function AthleteProfileEditor('));
-  const headers = name => {
-    const table = history.match(new RegExp('<table aria-label="' + name + '"[\\s\\S]*?</table>'))?.[0];
-    assert.ok(table, name);
-    return [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
-  };
-  assert.deepEqual(headers('Parameter History'), ['Parameter', 'Value', 'Version', 'Start date', 'End date']);
-  const zoneTable = history.match(/<table aria-label=\{group\.title\}[\s\S]*?<\/table>/)?.[0];
-  assert.ok(zoneTable);
-  assert.deepEqual([...zoneTable.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]), ['Zone number', 'Zone title', 'Zone percent range', 'Version', 'Start date', 'End date']);
-  assert.match(history, /title: 'Power Zone History'/);
-  assert.match(history, /title: 'Heart Rate Zone History'/);
-  assert.match(history, /configurationHistoryRows\(visibleRecords, labels, baseline\)/);
-  assert.match(history, /onEditRecord\(record \? \{ recordId: record\.id \} : \{ baselineKind: kind, zoneIndex \}\)/);
+  const table = history.match(/<table aria-label="Parameter History"[\s\S]*?<\/table>/)?.[0];
+  assert.ok(table);
+  assert.deepEqual([...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]), ['Parameter', 'Value', 'Version', 'Start date', 'End date']);
+  assert.match(history, /configurationHistoryRows\(visibleRecords, Object\.fromEntries\(parameterKinds\.map/);
   assert.match(history, /editAction\(record, kind, parameter\)/);
-  assert.match(history, /zoneActions\(record, kind, number, group\.title \+ ' zone ' \+ number\)/);
+  assert.doesNotMatch(history, /Power Zone History|Heart Rate Zone History|zoneActions|projectZoneHistory/);
   assert.equal((history.match(/record \? record\.to : baselineEnd\(visibleRecords, kind\)/g) || []).length, 1);
-  assert.match(history, /projectZoneHistory\(profile, defaults\)/);
 });
-
 
 test('Athlete editor fixes version or correction intent by entry point, never by date or selector', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const page = read('src/components/pages/AthletePage.tsx');
-  assert.match(editor, /makeDraft\(kind, date, input\.value, 'new'\)/);
-  assert.match(editor, /operation:'zone-new'/);
+  assert.match(editor, /operation:'zone-global'/);
   assert.match(editor, /record\?\.value \?\? effective\?\.inputs\[kind\]\.value, 'new', record\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.match(editor, /prepareProfileEdit\(intent, from, record\)/);
   assert.match(editor, /save\(applyProfileEdit\(profile, draft, candidate\)\)/);
   assert.doesNotMatch(editor, /name="profileChangeType"|suggestedFrom/);
   assert.match(editor, /name="effectiveTo" type="date" readOnly/);
-  assert.match(editor, /draft\.operation === 'correct' \|\| draft\.operation === 'baseline' \|\| draft\.operation === 'zone-correct' \? 'Save correction' : 'Save new version'/);
+  assert.match(editor, /draft\.operation === 'correct' \|\| draft\.operation === 'baseline' \? 'Save correction' : 'Save new version'/);
   assert.match(page, />Edit<\/button>/);
 });
 
@@ -202,7 +190,6 @@ test('configuration history baseline dates and all row edit actions are consiste
   assert.match(history, /snapshotAtDate\(profile, \{ date: null, provenance: 'unknown' \}, defaults\)/);
   assert.equal((history.match(/record\?\.from \?\? BASELINE_START/g) || []).length, 2);
   assert.match(history, /<td className="px-3 py-2 text-right">\{editAction\(record, kind, parameter\)\}<\/td>/);
-  assert.match(history, /<td className="px-3 py-2 text-right">\{zoneActions\(record, kind, number, group\.title \+ ' zone ' \+ number\)\}<\/td>/);
   assert.doesNotMatch(history, /\{provenance\}|>Edit \/ close<\/button>/);
   assert.match(editor, /save\(correctProfileBaseline\(profile, draft\.kind, value, draft\.expectedKey, defaults\)\)/);
   assert.match(read('src/lib/athleteProfileHistory.ts'), /BASELINE_START = '1900-01-01'/);
@@ -215,19 +202,19 @@ test('history supports confirmed dated deletion and derived baseline boundaries'
   assert.doesNotMatch(history, />Zone History<\/h4>/);
   assert.match(history, /window\.confirm\(/);
   assert.match(history, /onSaveProfile\(deleteProfileVersion\(profile, record\.id, record\.revision\)\)/);
-  assert.match(history, /\{record && !isZones\(kind\) && <> \/ <button/);
+  assert.match(history, /\{record && <> \/ <button/);
   assert.match(history, /baselineEnd\(visibleRecords, kind\)/);
   assert.match(editor, /input\.version \?\? 'Not assigned' : BASELINE_VERSION/);
 });
 
 
-test('zone history routes creation, correction and confirmed deletion by numbered version identity',()=>{
+test('global zone editing has no effective dates or history mutation actions',()=>{
   const editor=read('src/components/pages/AthleteProfileEditor.tsx');
-  const history=editor.slice(editor.indexOf('export function AthleteConfigurationHistory('),editor.indexOf('export function AthleteProfileEditor('));
-  assert.match(history,/onEditRecord\(record \? \{ zoneVersionId: record\.id \}/);
-  assert.match(history,/onSaveProfile\(deleteAthleteZoneVersion\(profile, defaults, record\)\)/);
-  assert.match(history,/Only this numbered-zone version will be removed/);
-  assert.match(editor,/save\(correctAthleteZoneVersion\(profile,defaults,draft\.zoneRecord,draft\.from,draft\.zoneValue\)\)/);
-  assert.match(editor,/save\(createAthleteZoneVersions\(profile,defaults,draft\.kind,draft\.from,draft\.originalZones,draft\.zones/);
-  assert.match(history,/ranges\.map\(range/);
+  const page=read('src/components/pages/AthletePage.tsx');
+  assert.match(editor,/save\(saveGlobalZoneConfiguration\(profile, draft\.kind, draft\.zones, draft\.expectedKey\)\)/);
+  assert.match(editor,/draft\.operation !== 'zone-global' && <div/);
+  assert.match(editor,/updateZoneLowerBoundary\(prev\.zones, index, lower\)/);
+  assert.match(editor,/Save zone configuration/);
+  assert.doesNotMatch(editor,/createAthleteZoneVersions|correctAthleteZoneVersion|deleteAthleteZoneVersion|zoneVersionId/);
+  assert.match(page,/Global percentage ranges apply to every activity/);
 });

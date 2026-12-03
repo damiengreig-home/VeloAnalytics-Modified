@@ -4,6 +4,7 @@ import { planLegacyConfigRestore, planCanonicalConfigRestore, persistConfigResto
 
 import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
 import { ATHLETE_PROFILE_STORAGE_KEY } from '../src/lib/athleteProfileStorage.ts';
+import { withGlobalZoneConfiguration } from '../src/lib/globalZoneConfiguration.ts';
 
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
 const defaults = {
@@ -120,8 +121,8 @@ test('v2 profile-only export round-trips and invalid input does not mutate stora
   const profile = datedProfile();
   const s = storage({ unrelated: 'preserved' });
   persistConfigRestore(s, canonicalPlan({ schemaVersion: 2, athleteProfile: profile }, emptyAthleteProfile()));
-  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), profile);
+  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), withGlobalZoneConfiguration(profile,defaults));
   assert.throws(() => canonicalPlan({ schemaVersion: 2, athleteProfile: { schemaVersion: 99 } }, profile));
-  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), profile);
+  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), withGlobalZoneConfiguration(profile,defaults));
   assert.equal(s.getItem('unrelated'), 'preserved');
 });

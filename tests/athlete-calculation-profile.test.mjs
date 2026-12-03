@@ -153,21 +153,20 @@ test('deleting a dated version invalidates only affected resolved activity input
 });
 
 
-import { createAthleteZoneVersions, deleteAthleteZoneVersion } from '../src/lib/athleteZoneProfile.ts';
-test('activity receipts resolve independent zone rows and ignore version-only resequencing',()=>{
+import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
+test('global zone changes invalidate historical and unknown-date receipts but preserve effective CP',()=>{
   const base=[{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
-  const localDefaults={...defaults,hrZoneDefinitions:base};
-  const change=n=>base.map((z,i)=>({...z,...(i===0?{percentMax:n}:{percentMin:n})}));
-  let p=migrateLegacyAthleteProfile({},localDefaults);
-  let n=0;const id=()=> 'zone-'+(++n);
-  p=createAthleteZoneVersions(p,localDefaults,'hrZoneDefinitions','2025-01-01',base,change(65),id);
-  p=createAthleteZoneVersions(p,localDefaults,'hrZoneDefinitions','2025-07-01',change(65),change(70),id);
-  const before=snapshotForActivity(p,manualDate('2025-07-01'),localDefaults);
-  assert.equal(before.inputs.hrZoneDefinitions.zoneSources.find(r=>r.number===2).id,'zone-4');
-  assert.equal(before.inputs.hrZoneDefinitions.value[0].percentMax,70);
-  const next=deleteAthleteZoneVersion(p,localDefaults,p.zoneVersions.find(r=>r.number===2&&r.version===1));
-  const after=snapshotForActivity(next,manualDate('2025-07-01'),localDefaults);
-  assert.equal(after.inputs.hrZoneDefinitions.zoneSources.find(r=>r.number===2).version,1);
-  assert.ok(profileInputsMatch(before,after));
-  assert.ok(!profileInputsMatch(snapshotForActivity(p,manualDate('2025-01-01'),localDefaults),snapshotForActivity(next,manualDate('2025-01-01'),localDefaults)));
+  const d={...defaults,hrZoneDefinitions:base};
+  let p=withGlobalZoneConfiguration(migrateLegacyAthleteProfile({},d),d,'2025-07-01');
+  p=putProfileRecord(p,cp('a','2025-01-01','2025-07-01',220));
+  p=putProfileRecord(p,cp('b','2025-07-01',null,265));
+  const evidence=[manualDate('2025-06-30'),manualDate('2025-07-01'),undefined];
+  const before=evidence.map(e=>snapshotForActivity(p,e,d));
+  const changed=base.map((z,i)=>({...z,...(i===0?{percentMax:65}:{percentMin:65})}));
+  const next=saveGlobalZoneConfiguration(p,'hrZoneDefinitions',changed,zoneConfigurationKey(p,'hrZoneDefinitions'));
+  const after=evidence.map(e=>snapshotForActivity(next,e,d));
+  assert.deepEqual(after.map(s=>s.inputs.cp.value),before.map(s=>s.inputs.cp.value));
+  assert.ok(after.every(s=>s.inputs.hrZoneDefinitions.value[0].percentMax===65));
+  assert.ok(after.every((s,i)=>!profileInputsMatch(before[i],s)));
+  assert.deepEqual(next.records,p.records);
 });

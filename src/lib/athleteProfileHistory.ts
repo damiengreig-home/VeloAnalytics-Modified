@@ -27,6 +27,9 @@ export function correctProfileBaseline(
   profile: AthleteProfile, kind: ProfileKind, value: unknown,
   expectedKey: string, defaults: LegacyProfileDefaults,
 ): AthleteProfile {
+  if (profile.schemaVersion === 3 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
+    throw new Error('Edit global zones through Training Zone Configuration.');
+  }
   if (baselineEditKey(profile, kind) !== expectedKey) {
     throw new Error('The baseline changed. Reopen it from Configuration History.');
   }
