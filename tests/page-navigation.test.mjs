@@ -119,3 +119,24 @@ test('Athlete parameters and current zones use accessible tables with scoped edi
   assert.match(read('src/lib/athleteProfile.ts'), /thresholdRunPaceSecPerKm/);
   assert.match(read('src/lib/athleteProfile.ts'), /criticalSwimSpeedSecPer100m/);
 });
+
+
+test('Athlete configuration history is a separate controlled panel with a shared dated editor', () => {
+  const page = read('src/components/pages/AthletePage.tsx');
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  const app = read('src/App.tsx');
+  const dashboard = read('src/hooks/useDashboardState.ts');
+  const historyPanel = page.match(/<SettingPanel title="Configuration history"[\s\S]*?<\/SettingPanel>/)?.[0];
+  assert.ok(historyPanel);
+  assert.match(historyPanel, /panel=\{p\.configurationHistory\}/);
+  assert.match(historyPanel, /<AthleteConfigurationHistory profile=\{p\.profile\} onEditRecord=\{editHistoryRecord\}/);
+  assert.match(page, /function editHistoryRecord\(recordId: string\) \{\s*p\.physiology\.setExpanded\(true\);/);
+  assert.match(editor, /onEditRecord\(record\.id\)/);
+  assert.match(editor, /profile\.records\.find\(r => r\.id === historyEditRequest\)/);
+  assert.match(editor, /setAsOf\(record\.from\)/);
+  assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, record\)/);
+  assert.doesNotMatch(editor.slice(editor.indexOf('export function AthleteProfileEditor(')), /visibleRecords\.map/);
+  assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(false\)/);
+  assert.match(app, /\[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\],/);
+  assert.match(app, /configurationHistory=\{\{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded \}\}/);
+});

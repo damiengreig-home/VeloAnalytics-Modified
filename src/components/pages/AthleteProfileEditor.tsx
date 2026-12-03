@@ -66,13 +66,45 @@ function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
   return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
 }
 
-export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, zoneEditRequest, onZoneEditConsumed }: {
+export function AthleteConfigurationHistory({ profile, onEditRecord }: {
+  profile: AthleteProfile;
+  onEditRecord: (recordId: string) => void;
+}) {
+  const visibleRecords = profile.records.filter(record => isEditable(record.kind));
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. To introduce a new value after an open interval, close the existing interval first. Gaps use labelled compatibility values or remain unknown.</p>
+      {visibleRecords.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
+        <div className="space-y-2">
+          {visibleRecords.map(record => { 
+            if (!isEditable(record.kind)) return null;
+            const kind = record.kind;
+            return (
+            <div key={record.id} className="flex flex-wrap justify-between gap-3 border border-app-border rounded-xl p-3">
+              <div>
+                <div className="font-bold text-sm">{labels[kind][0]}</div>
+                <div className="text-xs text-app-muted">{record.from} to {record.to ?? 'open'} · {record.provenance} · revision {record.revision}</div>
+                <div className="text-sm mt-1">{displayValue(kind, record.value)}</div>
+                {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
+              </div>
+              <button type="button" className={buttonClass + ' self-start'} onClick={() => onEditRecord(record.id)}>Edit / close</button>
+            </div>
+          ); })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, zoneEditRequest, onZoneEditConsumed, historyEditRequest, onHistoryEditConsumed }: {
   profile: AthleteProfile;
   defaults: LegacyProfileDefaults;
   referenceDate: string;
   onSave: (candidate: AthleteProfile) => void;
   zoneEditRequest: ZoneEditRequest | null;
   onZoneEditConsumed: () => void;
+  historyEditRequest: string | null;
+  onHistoryEditConsumed: () => void;
 }) {
   const [asOf, setAsOf] = useState(referenceDate);
   const [timezone, setTimezone] = useState(profile.fallbackTimeZone ?? '');
@@ -81,7 +113,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   const [timezoneError, setTimezoneError] = useState('');
   const [notice, setNotice] = useState('');
   const effective = isProfileDate(asOf) ? snapshotForReferenceDate(profile, asOf, defaults) : null;
-  const visibleRecords = profile.records.filter(record => isEditable(record.kind));
   const editorForm = useRef<HTMLFormElement>(null);
   const recordError = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -101,6 +132,20 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     setDraft({ ...makeDraft(kind, date, input.value, record), focusZoneIndex: index });
     onZoneEditConsumed();
   }, [zoneEditRequest, profile, defaults, onZoneEditConsumed]);
+
+  // A historical edit uses its own interval, even when the current
+  // configuration panel was collapsed or inspecting a different date.
+  useEffect(() => {
+    if (!historyEditRequest) return;
+    const record = profile.records.find(r => r.id === historyEditRequest);
+    if (record && isEditable(record.kind)) {
+      setAsOf(record.from);
+      setError('');
+      setNotice('');
+      setDraft(makeDraft(record.kind, record.from, record.value, record));
+    }
+    onHistoryEditConsumed();
+  }, [historyEditRequest, profile, onHistoryEditConsumed]);
 
   useEffect(() => {
     if (!draft || !editorForm.current) return;
@@ -230,27 +275,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
           </table>
         </div>
       ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
-
-      <h3 className="font-bold">Configuration history</h3>
-      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. To introduce a new value after an open interval, close the existing interval first. Gaps use labelled compatibility values or remain unknown.</p>
-      {visibleRecords.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
-        <div className="space-y-2">
-          {visibleRecords.map(record => { 
-            if (!isEditable(record.kind)) return null;
-            const kind = record.kind;
-            return (
-            <div key={record.id} className="flex flex-wrap justify-between gap-3 border border-app-border rounded-xl p-3">
-              <div>
-                <div className="font-bold text-sm">{labels[kind][0]}</div>
-                <div className="text-xs text-app-muted">{record.from} to {record.to ?? 'open'} · {record.provenance} · revision {record.revision}</div>
-                <div className="text-sm mt-1">{displayValue(kind, record.value)}</div>
-                {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
-              </div>
-              <button type="button" className={buttonClass + ' self-start'} onClick={() => begin(kind, record)}>Edit / close</button>
-            </div>
-          ); })}
-        </div>
-      )}
 
       {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
         <h3 className="font-bold">{draft.id ? 'Correct or close' : 'Add'} {labels[draft.kind][0]}</h3>

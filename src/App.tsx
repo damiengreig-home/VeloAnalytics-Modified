@@ -130,6 +130,7 @@ export default function App() {
     isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded,
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded,
+    isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded,
     isAthleteZonesExpanded, setIsAthleteZonesExpanded,
     isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded,
     isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded
@@ -941,6 +942,7 @@ export default function App() {
   const panels: PanelControl[] = page === 'athlete' ? [
     [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
     [isAthleteZonesExpanded, setIsAthleteZonesExpanded],
+    [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded],
     [isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded],
   ] : page === 'activity' ? (summary && activityProfileCurrent ? [
     [isOverviewExpanded, setIsOverviewExpanded],
@@ -1061,6 +1063,7 @@ export default function App() {
             powerZones={powerZoneDefinitions} hrZones={hrZoneDefinitions}
             equipment={settings.equipment} activeBikeId={settings.activeBikeId} activityCount={history.length}
             physiology={{ expanded: isAthletePhysiologyExpanded, setExpanded: setIsAthletePhysiologyExpanded }}
+            configurationHistory={{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded }}
             zones={{ expanded: isAthleteZonesExpanded, setExpanded: setIsAthleteZonesExpanded }}
             equipmentPanel={{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded }}
             onEdit={openSettings}

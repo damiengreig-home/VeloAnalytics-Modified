@@ -1,11 +1,11 @@
 import React, { useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { UserRound, ChartBar, Bike } from 'lucide-react';
+import { UserRound, ChartBar, Bike, History } from 'lucide-react';
 import { SectionHeader } from '../ui/SectionHeader';
 import type { Equipment, ZoneDefinition } from '../../types';
 import type { AthleteProfile } from '../../lib/athleteProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
-import { AthleteProfileEditor } from './AthleteProfileEditor';
+import { AthleteProfileEditor, AthleteConfigurationHistory } from './AthleteProfileEditor';
 import type { ZoneEditRequest, ZoneProfileKind } from './AthleteProfileEditor';
 
 type EditTab = 'general' | 'zones' | 'equipment';
@@ -24,6 +24,7 @@ interface AthletePageProps {
   activeBikeId: string;
   activityCount: number;
   physiology: Panel;
+  configurationHistory: Panel;
   zones: Panel;
   equipmentPanel: Panel;
   onEdit: (tab: EditTab) => void;
@@ -59,14 +60,22 @@ function Value({ label, value }: { label: string; value: React.ReactNode }) {
 export function AthletePage(p: AthletePageProps) {
   const [zoneEditRequest, setZoneEditRequest] = useState<ZoneEditRequest | null>(null);
   const consumeZoneEdit = useCallback(() => setZoneEditRequest(null), []);
+  const [historyEditRequest, setHistoryEditRequest] = useState<string | null>(null);
+  const consumeHistoryEdit = useCallback(() => setHistoryEditRequest(null), []);
+  function editHistoryRecord(recordId: string) {
+    p.physiology.setExpanded(true);
+    setZoneEditRequest(null);
+    setHistoryEditRequest(recordId);
+  }
   function editZone(kind: ZoneProfileKind, index: number) {
     p.physiology.setExpanded(true);
+    setHistoryEditRequest(null);
     setZoneEditRequest({ kind, index, date: p.referenceDate });
   }
   return (
     <div className="space-y-6">
-      <SettingPanel title="Athlete configuration and history" icon={UserRound} panel={p.physiology} tab="general">
-        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} />
+      <SettingPanel title="Athlete configuration" icon={UserRound} panel={p.physiology} tab="general">
+        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
       </SettingPanel>
       <SettingPanel title="Current training zones" icon={ChartBar} panel={p.zones} tab="zones">
         <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Edit opens the corresponding effective-dated zone set. Changes are validated across the complete set.</p>
@@ -102,6 +111,9 @@ export function AthletePage(p: AthletePageProps) {
             </tbody>
           </table>
         </div>
+      </SettingPanel>
+      <SettingPanel title="Configuration history" icon={History} panel={p.configurationHistory} tab="general">
+        <AthleteConfigurationHistory profile={p.profile} onEditRecord={editHistoryRecord} />
       </SettingPanel>
       <SettingPanel title="Equipment" icon={Bike} panel={p.equipmentPanel} tab="equipment" onEdit={p.onEdit}>
         {p.equipment.length === 0 ? <p className="text-sm text-app-muted">No equipment configured.</p> : (
