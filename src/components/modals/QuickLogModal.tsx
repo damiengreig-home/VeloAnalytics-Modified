@@ -1,3 +1,6 @@
+import { snapshotForActivity, calculationSettings } from '../../lib/athleteCalculationProfile';
+import type { AthleteProfile } from '../../lib/athleteProfile';
+import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import { manualActivityStart } from '../../lib/activityStartEvidence';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
@@ -43,9 +46,8 @@ interface QuickLogModalProps {
   isOpen: boolean;
   onClose: () => void;
   weightUnit: 'kg' | 'lbs';
-  maxHR: number;
-  restingHR: number;
-  multisportThresholds?: MultisportThresholds;
+  athleteProfile: AthleteProfile;
+  profileDefaults: LegacyProfileDefaults;
   pmcIncludedSports: PmcIncludedSports;
   strengthTemplates: StrengthTemplate[];
   onSaveTemplate: (template: StrengthTemplate) => void;
@@ -91,9 +93,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   isOpen,
   onClose,
   weightUnit,
-  maxHR,
-  restingHR,
-  multisportThresholds,
+  athleteProfile,
+  profileDefaults,
   pmcIncludedSports,
   strengthTemplates,
   onSaveTemplate,
@@ -131,6 +132,9 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   const toKg = (val: number) => (weightUnit === 'lbs' ? val / 2.20462 : val);
   const fromKg = (kg: number) => Math.round((weightUnit === 'lbs' ? kg * 2.20462 : kg) * 10) / 10;
 
+  const profileSnapshot = useMemo(() => snapshotForActivity(athleteProfile, manualActivityStart(dateStr), profileDefaults), [athleteProfile, dateStr, profileDefaults]);
+  const { maxHR, restingHR, multisportThresholds } = useMemo(() => calculationSettings(profileSnapshot, profileDefaults), [profileSnapshot, profileDefaults]);
+  const [saveError, setSaveError] = useState('');
   const estimatedStress = useMemo(() => {
     const durSec = Math.max(60, (durationMin || 0) * 60);
     const rawDist = parseFloat(distanceInput);
@@ -303,12 +307,17 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     e.preventDefault();
     if (isSaving) return;
     setIsSaving(true);
+    setSaveError('');
 
     try {
       const safeDurationSec = Math.max(60, Math.round((durationMin || 30) * 60));
       const startIso = `${dateStr}T${timeStr || '09:00'}:00`;
       const startDate = new Date(startIso);
-      const validStart = isNaN(startDate.getTime()) ? new Date() : startDate;
+      if (profileSnapshot.date.date === null || !Number.isFinite(startDate.getTime())) {
+        setSaveError('Enter a valid activity date and time.');
+        return;
+      }
+      const validStart = startDate;
       const endDate = new Date(validStart.getTime() + safeDurationSec * 1000);
 
       const rawDist = parseFloat(distanceInput);
@@ -377,6 +386,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
         name: resolvedName,
         startTime: validStart,
         profileStartEvidence: manualActivityStart(dateStr),
+        profileSnapshot,
+        powerProcessing: { origin: 'none' },
         duration: safeDurationSec,
         distance: distanceMeters,
         sportCategory,
@@ -398,6 +409,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
 
       await onCreateActivity(newSummary, points);
       onClose();
+    } catch {
+      setSaveError('The workout could not be saved. Check local storage and retry.');
     } finally {
       setIsSaving(false);
     }
@@ -830,7 +843,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
           >
             Cancel
           </button>
-          <button
+          {saveError && <p role="alert" className="text-sm text-red-500">{saveError}</p>}
+              <button
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}

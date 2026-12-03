@@ -299,33 +299,16 @@ export const useFileUploader = (
       ? batchWorkers.batchCalculateWPrimeBalance
       : workerCalculateWPrimeBalance;
 
-    const latestRestingHR =
-      Array.isArray(settings.sleepHistory) && settings.sleepHistory.length > 0
-        ? [...settings.sleepHistory]
-            .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))
-            .find((s: any) => s.restingHeartRate > 30)?.restingHeartRate
-        : undefined;
-
     const fileMeta = sourceFile as any;
     const sourceStart = fileMeta?.profileStartEvidence;
+    const profileStartEvidence = sourceStart && sourceStart.basis !== 'unknown' ? sourceStart : sportMeta?.profileStartEvidence ?? unknownActivityStart();
     const ctx: ProcessingContext = {
-      profileStartEvidence: sourceStart && sourceStart.basis !== 'unknown' ? sourceStart : sportMeta?.profileStartEvidence ?? unknownActivityStart(),
-      cp: settings.cp,
-      maxHR: settings.maxHR,
-      restingHR: latestRestingHR ?? settings.multisportThresholds?.restingHR ?? 55,
-      thresholdRunPaceSecPerKm: settings.multisportThresholds?.thresholdRunPaceSecPerKm,
-      criticalSwimSpeedSecPer100m: settings.multisportThresholds?.criticalSwimSpeedSecPer100m,
-      manualCP: settings.manualCP,
-      manualWPrime: settings.manualWPrime,
-      cpMode: settings.cpMode,
-      userWeight: settings.userWeight,
-      weightUnit: settings.weightUnit,
+      ...settings.resolveActivitySettings(profileStartEvidence),
+      profileStartEvidence,
       bikeWeight: settings.bikeWeight,
       enableVirtualPower: settings.enableVirtualPower,
       ridingPosition: settings.ridingPosition,
       surfaceType: settings.surfaceType,
-      powerZoneDefinitions: settings.powerZoneDefinitions,
-      hrZoneDefinitions: settings.hrZoneDefinitions,
       sportCategory: fileMeta?.garminSportCategory || sportMeta?.sportCategory,
       subSport: fileMeta?.garminSubSport || sportMeta?.subSport,
       source: fileMeta?.garminActivityId ? 'garmin' : 'fit',
