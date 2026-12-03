@@ -120,7 +120,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes only the selected dated parameter or numbered-zone version, reconnects its preceding interval and resequences that history. New configuration edits version every changed range, including adjoining boundaries. Historical corrections and deletions retain the other zone records; derived range adjustments may be shown within their existing versions. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
+      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes only the selected dated parameter or numbered-zone version, reconnects its preceding interval and resequences that history. New configuration edits version every changed range, including adjoining boundaries. Historical corrections keep version numbers and reconcile compatible adjoining records. A change that would give one version different ranges within its effective interval is rejected. Existing unresolved legacy range changes are shown explicitly. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
       {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
@@ -471,7 +471,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             <label className="text-xs">Zone name<input className={fieldClass} value={draft.zoneValue.name} onChange={e=>updateHistoricalZone({name:e.target.value})} /></label>
             <label className="text-xs">Lower boundary %<input className={fieldClass} type="number" step="any" min="0" readOnly={draft.zoneRecord.number===1 && draft.zoneValue.percentMin===0} value={Number.isFinite(draft.zoneValue.percentMin)?draft.zoneValue.percentMin:''} onChange={e=>updateHistoricalZone({percentMin:e.target.valueAsNumber})} /></label>
             <label className="text-xs">Colour<input className={fieldClass} type="color" value={draft.zoneValue.color} onChange={e=>updateHistoricalZone({color:e.target.value})} /></label>
-            <p className="text-xs text-app-muted sm:col-span-3">The derived upper boundary is recalculated across all affected effective dates. Invalid neighbouring ranges prevent saving.</p>
+            <p className="text-xs text-app-muted sm:col-span-3">Compatible adjoining upper boundaries are corrected in place. A uniquely linked adjoining date can move with this record. Conflicting intervals or ambiguous same-day corrections prevent saving.</p>
           </div> : <p className="text-sm">This version records an absent zone. Its effective start may be corrected, or the version deleted from Configuration History.</p>
         ) : isZones(draft.kind) ? (
           <div className="space-y-3">

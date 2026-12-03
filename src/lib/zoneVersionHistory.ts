@@ -122,6 +122,106 @@ export function qualifyZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zo
   return chained;
 }
 
+
+/** Sample each effective transition once. A version must describe a constant
+ * complete range, not merely a constant lower bound. Baseline is a distinct
+ * identity and empty intervals have no effective activity dates. */
+function effectiveRangeSegments(kind:ZoneHistoryKind,baseline:readonly ZoneDefinition[],rows:readonly ZoneVersion[]){
+  const dates=[...new Set(['1900-01-01',...rows.filter(r=>r.kind===kind).map(r=>r.from)])].sort();
+  const segments=new Map<string,{from:string;min:number;max:number}[]>();
+  for(const date of dates){
+    const {zones,sources}=resolveZoneVersions(kind,baseline,rows,date);
+    zones.forEach((zone,index)=>{
+      const number=index+1;
+      const source=sources.find(r=>r.number===number);
+      const key=JSON.stringify(source?['record',source.id]:['baseline',number]);
+      const list=segments.get(key)??[];
+      const last=list.at(-1);
+      if(!last||last.min!==zone.percentMin||last.max!==zone.percentMax)list.push({from:date,min:zone.percentMin,max:zone.percentMax});
+      segments.set(key,list);
+    });
+  }
+  return segments;
+}
+
+/** Guard writes across all dates. Correct compatible adjoining upper bounds
+ * in place, retaining business versions. Do not invent versions or alter an
+ * unrelated pre-existing anomaly. Reject a mutation requiring a partial
+ * interval change instead of storing a misleading SCD row.
+ */
+export function reconcileZoneRangeMutation(kind:ZoneHistoryKind,
+  beforeBaseline:readonly ZoneDefinition[],beforeRows:readonly ZoneVersion[],
+  afterBaseline:readonly ZoneDefinition[],afterRows:readonly ZoneVersion[]):ZoneVersion[]{
+  const before=effectiveRangeSegments(kind,beforeBaseline,beforeRows);
+  const candidate=qualifyZoneVersions(kind,afterBaseline,afterRows);
+  const after=effectiveRangeSegments(kind,afterBaseline,candidate);
+  const oldById=new Map(beforeRows.map(row=>[row.id,row]));
+  const label=(number:number,version:number)=>'Zone '+number+', version '+version;
+  function check(key:string,number:number,version:number){
+    const segments=after.get(key)??[];
+    const previous=before.get(key)??[];
+    const changed=JSON.stringify(previous)!==JSON.stringify(segments);
+    if(segments.length>1&&changed)throw new Error(label(number,version)+
+      ' would have different ranges within one effective interval (from '+segments[1].from+
+      '). Align the adjoining effective dates or create a new dated configuration. No records were saved.');
+    return {segments,changed};
+  }
+  afterBaseline.forEach((zone,index)=>{
+    const {segments,changed}=check(JSON.stringify(['baseline',index+1]),index+1,0);
+    if(changed&&segments.length===1&&(segments[0].min!==zone.percentMin||segments[0].max!==zone.percentMax)){
+      throw new Error(label(index+1,0)+' would conflict with an adjoining dated boundary. Correct the baseline explicitly or align the dates.');
+    }
+  });
+  return candidate.map(row=>{
+    if(row.kind!==kind||!row.value)return row;
+    const {segments,changed}=check(JSON.stringify(['record',row.id]),row.number,row.version);
+    if(!changed||segments.length!==1||row.value.observedUpper===segments[0].max)return row;
+    const old=oldById.get(row.id);
+    return {...row,revision:old&&old.revision===row.revision?row.revision+1:row.revision,
+      value:{...row.value,observedUpper:segments[0].max}};
+  });
+}
+
+function assertCorrectionOrder(rows:readonly ZoneVersion[],target:ZoneVersion,replacement:ZoneVersion){
+  const group=rows.filter(r=>r.kind===target.kind&&r.number===target.number).sort(order);
+  const index=group.findIndex(r=>r.id===target.id);
+  if((index>0&&order(group[index-1],replacement)>0)||
+      (index+1<group.length&&order(replacement,group[index+1])>0)){
+    throw new Error('Zone '+target.number+' start must remain between its adjacent versions.');
+  }
+}
+
+/** Only move a neighbour when its sole change on the original date was
+ * the shared boundary. A coincident date alone is not proof of linkage.
+ * Ambiguous/same-day transitions are left to the invariant guard. */
+function linkedDateCorrections(kind:ZoneHistoryKind,baseline:readonly ZoneDefinition[],
+  rows:readonly ZoneVersion[],target:ZoneVersion,from:string):ZoneVersion[]{
+  if(from===target.from||target.from===target.to||!target.value)return [];
+  const onDate=rows.filter(r=>r.kind===kind&&r.from===target.from);
+  if(onDate.filter(r=>r.number===target.number).length!==1)return [];
+  const earlier=rows.filter(r=>r.kind===kind&&r.from<target.from).map(r=>r.from).sort().at(-1)??null;
+  const prior=resolveZoneVersions(kind,baseline,rows,earlier).zones;
+  const current=resolveZoneVersions(kind,baseline,rows,target.from).zones;
+  const a=prior[target.number-1],b=current[target.number-1];
+  if(!a||!b)return [];
+  const linked:ZoneVersion[]=[];
+  for(const number of [target.number-1,target.number+1]){
+    const candidates=onDate.filter(r=>r.number===number&&r.value!==null);
+    if(candidates.length!==1)continue;
+    const partner=candidates[0],p=prior[number-1],q=current[number-1];
+    if(!p||!q||partner.from===partner.to||p.name!==q.name||p.color!==q.color)continue;
+    const isPreceding=number<target.number;
+    const onlySharedChange=isPreceding
+      ? a.percentMin!==b.percentMin&&p.percentMin===q.percentMin&&p.percentMax===a.percentMin&&q.percentMax===b.percentMin
+      : a.percentMax!==b.percentMax&&p.percentMax===q.percentMax&&p.percentMin===a.percentMax&&q.percentMin===b.percentMax;
+    if(!onlySharedChange)continue;
+    const replacement={...partner,from,revision:partner.revision+1};
+    assertCorrectionOrder(rows,partner,replacement);
+    linked.push(replacement);
+  }
+  return linked;
+}
+
 /** Convert existing whole-set snapshots to independent zone-number changes.
  * Preserve absence transitions and same-day changes. Unchanged zones do not
  * acquire versions merely because another zone changed.
@@ -186,7 +286,7 @@ export function createZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zon
   if (!additions.length) throw new Error('No zone configuration changes to save.');
   const qualified=qualifyZoneVersions(kind,baseline,[...current,...additions]);
   if(!sameRanges(resolveZoneVersions(kind,baseline,qualified,date).zones,proposed)) throw new Error('New zone versions do not reproduce the proposed ranges.');
-  return qualified;
+  return reconcileZoneRangeMutation(kind,baseline,current,baseline,qualified);
 }
 
 /** Correct one record in place. Shared upper boundaries are derived, so a
@@ -198,23 +298,28 @@ export function correctZoneVersion(kind: ZoneHistoryKind, baseline: readonly Zon
   const current=qualifyZoneVersions(kind,baseline,rows);
   const target=current.find(r=>r.id===id&&r.kind===kind);
   if(!target||target.revision!==expectedRevision)throw new Error('Zone version changed. Reopen history.');
+  if(!isProfileDate(from)||from<'1900-01-01')throw new Error('Invalid zone effective start.');
   const replacement={...target,from,value,revision:target.revision+1};
-  const group=current.filter(r=>r.kind===kind&&r.number===target.number).sort(order);
-  const index=group.findIndex(r=>r.id===id);
-  if((index>0&&order(group[index-1],replacement)>0)||
-      (index+1<group.length&&order(replacement,group[index+1])>0)){
-    throw new Error('Zone start must remain between its adjacent versions.');
+  assertCorrectionOrder(current,target,replacement);
+  const linked=linkedDateCorrections(kind,baseline,current,target,from);
+  const replacements=new Map([replacement,...linked].map(r=>[r.id,r]));
+  // Empty historical intervals cannot be reconstructed from activity dates.
+  // Match the one attributable empty adjoining version by its stored boundary.
+  if(target.from===target.to&&from===target.from&&target.value&&value&&target.value.percentMin!==value.percentMin&&target.number>1){
+    const peers=current.filter(r=>r.kind===kind&&r.number===target.number-1&&
+      r.from===target.from&&r.to===target.to&&r.value?.observedUpper===target.value!.percentMin);
+    if(peers.length!==1)throw new Error('Cannot identify a unique adjoining same-day historical version. No records were saved.');
+    const peer=peers[0];
+    if(!peer.value||value.percentMin<=peer.value.percentMin||value.percentMin>=value.observedUpper)
+      throw new Error('Historical shared boundary must be between the adjoining lower and upper boundaries.');
+    replacements.set(peer.id,{...peer,revision:peer.revision+1,value:{...peer.value,observedUpper:value.percentMin}});
   }
-  const corrected=qualifyZoneVersions(kind,baseline,current.map(r=>r.id===id?replacement:r));
+  const corrected=qualifyZoneVersions(kind,baseline,current.map(r=>replacements.get(r.id)??r));
   const updated=corrected.find(r=>r.id===id)!;
   if(updated.value&&updated.from===updated.to&&updated.value.percentMin>=updated.value.observedUpper){
     throw new Error('Historical lower boundary must be below its recorded upper boundary.');
   }
-  if(updated.value&&updated.from!==updated.to){
-    const zone=resolveZoneVersions(kind,baseline,corrected,updated.from).zones[updated.number-1];
-    if(zone)return corrected.map(r=>r.id===id?{...r,value:{...updated.value!,observedUpper:zone.percentMax}}:r);
-  }
-  return corrected;
+  return reconcileZoneRangeMutation(kind,baseline,current,baseline,corrected);
 }
 
 /** Remove only the selected numbered-zone version. Invalid resulting lower
@@ -225,7 +330,7 @@ export function deleteZoneVersion(kind: ZoneHistoryKind, baseline: readonly Zone
   const current=qualifyZoneVersions(kind,baseline,rows);
   const target=current.find(r=>r.id===id&&r.kind===kind);
   if(!target||target.revision!==expectedRevision)throw new Error('Zone version changed. Reopen history.');
-  return qualifyZoneVersions(kind,baseline,current.filter(r=>r.id!==id));
+  return reconcileZoneRangeMutation(kind,baseline,current,baseline,current.filter(r=>r.id!==id));
 }
 
 

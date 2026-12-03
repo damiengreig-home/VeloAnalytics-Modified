@@ -134,3 +134,36 @@ test('lower-only upgrade preserves existing source identity and dates, and creat
   assert.deepEqual(resolveZoneVersions(kind,baseline,next,dates[1]).zones,changed(85));
   assert.deepEqual(upgradeZoneRangeHistory(kind,baseline,next),next);
 });
+
+
+test('historical correction updates both aligned ranges without allocating new versions',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],dates[1],changed(80)),record('two',2,dates[1],null,changed(85))]);
+  const target=rows.find(r=>r.number===3&&r.version===1);
+  const fixed=correctZoneVersion(kind,baseline,rows,target.id,target.revision,target.from,{...target.value,percentMin:82});
+  assert.equal(fixed.length,rows.length);
+  assert.deepEqual(fixed.map(r=>[r.id,r.version]),rows.map(r=>[r.id,r.version]));
+  assert.equal(fixed.find(r=>r.number===2&&r.version===1).value.observedUpper,82);
+  assert.deepEqual(resolveZoneVersions(kind,baseline,fixed,dates[0]).zones,changed(82));
+  assert.deepEqual(resolveZoneVersions(kind,baseline,fixed,dates[1]).zones,changed(85));
+});
+test('historical date correction moves a uniquely linked threshold transition atomically',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],dates[1],changed(80)),record('two',2,dates[1],null,changed(85))]);
+  const target=rows.find(r=>r.number===3&&r.version===1);
+  const fixed=correctZoneVersion(kind,baseline,rows,target.id,target.revision,'2025-02-01',target.value);
+  assert.deepEqual(fixed.filter(r=>r.version===1).map(r=>[r.number,r.from,r.to]),[[2,'2025-02-01',dates[1]],[3,'2025-02-01',dates[1]]]);
+  assert.deepEqual(resolveZoneVersions(kind,baseline,fixed,dates[0]).zones,baseline);
+  assert.deepEqual(resolveZoneVersions(kind,baseline,fixed,'2025-02-01').zones,changed(80));
+});
+test('date change rejects a partial range when neighbouring version contains an unrelated change',()=>{
+  const proposed=changed(80).map((z,i)=>i===1?{...z,name:'Endurance revised'}:z);
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],null,proposed)]);
+  const target=rows.find(r=>r.number===3);
+  const original=structuredClone(rows);
+  assert.throws(()=>correctZoneVersion(kind,baseline,rows,target.id,target.revision,'2025-02-01',target.value),/different ranges within one effective interval/);
+  assert.deepEqual(rows,original);
+});
+test('deleting an upper-only record cannot silently turn baseline into a multi-range version',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],null,changed(80))]);
+  const target=rows.find(r=>r.number===2);
+  assert.throws(()=>deleteZoneVersion(kind,baseline,rows,target.id,target.revision),/different ranges within one effective interval/);
+});

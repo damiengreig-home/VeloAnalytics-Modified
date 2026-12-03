@@ -244,7 +244,7 @@ test('prior lower-only schema-2 history gains missing adjoining versions once, p
   assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
   writeAthleteProfile(storage,migrated,raw,d);
   assert.deepEqual(readAthleteProfile(storage,d),migrated);
-  const removed=deleteAthleteZoneVersion(migrated,d,migrated.zoneVersions[0]);
+  const removed=deleteAthleteZoneVersion(migrated,d,migrated.zoneVersions.find(r=>r.number===2));
   writeAthleteProfile(storage,removed,JSON.stringify(migrated),d);
   assert.deepEqual(readAthleteProfile(storage,d),removed);
 });

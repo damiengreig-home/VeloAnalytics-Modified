@@ -4,6 +4,7 @@ import { snapshotAtDate } from './athleteCalculationProfile.ts';
 import type { AppliedProfileInputs } from './athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 import type { ZoneDefinition } from '../types';
+import { reconcileZoneRangeMutation } from './zoneVersionHistory.ts';
 
 export const BASELINE_START = '1900-01-01';
 export const BASELINE_VERSION = 0;
@@ -39,7 +40,12 @@ export function correctProfileBaseline(
   } else {
     Object.assign(fallbacks, { [kind]: { value, provenance: 'configured_baseline' } });
   }
-  const corrected = validateAthleteProfile({ ...profile, fallbacks });
+  let corrected = validateAthleteProfile({ ...profile, fallbacks });
+  if(profile.schemaVersion===2&&(kind==='powerZoneDefinitions'||kind==='hrZoneDefinitions')){
+    const before=profile.fallbacks[kind]?.value??defaults[kind];
+    const after=corrected.fallbacks[kind]?.value??defaults[kind];
+    corrected=validateAthleteProfile({...corrected,zoneVersions:reconcileZoneRangeMutation(kind,before,profile.zoneVersions??[],after,corrected.zoneVersions??[])});
+  }
   // Preserve original provenance and legacy CP source value on a no-op save.
   return JSON.stringify(current.value) === JSON.stringify(value) ? validateAthleteProfile(profile) : corrected;
 }
