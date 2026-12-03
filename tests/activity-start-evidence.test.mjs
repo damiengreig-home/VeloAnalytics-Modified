@@ -52,3 +52,13 @@ test('Garmin named local dates and manually entered dates have attributable prov
   assert.equal(resolveEvidenceDate(manualActivityStart('2024-02-29'), null).date, '2024-02-29');
   assert.equal(manualActivityStart('2025-02-29').basis, 'unknown');
 });
+
+
+test('malformed or unrecognised archive evidence cannot supply an effective date', () => {
+  for (const value of [
+    { basis: 'import_time', localDate: '2025-07-01' },
+    { basis: 'manual', localDate: '2025-02-29' },
+    { basis: 'fit_session', instant: '2025-07-01T00:30:00', localDate: '2025-07-01' },
+  ]) assert.equal(resolveEvidenceDate(value, 'Australia/Perth').date, null);
+  assert.equal(garminActivityStart(undefined, '2025-07-01T00:30:00+08:00').basis, 'unknown');
+});

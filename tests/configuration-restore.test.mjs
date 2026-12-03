@@ -89,3 +89,11 @@ test('verification failures roll back and failed rollback is distinguished', () 
   };
   assert.throws(() => persistConfigRestore(s, plan({ schemaVersion: 1, cp: 245, theme: 'dark' })), /rollback could not be verified/);
 });
+
+
+test('legacy keyed metric snapshots retain their original shape', () => {
+  const s = storage();
+  const metrics = { synthetic: { cp: 240 } };
+  persistConfigRestore(s, plan({ schemaVersion: 1, metrics }));
+  assert.deepEqual(JSON.parse(s.getItem('veloanalytics_metrics_snapshots')), metrics);
+});

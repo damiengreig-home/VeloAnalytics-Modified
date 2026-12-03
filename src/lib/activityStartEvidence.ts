@@ -72,7 +72,9 @@ export function garminActivityStart(local: unknown, gmt: unknown): ActivityStart
   const gmtClock = clockDate(gmt);
   const utc = gmtClock && !gmtClock.zone
     ? explicitInstant(gmtClock.date + 'T' + gmtClock.clock + 'Z', 'garmin')
-    : explicitInstant(gmt, 'garmin');
+    : gmtClock && /^(Z|[+-]00:00)$/i.test(gmtClock.zone)
+      ? explicitInstant(gmt, 'garmin')
+      : unknownActivityStart();
   if (!localClock) return utc;
   if (utc.basis !== 'unknown' && utc.instant) {
     const localAsUtc = Date.parse(localClock.date + 'T' + localClock.clock + 'Z');
@@ -92,7 +94,17 @@ export function manualActivityStart(date: unknown): ActivityStartEvidence {
 export function resolveEvidenceDate(
   evidence: ActivityStartEvidence | undefined, fallbackTimeZone: string | null,
 ): ActivityProfileDate {
-  if (!evidence || evidence.basis === 'unknown') return { date: null, provenance: 'unknown' };
+  if (!evidence || !['fit_session', 'fit_first_record', 'csv_first_record', 'garmin', 'manual'].includes(evidence.basis)) {
+    return { date: null, provenance: 'unknown' };
+  }
+  // Archived summaries are untrusted JSON; validate again at the analytical boundary.
+  if (evidence.localDate !== undefined && !isProfileDate(evidence.localDate)) {
+    return { date: null, provenance: 'unknown' };
+  }
+  if (evidence.instant !== undefined &&
+    (typeof evidence.instant !== 'string' || explicitInstant(evidence.instant, 'fit_session').basis === 'unknown')) {
+    return { date: null, provenance: 'unknown' };
+  }
   return resolveActivityProfileDate(evidence.instant ?? '', {
     localDate: evidence.localDate, fallbackTimeZone,
   });

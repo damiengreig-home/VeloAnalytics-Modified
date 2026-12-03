@@ -39,7 +39,6 @@ const arrayFields = {
   hrvHistory: 'veloanalytics_hrv_history',
   strengthTemplates: 'veloanalytics_strength_templates',
   history: 'veloanalytics_history',
-  metrics: 'veloanalytics_metrics_snapshots',
 } as const;
 
 /**
@@ -103,6 +102,11 @@ export function planLegacyConfigRestore(
       if (ids.size === 0 || (input.activeBikeId !== undefined && !ids.has(String(input.activeBikeId)))) invalid(field);
     }
     entries.set(key, JSON.stringify(value));
+  }
+  // Older full archives may carry metrics snapshots as an array or keyed object.
+  if (input.metrics !== undefined) {
+    if (!Array.isArray(input.metrics) && !object(input.metrics)) invalid('metrics');
+    entries.set('veloanalytics_metrics_snapshots', JSON.stringify(input.metrics));
   }
   if (input.multisportThresholds !== undefined) {
     if (!object(input.multisportThresholds)) invalid('multisportThresholds');
