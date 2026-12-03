@@ -1,5 +1,41 @@
-import type { ProfileKind, ProfileRecord } from './athleteProfile';
-import type { AppliedProfileInputs } from './athleteCalculationProfile';
+import { validateAthleteProfile } from './athleteProfile.ts';
+import type { AthleteProfile, ProfileKind, ProfileRecord } from './athleteProfile.ts';
+import { snapshotAtDate } from './athleteCalculationProfile.ts';
+import type { AppliedProfileInputs } from './athleteCalculationProfile.ts';
+import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
+
+export const BASELINE_START = '1900-01-01';
+export const BASELINE_VERSION = 0;
+export type HistoryEditRequest = { recordId: string } | { baselineKind: ProfileKind; zoneIndex?: number };
+
+export function baselineEditKey(profile: AthleteProfile, kind: ProfileKind): string {
+  return JSON.stringify(profile.fallbacks[kind] ?? null);
+}
+
+/** Correct the existing fallback, not a competing effective interval.
+ * Baseline dates and version are fixed display conventions.
+ */
+export function correctProfileBaseline(
+  profile: AthleteProfile, kind: ProfileKind, value: unknown,
+  expectedKey: string, defaults: LegacyProfileDefaults,
+): AthleteProfile {
+  if (baselineEditKey(profile, kind) !== expectedKey) {
+    throw new Error('The baseline changed. Reopen it from Configuration History.');
+  }
+  const current = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
+  if (JSON.stringify(current.value) === JSON.stringify(value)) return validateAthleteProfile(profile);
+  const fallbacks = { ...profile.fallbacks };
+  if (value === null) {
+    if (!['manualCP', 'manualWPrime', 'bodyMassKg'].includes(kind)) {
+      throw new Error('This baseline requires a value.');
+    }
+    delete fallbacks[kind];
+  } else {
+    Object.assign(fallbacks, { [kind]: { value, provenance: 'configured_baseline' } });
+  }
+  return validateAthleteProfile({ ...profile, fallbacks });
+}
+
 import type { ZoneDefinition } from '../types';
 
 type ZoneRecord = ProfileRecord<'powerZoneDefinitions' | 'hrZoneDefinitions'>;
@@ -29,9 +65,8 @@ function compareRecords(a: ProfileRecord | null, b: ProfileRecord | null): numbe
   return a.from.localeCompare(b.from) || (a.version ?? 0) - (b.version ?? 0) || a.id.localeCompare(b.id);
 }
 
-/** Display projection, including optional undated baseline inputs. Baselines
- * are not dated records: no fabricated IDs, versions or effective boundaries.
- */
+/** Display projection. Baselines are fallback inputs with fixed display
+ * dates/version, not competing dated records. */
 export function configurationHistoryRows(records: readonly ProfileRecord[], labels: Labels, baseline?: AppliedProfileInputs) {
   const parameterRows: ParameterHistoryRow[] = [];
   const zoneRows: ZoneHistoryRow[] = [];

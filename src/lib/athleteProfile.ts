@@ -31,7 +31,7 @@ export type ProfileRecord<K extends ProfileKind = ProfileKind> = {
   }
 }[K];
 export type ProfileFallbacks = {
-  [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' };
+  [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' | 'configured_baseline' };
 };
 export interface AthleteProfile {
   schemaVersion: 1;
@@ -41,7 +41,7 @@ export interface AthleteProfile {
 }
 export type ResolvedValue<K extends ProfileKind> =
   | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; version?: number; sourceActivityId?: string }
-  | { value: ProfileValues[K]; provenance: 'legacy' | 'default' }
+  | { value: ProfileValues[K]; provenance: 'legacy' | 'default' | 'configured_baseline' }
   | { value: null; provenance: 'unknown' };
 
 const kinds: readonly ProfileKind[] = [
@@ -172,7 +172,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     (a.version ?? 0) - (b.version ?? 0));
   for (const [kind, fallback] of Object.entries(input.fallbacks)) {
     if (!kinds.includes(kind as ProfileKind) || !object(fallback) ||
-      (fallback.provenance !== 'legacy' && fallback.provenance !== 'default') ||
+      (fallback.provenance !== 'legacy' && fallback.provenance !== 'default' && fallback.provenance !== 'configured_baseline') ||
       !validValue(kind as ProfileKind, fallback.value, fallback.provenance === 'legacy')) {
       throw new Error('Invalid athlete profile fallback');
     }

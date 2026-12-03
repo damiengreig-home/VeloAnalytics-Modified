@@ -81,7 +81,7 @@ test('pre-version calculation receipts remain current until effective inputs act
   assert.ok(!profileInputsMatch(old, next));
 });
 
-import { configurationHistoryRows } from '../src/lib/athleteProfileHistory.ts';
+import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEditKey, correctProfileBaseline } from '../src/lib/athleteProfileHistory.ts';
 
 test('history baseline reflects actual undated calculation inputs without fabricated dates or identities', () => {
   const p = putProfileRecord(migrateLegacyAthleteProfile({cp:125},defaults),cp('a','2025-01-01',null,265));
@@ -108,4 +108,33 @@ test('same-day version creation invalidates changed effective inputs but correct
   assert.ok(!profileInputsMatch(original,applied));
   const corrected = putProfileRecord(next,{...next.records[0],revision:3,value:255});
   assert.ok(profileInputsMatch(applied,snapshotForActivity(corrected,evidence,defaults)));
+});
+
+
+test('baseline correction persists as version zero fallback without changing dated versions', () => {
+  const p = putProfileRecord(migrateLegacyAthleteProfile({cp:125},defaults),cp('a','2025-01-01',null,265));
+  assert.equal(BASELINE_START,'1900-01-01');
+  assert.equal(BASELINE_VERSION,0);
+  const key = baselineEditKey(p,'cp');
+  assert.deepEqual(correctProfileBaseline(p,'cp',250,key,defaults),p);
+  const corrected = correctProfileBaseline(p,'cp',125,key,defaults);
+  assert.deepEqual(corrected.records,p.records);
+  assert.equal(snapshotForActivity(corrected,manualDate('2024-01-01'),defaults).inputs.cp.value,125);
+  assert.equal(snapshotForActivity(corrected,undefined,defaults).inputs.cp.value,125);
+  assert.ok(profileInputsMatch(snapshotForActivity(p,manualDate('2025-01-01'),defaults),snapshotForActivity(corrected,manualDate('2025-01-01'),defaults)));
+  assert.ok(!profileInputsMatch(snapshotForActivity(p,undefined,defaults),snapshotForActivity(corrected,undefined,defaults)));
+  assert.throws(()=>correctProfileBaseline(corrected,'cp',240,key,defaults),/baseline changed/);
+  assert.throws(()=>correctProfileBaseline(p,'cp',null,key,defaults),/requires a value/);
+});
+test('baseline optional value and zone corrections preserve dated records and validate inputs', () => {
+  const p = migrateLegacyAthleteProfile({},defaults);
+  const withMass = correctProfileBaseline(p,'bodyMassKg',75,baselineEditKey(p,'bodyMassKg'),defaults);
+  assert.equal(snapshotForActivity(withMass,undefined,defaults).inputs.bodyMassKg.value,75);
+  const cleared = correctProfileBaseline(withMass,'bodyMassKg',null,baselineEditKey(withMass,'bodyMassKg'),defaults);
+  assert.equal(snapshotForActivity(cleared,undefined,defaults).inputs.bodyMassKg.value,null);
+  const zones = [{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
+  const next = correctProfileBaseline(cleared,'hrZoneDefinitions',zones,baselineEditKey(cleared,'hrZoneDefinitions'),defaults);
+  assert.deepEqual(snapshotForActivity(next,undefined,defaults).inputs.hrZoneDefinitions.value,zones);
+  assert.deepEqual(next.records,p.records);
+  assert.throws(()=>correctProfileBaseline(next,'hrZoneDefinitions',[{...zones[0],percentMax:0}],baselineEditKey(next,'hrZoneDefinitions'),defaults));
 });

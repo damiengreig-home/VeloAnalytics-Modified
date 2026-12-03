@@ -7,6 +7,7 @@ import type { AthleteProfile } from '../../lib/athleteProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import { AthleteProfileEditor, AthleteConfigurationHistory } from './AthleteProfileEditor';
 import type { ZoneEditRequest, ZoneProfileKind } from './AthleteProfileEditor';
+import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
 
 type EditTab = 'general' | 'zones' | 'equipment';
 type Panel = { expanded: boolean; setExpanded: (value: boolean) => void };
@@ -60,12 +61,12 @@ function Value({ label, value }: { label: string; value: React.ReactNode }) {
 export function AthletePage(p: AthletePageProps) {
   const [zoneEditRequest, setZoneEditRequest] = useState<ZoneEditRequest | null>(null);
   const consumeZoneEdit = useCallback(() => setZoneEditRequest(null), []);
-  const [historyEditRequest, setHistoryEditRequest] = useState<string | null>(null);
+  const [historyEditRequest, setHistoryEditRequest] = useState<HistoryEditRequest | null>(null);
   const consumeHistoryEdit = useCallback(() => setHistoryEditRequest(null), []);
-  function editHistoryRecord(recordId: string) {
+  function editHistoryRecord(request: HistoryEditRequest) {
     p.physiology.setExpanded(true);
     setZoneEditRequest(null);
-    setHistoryEditRequest(recordId);
+    setHistoryEditRequest(request);
   }
   function editZone(kind: ZoneProfileKind, index: number) {
     p.physiology.setExpanded(true);
