@@ -21,7 +21,7 @@ interface WPrimeAnalysisProps {
   setIsPointLocked: (locked: boolean) => void;
   cp: number;
   cpMode: 'manual' | 'estimated';
-  setCpMode: (mode: 'manual' | 'estimated') => void;
+  onEditProfile: () => void;
 }
 
 export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
@@ -37,7 +37,7 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
   setIsPointLocked,
   cp,
   cpMode,
-  setCpMode
+  onEditProfile
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartAreaRef = useRef<HTMLDivElement>(null);
@@ -153,30 +153,8 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
 
               <div className="flex items-center justify-center gap-3 py-3 border-t border-app-border/30 bg-app-card/10 export-ignore">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">Analysis Mode</span>
-                <div className="flex bg-app-bg/50 p-1 rounded-full border border-app-border">
-                  <button 
-                    onClick={() => setCpMode('manual')}
-                    className={cn(
-                      "px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all",
-                      cpMode === 'manual' 
-                        ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                        : "text-app-muted hover:text-app-text"
-                    )}
-                  >
-                    Active CP
-                  </button>
-                  <button 
-                    onClick={() => setCpMode('estimated')}
-                    className={cn(
-                      "px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all",
-                      cpMode === 'estimated' 
-                        ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                        : "text-app-muted hover:text-app-text"
-                    )}
-                  >
-                    Estimated CP
-                  </button>
-                </div>
+                <span className="text-xs font-bold">{cpMode === 'manual' ? 'Manual' : 'Estimated'}</span>
+                <button type="button" onClick={onEditProfile} className="rounded-full border border-app-border px-3 py-2 text-xs font-bold">Manage profile</button>
               </div>
 
               {/* CP & W' Analysis */}

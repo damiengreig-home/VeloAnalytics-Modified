@@ -24,7 +24,7 @@ import { SectionHeader } from './components/ui/SectionHeader';
 
 import { CyclingDataPoint, WeatherData, StrengthTemplate } from './types';
 import { useMetricsWorker } from './hooks/useMetricsWorker';
-import { useSharedSettings } from './hooks/useSharedSettings';
+import { useSharedSettings, PROFILE_DEFAULTS } from './hooks/useSharedSettings';
 import { useActivityHistory } from './hooks/useActivityHistory';
 import { useDashboardState } from './hooks/useDashboardState';
 import { usePageNavigation } from './hooks/usePageNavigation';
@@ -99,11 +99,11 @@ export default function App() {
     maxHR,
     theme, setTheme,
     smoothingWindow, setSmoothingWindow,
-    cpMode, setCpMode,
+    cpMode,
     powerZoneDefinitions,
     hrZoneDefinitions,
     pmcIncludedSports, setPmcIncludedSports,
-    multisportThresholds, setMultisportThresholds,
+    multisportThresholds,
     strengthTemplates, setStrengthTemplates
   } = settings;
 
@@ -992,7 +992,6 @@ export default function App() {
       <Header 
         estimatedCp={estimatedCp}
         cp={cp}
-        setCP={settings.setCP}
         autoUpdateCP={settings.autoUpdateCP}
         showUploadView={showUploadView}
         setShowUploadView={setShowUploadView}
@@ -1051,8 +1050,9 @@ export default function App() {
         {isLoadingActivity && <p role="status" className="mb-4 text-sm text-app-muted">Loading activity…</p>}
         {page === 'athlete' && (
           <AthletePage
-            cp={cp} maxHR={maxHR} restingHR={multisportThresholds.restingHR}
-            weight={userWeight} weightUnit={weightUnit} manualCP={manualCP} manualWPrime={manualWPrime}
+            profile={settings.athleteProfile} defaults={PROFILE_DEFAULTS} referenceDate={settings.referenceDate} onSaveProfile={settings.commitAthleteProfile}
+            activityDuration={history.reduce((sum, h) => sum + (Number.isFinite(h.duration) ? h.duration : 0), 0)}
+            activityDistance={history.reduce((sum, h) => sum + (Number.isFinite(h.distance) ? h.distance! : 0), 0)}
             powerZones={powerZoneDefinitions} hrZones={hrZoneDefinitions}
             equipment={settings.equipment} activeBikeId={settings.activeBikeId} activityCount={history.length}
             physiology={{ expanded: isAthletePhysiologyExpanded, setExpanded: setIsAthletePhysiologyExpanded }}
@@ -1068,12 +1068,12 @@ export default function App() {
               overview={{ summary, data, currentPMC, history, userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}
               swim={{ isExpanded: isSwimExpanded, setIsExpanded: setIsSwimExpanded, summary }}
-              metrics={{ isChartExpanded, setIsChartExpanded, metricsConfig, activeMetrics: validActiveMetrics, setActiveMetrics, smoothingWindow, setSmoothingWindow, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, estimatedCp, cp, manualCP, powerZoneDefinitions, hrZoneDefinitions, maxHR, cpMode, setCpMode, sportCategory: summary.sportCategory }}
+              metrics={{ isChartExpanded, setIsChartExpanded, metricsConfig, activeMetrics: validActiveMetrics, setActiveMetrics, smoothingWindow, setSmoothingWindow, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, estimatedCp, cp, manualCP, powerZoneDefinitions, hrZoneDefinitions, maxHR, cpMode, sportCategory: summary.sportCategory }}
               dynamicsTimeline={{ summary, data, dynamicsMetricsConfig, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, isExpanded: isCyclingDynamicsChartsExpanded, setIsExpanded: setIsCyclingDynamicsChartsExpanded }}
               dynamics={{ summary, data, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
               map={{ isMapExpanded, setIsMapExpanded, mapContainerRef, isMapMaximized, setIsMapMaximized, isFullscreen, toggleFullScreen, setActivePoint: throttledSetActivePoint, setIsPointLocked, mapProvider, setMapProvider, weather, isWeatherLoading, gpsPoints, activePoint, isPointLocked, mapType, setMapType, theme, data, showTraffic, setShowTraffic, showBicycling, setShowBicycling, showTransit, setShowTransit, googleMapRef, aiSettings: settings.aiSettings }}
               details={{ isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp, userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
-              wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, cpWPrime, manualCP, manualWPrime, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cp, cpMode, setCpMode }}
+              wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, cpWPrime, manualCP, manualWPrime, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cp, cpMode, onEditProfile: () => selectPage('athlete') }}
               curve={{ isPowerCurveExpanded, setIsPowerCurveExpanded, setSelectedHistoryIds, summary, allTimeBestCurve, rolling90DayBestCurve, mmpCurveRef, theme, selectedHistoryIds: [], getComparisonCurves: () => [] }}
               zones={{ isZonesExpanded, setIsZonesExpanded, summary }}
               laps={{ isLapsExpanded, setIsLapsExpanded, currentLaps, lapMode, setLapMode, sportCategory: summary.sportCategory }}
@@ -1106,19 +1106,10 @@ export default function App() {
 
       <SettingsModal 
         showSettings={showSettings}
+        onOpenAthlete={() => { setShowSettings(false); selectPage('athlete'); }}
         setShowSettings={setShowSettings}
-        cp={cp}
-        setCP={settings.setCP}
         autoUpdateCP={settings.autoUpdateCP}
         setAutoUpdateCP={settings.setAutoUpdateCP}
-        maxHR={maxHR}
-        setMaxHR={settings.setMaxHR}
-        manualCP={manualCP}
-        setManualCP={settings.setManualCP}
-        manualWPrime={manualWPrime}
-        setManualWPrime={settings.setManualWPrime}
-        userWeight={userWeight}
-        setUserWeight={settings.setUserWeight}
         weightUnit={weightUnit}
         setWeightUnit={settings.setWeightUnit}
         equipment={settings.equipment}
@@ -1129,11 +1120,6 @@ export default function App() {
         setActiveBikeId={settings.setActiveBikeId}
         enableVirtualPower={settings.enableVirtualPower}
         setEnableVirtualPower={settings.setEnableVirtualPower}
-        cpWPrime={cpWPrime}
-        powerZoneDefinitions={powerZoneDefinitions}
-        setPowerZoneDefinitions={settings.setPowerZoneDefinitions}
-        hrZoneDefinitions={hrZoneDefinitions}
-        setHrZoneDefinitions={settings.setHrZoneDefinitions}
         smoothingWindow={smoothingWindow}
         setSmoothingWindow={settings.setSmoothingWindow}
         history={history}
@@ -1150,8 +1136,6 @@ export default function App() {
         initialTab={settingsInitialTab}
         pmcIncludedSports={pmcIncludedSports}
         setPmcIncludedSports={setPmcIncludedSports}
-        multisportThresholds={multisportThresholds}
-        setMultisportThresholds={setMultisportThresholds}
       />
 
       <GarminSyncModal 

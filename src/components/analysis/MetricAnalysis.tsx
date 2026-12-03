@@ -27,7 +27,6 @@ interface MetricAnalysisProps {
   hrZoneDefinitions: ZoneDefinition[];
   maxHR: number;
   cpMode: 'manual' | 'estimated';
-  setCpMode: (mode: 'manual' | 'estimated') => void;
   sportCategory?: SportCategory;
 }
 
@@ -51,7 +50,6 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
   hrZoneDefinitions,
   maxHR,
   cpMode,
-  setCpMode,
   sportCategory = 'cycling'
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);

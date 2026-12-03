@@ -22,7 +22,6 @@ import type { AppPage } from '../../lib/navigation';
 interface HeaderProps {
   estimatedCp: number | null;
   cp: number;
-  setCP: (cp: number) => void;
   autoUpdateCP: boolean;
   showUploadView: boolean;
   setShowUploadView: (show: boolean) => void;
@@ -43,7 +42,6 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   estimatedCp,
   cp,
-  setCP,
   autoUpdateCP,
   showUploadView,
   setShowUploadView,
@@ -80,15 +78,16 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-1 sm:gap-2 bg-app-card/50 border border-app-border p-1 rounded-full shadow-sm">
               <div 
                 className="flex items-center gap-1 sm:gap-2 px-2 py-1 rounded-full hover:bg-app-card transition-colors"
-                title="Critical Power (Watts)"
+                title="Current reference critical power (watts); edit on Athlete page"
               >
                 <Zap className="w-3 h-3 sm:w-4 sm:h-4 text-orange-400" />
                 <input 
-                  id="header-cp" name="criticalPower" aria-label="Critical power (watts)"
+                  id="header-cp" name="criticalPower" aria-label="Current reference critical power (watts)"
                   type="number" 
                   value={cp || ''} 
                   placeholder="250"
-                  onChange={(e) => setCP(parseInt(e.target.value) || 0)}
+                  readOnly
+                  onClick={() => onNavigate('athlete')}
                   className="bg-transparent w-9 sm:w-12 text-[10px] sm:text-xs font-bold focus:outline-none text-orange-400"
                 />
                 <span className="text-[8px] sm:text-[10px] text-app-muted uppercase tracking-widest font-bold">W</span>
