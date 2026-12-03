@@ -254,6 +254,8 @@ export interface PMCDataPoint {
 }
 
 export interface HistoricalActivity {
+  /** Compact semantic identity of the inputs used for cached derivatives. */
+  profileInputIdentity?: string;
   id: string;
   date: string;
   startTime?: string;

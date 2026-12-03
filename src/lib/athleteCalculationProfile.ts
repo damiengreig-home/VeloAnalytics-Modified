@@ -101,29 +101,35 @@ export function calculationSettings(
 }
 
 
-/** Revision-only changes, such as closing an interval at a future boundary,
- * do not change an older activity's effective inputs. Retain the original
- * calculation snapshot and its revision as evidence rather than relabelling it.
+/** Compact exact semantic identity for the lightweight catalogue. Full
+ * calculation inputs and record revisions remain in the IndexedDB summary.
+ */
+export function profileSemanticKey(snapshot: ActivityProfileSnapshot): string {
+  return JSON.stringify([
+    snapshot.date.date, snapshot.date.provenance, 'timeZone' in snapshot.date ? snapshot.date.timeZone : null,
+    ...PROFILE_KINDS.map(kind => {
+      const input = snapshot.inputs[kind];
+      const value = Array.isArray(input.value)
+        ? input.value.map(zone => [zone.name, zone.percentMin, zone.percentMax, zone.color])
+        : input.value;
+      return [kind, value, input.provenance,
+        'recordId' in input ? input.recordId : null,
+        'sourceActivityId' in input ? input.sourceActivityId : null,
+        input.compatibility ?? null, input.sourceValue ?? null];
+    }),
+  ]);
+}
+
+/** Revision-only changes, including closing an interval at a future date,
+ * do not change an older activity's effective values. Retain its original receipt.
  */
 export function profileInputsMatch(
   stored: ActivityProfileSnapshot | undefined, current: ActivityProfileSnapshot,
 ): boolean {
   if (!stored || stored.schemaVersion !== 1 || !stored.inputs || !stored.date) return false;
   try {
-    if (stored.key !== JSON.stringify([stored.date, stored.inputs])) return false;
-    if (JSON.stringify(stored.date) !== JSON.stringify(current.date)) return false;
-    return PROFILE_KINDS.every(kind => {
-      const before = stored.inputs[kind];
-      const after = current.inputs[kind];
-      if (!before || !after) return false;
-      const identity = (value: AppliedValue<ProfileKind>) => ({
-        value: value.value, provenance: value.provenance,
-        recordId: 'recordId' in value ? value.recordId : undefined,
-        sourceActivityId: 'sourceActivityId' in value ? value.sourceActivityId : undefined,
-        compatibility: value.compatibility, sourceValue: value.sourceValue,
-      });
-      return JSON.stringify(identity(before)) === JSON.stringify(identity(after));
-    });
+    return stored.key === JSON.stringify([stored.date, stored.inputs]) &&
+      profileSemanticKey(stored) === profileSemanticKey(current);
   } catch {
     return false;
   }

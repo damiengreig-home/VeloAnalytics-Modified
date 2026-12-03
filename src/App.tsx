@@ -1163,9 +1163,8 @@ export default function App() {
         isOpen={showQuickLogModal}
         onClose={() => setShowQuickLogModal(false)}
         weightUnit={weightUnit}
-        maxHR={maxHR}
-        restingHR={multisportThresholds.restingHR}
-        multisportThresholds={multisportThresholds}
+        athleteProfile={settings.athleteProfile}
+        profileDefaults={PROFILE_DEFAULTS}
         pmcIncludedSports={pmcIncludedSports}
         strengthTemplates={strengthTemplates}
         onSaveTemplate={(tpl: StrengthTemplate) =>
