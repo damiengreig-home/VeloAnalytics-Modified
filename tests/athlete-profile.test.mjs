@@ -199,8 +199,8 @@ test('Type 2 transition preserves the original value, closes its interval and in
   const next = createProfileVersion(original, 'old', 1, cp('new', '2025-07-01', null, 245));
   assert.deepEqual(original, before);
   assert.deepEqual(next.records.filter(r => r.kind === 'cp'), [
-    cp('old', '2025-01-01', '2025-07-01', 220, 2),
-    cp('new', '2025-07-01', null, 245),
+    { ...cp('old', '2025-01-01', '2025-07-01', 220, 2), version: 1 },
+    { ...cp('new', '2025-07-01', null, 245), version: 2 },
   ]);
   assert.equal(resolveProfileValue(next, 'cp', '2025-06-30').value, 220);
   assert.equal(resolveProfileValue(next, 'cp', '2025-07-01').value, 245);
@@ -239,4 +239,46 @@ test('Type 2 zone transitions retain both complete sets and expose each interval
   assert.equal(zoneRows.length, 6);
   assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-06-30').value, oldZones);
   assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-07-01').value, newZones);
+});
+
+
+test('SCD correction and closure retain business version while concurrency revision changes', () => {
+  const initial = profile([cp('a', '2025-01-01', null, 250, 4)]);
+  const next = createProfileVersion(initial, 'a', 4, cp('b', '2025-07-01', null, 265));
+  assert.deepEqual(next.records.map(r => [r.id, r.version, r.revision, r.value, r.from, r.to]), [
+    ['a', 1, 5, 250, '2025-01-01', '2025-07-01'],
+    ['b', 2, 1, 265, '2025-07-01', null],
+  ]);
+  const corrected = putProfileRecord(next, { ...next.records[0], value: 255, revision: 6 });
+  assert.equal(corrected.records[0].version, 1);
+  assert.equal(corrected.records[0].revision, 6);
+  assert.equal(resolveProfileValue(corrected, 'cp', '2025-06-30').version, 1);
+  assert.equal(resolveProfileValue(corrected, 'cp', '2025-07-01').version, 2);
+  const closed = putProfileRecord(corrected, { ...corrected.records[1], to: '2026-01-01', revision: 2 });
+  assert.equal(closed.records[1].version, 2);
+  assert.equal(putProfileRecord(closed, cp('c', '2026-01-01', null, 280)).records[2].version, 3);
+  assert.throws(() => putProfileRecord(corrected, { ...corrected.records[0], revision: 7, version: 9 }), /cannot be changed/);
+  assert.throws(() => putProfileRecord(corrected, { ...corrected.records[0], revision: 6 }), /revision conflict/);
+});
+test('legacy business versions are allocated per kind by effective date, not edit counts', () => {
+  const legacy = [
+    cp('late', '2025-07-01', null, 265, 8),
+    { ...cp('hr', '2025-01-01', null, 190, 12), kind: 'maxHR' },
+    cp('early', '2025-01-01', '2025-07-01', 250, 3),
+  ];
+  const before = structuredClone(legacy);
+  const migrated = profile(legacy);
+  assert.deepEqual(migrated.records.map(r => [r.id, r.version, r.revision]), [
+    ['early', 1, 3], ['late', 2, 8], ['hr', 1, 12],
+  ]);
+  assert.deepEqual(profile(JSON.parse(JSON.stringify(migrated.records))), migrated);
+  assert.deepEqual(legacy, before);
+  assert.throws(() => profile(migrated.records.map(r => ({ ...r, version: 1 }))), /Duplicate athlete profile version/);
+  for (const version of [0, -1, 1.5, '1']) assert.throws(() => profile([{ ...legacy[0], version }]));
+});
+test('backdated insertion preserves previously allocated versions and effective date order', () => {
+  const original = profile([cp('a', '2025-01-01', '2025-07-01', 220), cp('b', '2025-07-01', null, 250)]);
+  const next = createProfileVersion(original, 'a', 1, cp('middle', '2025-04-01', '2025-07-01', 240));
+  assert.deepEqual(next.records.map(r => [r.id, r.version]), [['a', 1], ['middle', 3], ['b', 2]]);
+  assert.deepEqual(next.records.find(r => r.id === 'b'), original.records.find(r => r.id === 'b'));
 });

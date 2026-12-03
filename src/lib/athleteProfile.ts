@@ -18,7 +18,10 @@ export type ProfileKind = keyof ProfileValues;
 export type ProfileRecord<K extends ProfileKind = ProfileKind> = {
   [P in K]: {
     id: string;
+    /** Technical optimistic-concurrency counter. */
     revision: number;
+    /** Stable per-kind SCD version, optional on legacy documents and input candidates. */
+    version?: number;
     kind: P;
     from: string;
     to: string | null;
@@ -37,7 +40,7 @@ export interface AthleteProfile {
   fallbackTimeZone: string | null;
 }
 export type ResolvedValue<K extends ProfileKind> =
-  | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; sourceActivityId?: string }
+  | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; version?: number; sourceActivityId?: string }
   | { value: ProfileValues[K]; provenance: 'legacy' | 'default' }
   | { value: null; provenance: 'unknown' };
 
@@ -120,6 +123,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     if (!object(record) || typeof record.id !== 'string' || !record.id.trim() ||
       ids.has(record.id) || typeof record.revision !== 'number' ||
       !Number.isSafeInteger(record.revision) || record.revision < 1 ||
+      (record.version !== undefined && (typeof record.version !== 'number' || !Number.isSafeInteger(record.version) || record.version < 1)) ||
       !kinds.includes(record.kind as ProfileKind) || !isProfileDate(record.from) ||
       (record.to !== null && (!isProfileDate(record.to) || record.to <= record.from)) ||
       (record.provenance !== 'configured' && record.provenance !== 'estimated') ||
@@ -140,6 +144,25 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     if (previous.kind === next.kind && (previous.to === null || previous.to > next.from)) {
       throw new Error('Overlapping athlete profile intervals: ' + previous.from + ' to ' + (previous.to ?? 'open') + ' conflicts with ' + next.from + ' to ' + (next.to ?? 'open') + '. Close or correct the existing interval first.');
     }
+  }
+  // Allocate missing legacy versions in effective-date order, not edit order.
+  // Explicit versions are immutable and unique within each parameter kind.
+  const usedVersions = new Map<ProfileKind, Set<number>>();
+  const nextVersions = new Map<ProfileKind, number>();
+  for (const record of records) {
+    if (record.version === undefined) continue;
+    const used = usedVersions.get(record.kind) ?? new Set<number>();
+    if (used.has(record.version)) throw new Error('Duplicate athlete profile version');
+    used.add(record.version);
+    usedVersions.set(record.kind, used);
+    nextVersions.set(record.kind, Math.max(nextVersions.get(record.kind) ?? 1, record.version + 1));
+  }
+  for (const record of records) {
+    if (record.version !== undefined) continue;
+    const version = nextVersions.get(record.kind) ?? 1;
+    if (!Number.isSafeInteger(version)) throw new Error('Athlete profile version limit exceeded');
+    record.version = version;
+    nextVersions.set(record.kind, version + 1);
   }
   for (const [kind, fallback] of Object.entries(input.fallbacks)) {
     if (!kinds.includes(kind as ProfileKind) || !object(fallback) ||
@@ -204,6 +227,7 @@ export function resolveProfileValue<K extends ProfileKind>(
       provenance: record.provenance,
       recordId: record.id,
       revision: record.revision,
+      ...(record.version !== undefined ? { version: record.version } : {}),
       ...(record.sourceActivityId ? { sourceActivityId: record.sourceActivityId } : {}),
     };
   }
@@ -213,14 +237,19 @@ export function resolveProfileValue<K extends ProfileKind>(
 
 /** Apply a validated edit as one replacement document, retaining the existing record identity. */
 export function putProfileRecord(profile: AthleteProfile, candidate: ProfileRecord): AthleteProfile {
-  const previous = profile.records.find(r => r.id === candidate.id);
+  const normalised = validateAthleteProfile(profile);
+  const previous = normalised.records.find(r => r.id === candidate.id);
   if (previous && (previous.kind !== candidate.kind || candidate.revision !== previous.revision + 1)) {
     throw new Error('Athlete profile revision conflict');
   }
   if (!previous && candidate.revision !== 1) throw new Error('New profile records start at revision 1');
+  if (candidate.version !== undefined && (!previous || candidate.version !== previous.version)) {
+    throw new Error('Business versions are allocated automatically and cannot be changed');
+  }
   return validateAthleteProfile({
-    ...profile,
-    records: [...profile.records.filter(r => r.id !== candidate.id), candidate],
+    ...normalised,
+    records: [...normalised.records.filter(r => r.id !== candidate.id),
+      { ...candidate, version: previous?.version }],
   });
 }
 

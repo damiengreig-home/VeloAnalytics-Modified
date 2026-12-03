@@ -96,7 +96,7 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
             <tr>
               <th scope="col" className="px-3 py-2">Parameter</th>
               <th scope="col" className="px-3 py-2">Value</th>
-              <th scope="col" className="px-3 py-2">Revision</th>
+              <th scope="col" className="px-3 py-2">Version</th>
               <th scope="col" className="px-3 py-2 whitespace-nowrap">Start date</th>
               <th scope="col" className="px-3 py-2 whitespace-nowrap">End date</th>
             </tr>
@@ -115,7 +115,7 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
                   <div className="text-xs text-app-muted">{record.provenance}</div>
                   {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
                 </td>
-                <td className="px-3 py-2 tabular-nums">{record.revision}</td>
+                <td className="px-3 py-2 tabular-nums">{record.version ?? 'Not assigned'}</td>
                 <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.from}</td>
                 <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.to ?? 'Open'}</td>
               </tr>
@@ -144,7 +144,7 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
               <tr key={record.id + '-' + number} className="border-t border-app-border align-top">
                 <td className="px-3 py-2 text-app-muted">
                   {type}
-                  <div className="text-xs">{record.provenance} · revision {record.revision}</div>
+                  <div className="text-xs">{record.provenance} · version {record.version ?? 'Not assigned'}</div>
                   {record.sourceActivityId && <div className="text-xs">Source activity: {record.sourceActivityId}</div>}
                 </td>
                 <td className="px-3 py-2 tabular-nums">{number}</td>
@@ -327,7 +327,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
               <tr>
                 <th scope="col" className="px-3 py-2">Parameter</th>
                 <th scope="col" className="px-3 py-2">Value</th>
-                <th scope="col" className="px-3 py-2">Revision</th>
+                <th scope="col" className="px-3 py-2">Version</th>
                 <th scope="col" className="px-3 py-2 text-right">Edit</th>
               </tr>
             </thead>
@@ -343,7 +343,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                       <div className="text-xs text-app-muted">{input.provenance === 'legacy' ? 'Undated legacy fallback' : input.provenance}</div>
                       {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
                     </td>
-                    <td className="px-3 py-2">{'recordId' in input ? input.revision : 'Not dated'}</td>
+                    <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : 'Not dated'}</td>
                     <td className="px-3 py-2 text-right">
                       <button type="button" className={buttonClass} aria-label={(record ? 'Edit ' : 'Add dated ') + labels[kind][0]}
                         onClick={() => begin(kind, record)}>{record ? 'Edit' : 'Add'}</button>
@@ -376,7 +376,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             <p className="text-xs text-app-muted">
               {draft.operation === 'version'
                 ? 'Choose a later date within the selected interval. Saving closes the previous version on that date and inserts a new record, retaining the existing end boundary.'
-                : 'Correction replaces the value or dates of this exact record and increments its revision. It does not create a new effective version.'}
+                : 'Correction updates the value or dates of this exact record without changing its version number. It does not create a new effective version.'}
             </p>
           </div>
         )}

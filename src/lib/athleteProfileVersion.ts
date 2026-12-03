@@ -9,12 +9,13 @@ import type { AthleteProfile, ProfileRecord } from './athleteProfile.ts';
 export function createProfileVersion(
   profile: AthleteProfile, previousId: string, expectedRevision: number, successor: ProfileRecord,
 ): AthleteProfile {
-  const previous = profile.records.find(record => record.id === previousId);
+  const normalised = validateAthleteProfile(profile);
+  const previous = normalised.records.find(record => record.id === previousId);
   if (!previous || previous.revision !== expectedRevision) {
     throw new Error('Athlete profile revision conflict. Reopen the selected record.');
   }
-  if (successor.kind !== previous.kind || successor.revision !== 1 ||
-      profile.records.some(record => record.id === successor.id)) {
+  if (successor.kind !== previous.kind || successor.revision !== 1 || successor.version !== undefined ||
+      normalised.records.some(record => record.id === successor.id)) {
     throw new Error('A new effective version requires a new record ID, the same parameter and revision 1.');
   }
   if (!isProfileDate(successor.from) || successor.from <= previous.from ||
@@ -27,9 +28,9 @@ export function createProfileVersion(
     throw new Error('A new version must retain the selected interval end.');
   }
   return validateAthleteProfile({
-    ...profile,
+    ...normalised,
     records: [
-      ...profile.records.map(record => record.id === previousId
+      ...normalised.records.map(record => record.id === previousId
         ? { ...record, to: successor.from, revision: record.revision + 1 } : record),
       successor,
     ],

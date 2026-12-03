@@ -107,7 +107,7 @@ test('Athlete parameters and current zones use accessible tables with scoped edi
   assert.ok(parameterTable);
   assert.ok(zoneTable);
   const headers = table => [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
-  assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Revision', 'Edit']);
+  assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Version', 'Edit']);
   assert.deepEqual(headers(zoneTable), ['Type', 'Zone number', 'Zone title', 'Zone percent range', 'Edit']);
   assert.match(parameterTable, /begin\(kind, record\)/);
   assert.match(zoneTable, /editZone\(group\.kind, index\)/);
@@ -150,7 +150,7 @@ test('Configuration history uses two accessible tables with exact requested colu
     assert.ok(table, name);
     return [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
   };
-  assert.deepEqual(headers('Parameter History'), ['Parameter', 'Value', 'Revision', 'Start date', 'End date']);
+  assert.deepEqual(headers('Parameter History'), ['Parameter', 'Value', 'Version', 'Start date', 'End date']);
   assert.deepEqual(headers('Zone History'), ['Type', 'Zone number', 'Zone title', 'Zone percent range', 'Start date', 'End date']);
   assert.match(history, /configurationHistoryRows\(visibleRecords, labels\)/);
   assert.match(history, /onEditRecord\(record\.id\)/);
@@ -168,4 +168,14 @@ test('Athlete editor distinguishes effective version transitions from correction
   assert.match(editor, /save\(createProfileVersion\(profile, draft\.id, draft\.revision, candidate\)\)/);
   assert.match(editor, /save\(putProfileRecord\(profile, candidate\)\)/);
   assert.match(editor, /readOnly=\{draft\.operation === 'version'\}/);
+});
+
+
+test('Athlete displays business versions instead of technical correction revisions', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  assert.match(editor, /record\.version \?\? 'Not assigned'/);
+  assert.match(editor, /input\.version \?\? 'Not assigned'/);
+  assert.match(editor, /without changing its version number/);
+  assert.doesNotMatch(editor, />Revision<\/th>/);
+  assert.doesNotMatch(editor, /revision \{record\.revision\}/);
 });
