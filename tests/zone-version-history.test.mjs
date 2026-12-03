@@ -73,3 +73,14 @@ test('incompatible deletion rejects an invalid resulting range rather than delet
   const first=next.find(r=>r.number===3);
   assert.throws(()=>deleteZoneVersion(kind,baseline,next,first.id,first.revision),/Effective zones/);
 });
+
+
+test('repairing a legacy upper-only gap creates a dated change without modifying baseline',()=>{
+  const legacy=baseline.map((z,i)=>i===0?{...z,percentMax:50}:z);
+  const rows=migrateZoneVersions(kind,legacy,[record('repair',1,dates[0],null,baseline)]);
+  assert.equal(rows.length,1);
+  assert.deepEqual(resolveZoneVersions(kind,legacy,rows,dates[0]).zones,baseline);
+  assert.deepEqual(resolveZoneVersions(kind,legacy,rows,null).zones,legacy);
+  const created=createZoneVersions(kind,legacy,[],dates[0],baseline,()=> 'repair');
+  assert.deepEqual(resolveZoneVersions(kind,legacy,created,dates[0]).zones,baseline);
+});

@@ -13,6 +13,8 @@ export interface ZoneVersionValue {
   color: string;
   percentMin: number;
   terminalCap: number;
+  /** Original upper bound at write, for displaying empty historical intervals. */
+  observedUpper: number;
 }
 
 export interface ZoneVersion {
@@ -30,11 +32,15 @@ export interface ZoneVersion {
 
 function ownedValues(zones: readonly ZoneDefinition[]): ZoneVersionValue[] {
   const terminalCap = zones.at(-1)?.percentMax ?? 0;
-  return zones.map(({name, color, percentMin}) => ({name,color,percentMin,terminalCap}));
+  return zones.map(({name, color, percentMin, percentMax}) => ({name,color,percentMin,terminalCap,observedUpper:percentMax}));
 }
 function equal(a: ZoneVersionValue | null, b: ZoneVersionValue | null): boolean {
   return a === null || b === null ? a === b :
     a.name === b.name && a.color === b.color && a.percentMin === b.percentMin && a.terminalCap === b.terminalCap;
+}
+function sameRanges(a: readonly ZoneDefinition[], b: readonly ZoneDefinition[]): boolean {
+  return a.length===b.length && a.every((z,i)=>z.name===b[i].name && z.color===b[i].color &&
+    z.percentMin===b[i].percentMin && z.percentMax===b[i].percentMax);
 }
 function order(a: ZoneVersion,b: ZoneVersion): number {
   return a.from.localeCompare(b.from) || a.version-b.version;
@@ -62,8 +68,9 @@ export function chainZoneVersions(rows: readonly ZoneVersion[]): ZoneVersion[] {
         (row.sourceActivityId !== undefined && (typeof row.sourceActivityId !== 'string' || !row.sourceActivityId.trim())) ||
         (v !== null && (!v || typeof v.name !== 'string' || !v.name.trim() ||
           typeof v.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(v.color) ||
-          !Number.isFinite(v.percentMin) || !Number.isFinite(v.terminalCap) ||
-          v.percentMin < 0 || v.terminalCap <= v.percentMin || v.terminalCap > limit))) {
+          !Number.isFinite(v.percentMin) || !Number.isFinite(v.terminalCap) || !Number.isFinite(v.observedUpper) ||
+          v.percentMin < 0 || v.terminalCap <= v.percentMin || v.terminalCap > limit ||
+          v.observedUpper < 0 || v.observedUpper > limit))) {
       throw new Error('Invalid independent zone version.');
     }
     ids.add(row.id);
@@ -122,23 +129,36 @@ export function qualifyZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zo
 export function migrateZoneVersions(kind: ZoneHistoryKind, baseline: readonly ZoneDefinition[],
   snapshots: readonly ProfileRecord<ZoneHistoryKind>[]): ZoneVersion[] {
   let previous=ownedValues(baseline);
+  let previousRanges=baseline;
   const rows: ZoneVersion[]=[];
   for (const snapshot of [...snapshots].filter(r=>r.kind===kind)
     .sort((a,b)=>a.from.localeCompare(b.from)||(a.version??0)-(b.version??0))) {
     const error=zoneDefinitionError(kind,snapshot.value);
     if(error) throw new Error(error);
     const next=ownedValues(snapshot.value);
+    const repairOnly=previous.length===next.length && previous.every((v,i)=>equal(v,next[i])) && !sameRanges(previousRanges,snapshot.value);
+    const repairIndex=repairOnly?previousRanges.findIndex((z,i)=>z.percentMax!==snapshot.value[i].percentMax):-1;
     for(let i=0;i<Math.max(previous.length,next.length);i++){
       const before=previous[i]??null,after=next[i]??null;
-      if(equal(before,after))continue;
+      if(equal(before,after)&&i!==repairIndex)continue;
       rows.push({id:JSON.stringify([snapshot.id,i+1]),kind,number:i+1,
         version:rows.filter(r=>r.number===i+1).length+1,revision:snapshot.revision,
         from:snapshot.from,to:null,value:after,provenance:snapshot.provenance,
         ...(snapshot.sourceActivityId?{sourceActivityId:snapshot.sourceActivityId}:{})});
     }
     previous=next;
+    previousRanges=snapshot.value;
   }
-  return qualifyZoneVersions(kind,baseline,rows);
+  const qualified=qualifyZoneVersions(kind,baseline,rows);
+  // Only the last snapshot on a shared start date was ever effective.
+  const effective=new Map([...snapshots].filter(r=>r.kind===kind)
+    .sort((a,b)=>a.from.localeCompare(b.from)||(a.version??0)-(b.version??0)).map(r=>[r.from,r.value]));
+  for(const [date,value] of effective){
+    if(!sameRanges(resolveZoneVersions(kind,baseline,qualified,date).zones,value)){
+      throw new Error('Zone migration did not preserve effective ranges on '+date);
+    }
+  }
+  return qualified;
 }
 
 /** Create versions for changed zone-number-owned values only. The caller
@@ -150,14 +170,18 @@ export function createZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zon
   const error=zoneDefinitionError(kind,proposed);
   if(error)throw new Error(error);
   const current=qualifyZoneVersions(kind,baseline,rows);
-  const before=ownedValues(resolveZoneVersions(kind,baseline,current,date).zones);
+  const previous=resolveZoneVersions(kind,baseline,current,date).zones;
+  const before=ownedValues(previous);
   const after=ownedValues(proposed);
   const additions:ZoneVersion[]=[];
+  const repairOnly=before.length===after.length && before.every((v,i)=>equal(v,after[i])) && !sameRanges(previous,proposed);
+  const repairIndex=repairOnly?previous.findIndex((z,i)=>z.percentMax!==proposed[i].percentMax):-1;
   for(let i=0;i<Math.max(before.length,after.length);i++){
     const value=after[i]??null;
-    if(equal(before[i]??null,value))continue;
+    if(equal(before[i]??null,value)&&i!==repairIndex)continue;
     const version=current.filter(r=>r.kind===kind&&r.number===i+1).length+1;
-    additions.push({id:newId(),kind,number:i+1,version,revision:1,from:date,to:null,value,provenance:'configured'});
+    const to=current.filter(r=>r.kind===kind&&r.number===i+1&&r.from>date).map(r=>r.from).sort()[0]??null;
+    additions.push({id:newId(),kind,number:i+1,version,revision:1,from:date,to,value,provenance:'configured'});
   }
   return qualifyZoneVersions(kind,baseline,[...current,...additions]);
 }
@@ -171,7 +195,7 @@ export function correctZoneVersion(kind: ZoneHistoryKind, baseline: readonly Zon
   const current=qualifyZoneVersions(kind,baseline,rows);
   const target=current.find(r=>r.id===id&&r.kind===kind);
   if(!target||target.revision!==expectedRevision)throw new Error('Zone version changed. Reopen history.');
-  const replacement={...target,from,value,revision:target.revision+1,to:null};
+  const replacement={...target,from,value,revision:target.revision+1};
   const group=current.filter(r=>r.kind===kind&&r.number===target.number).sort(order);
   const index=group.findIndex(r=>r.id===id);
   if((index>0&&order(group[index-1],replacement)>0)||
