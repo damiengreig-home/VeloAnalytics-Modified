@@ -395,17 +395,17 @@ test('continuous timeline closes gaps and opens only the final dated version, wi
   assert.deepEqual(normaliseProfileTimeline(next),next);
   assert.deepEqual(p,before);
 });
-test('deletion reconnects middle and latest versions, preserves numbers and does not reuse deleted versions', () => {
+test('deletion reconnects middle and latest versions and compacts sequential business versions', () => {
   let p=profile([cp('a','2025-01-01','2025-04-01',220),cp('b','2025-04-01','2025-07-01',240),cp('c','2025-07-01',null,260)]);
   p=deleteProfileVersion(p,'b',1);
-  assert.deepEqual(p.records.map(r=>[r.id,r.version,r.to]),[['a',1,'2025-07-01'],['c',3,null]]);
+  assert.deepEqual(p.records.map(r=>[r.id,r.version,r.to]),[['a',1,'2025-07-01'],['c',2,null]]);
   p=deleteProfileVersion(p,'c',1);
   assert.deepEqual(p.records.map(r=>[r.id,r.version,r.to]),[['a',1,null]]);
-  assert.equal(p.versionHighWater.cp,3);
+  assert.equal(p.versionHighWater?.cp,undefined);
   assert.equal(resolveProfileValue(p,'cp','2025-08-01').value,220);
   assert.throws(()=>deleteProfileVersion(p,'a',1),/changed/);
   const next=createProfileVersion(p,'a',p.records[0].revision,cp('d','2025-09-01',null,275));
-  assert.equal(next.records[1].version,4);
+  assert.equal(next.records[1].version,2);
 });
 test('deletion of first/only dated record returns baseline coverage; same-day history remains coherent', () => {
   let p=profile([cp('a','2025-01-01','2025-01-01',220),cp('b','2025-01-01',null,250)],{cp:{value:200,provenance:'default'}});
@@ -415,7 +415,7 @@ test('deletion of first/only dated record returns baseline coverage; same-day hi
   p=deleteProfileVersion(p,'a',p.records[0].revision);
   assert.equal(baselineEnd(p.records,'cp'),null);
   assert.equal(resolveProfileValue(p,'cp','2025-01-01').value,200);
-  assert.equal(putProfileRecord(p,cp('c','2025-01-01',null,260)).records[0].version,3);
+  assert.equal(putProfileRecord(p,cp('c','2025-01-01',null,260)).records[0].version,1);
 });
 test('historical start correction updates preceding end and preserves business versions', () => {
   const p=profile([cp('a','2025-01-01','2025-07-01',220),cp('b','2025-07-01',null,250)]);
@@ -427,13 +427,12 @@ test('historical start correction updates preceding end and preserves business v
   assert.equal(backdated.records[0].to,'2025-01-01');
   assert.equal(backdated.records[0].version,3);
 });
-test('zone deletion removes a complete set and does not change other parameter timelines', () => {
+test('whole-zone-set deletion is rejected pending independent zone-number history', () => {
   const z={id:'z1',kind:'powerZoneDefinitions',from:'2025-01-01',to:'2025-07-01',revision:1,provenance:'configured',value:zoneSet(999)};
   const p=profile([z,{...z,id:'z2',from:'2025-07-01',to:null,value:updateZoneLowerBoundary(z.value,1,65)},cp('cp','2025-01-01',null,250)]);
-  const next=deleteProfileVersion(p,'z2',1);
-  assert.deepEqual(next.records.find(r=>r.id==='cp'),p.records.find(r=>r.id==='cp'));
-  assert.equal(next.records.find(r=>r.id==='z1').to,null);
-  assert.equal(configurationHistoryRows(next.records,historyLabels).zoneRows.length,z.value.length);
+  const before=structuredClone(p);
+  assert.throws(()=>deleteProfileVersion(p,'z2',1),/by zone number/);
+  assert.deepEqual(p,before);
 });
 
 
@@ -444,4 +443,16 @@ test('deleting the first of several versions extends only baseline coverage', ()
   assert.equal(resolveProfileValue(next,'cp','2025-05-01').value,200);
   assert.deepEqual(next.records,[p.records[1]]);
   assert.throws(()=>normaliseProfileTimeline(profile([cp('ancient','1899-12-31',null,220)])),/baseline date/);
+});
+
+
+test('previously reserved version numbers are compacted without changing calculation identity', () => {
+  const p=validateAthleteProfile({...emptyAthleteProfile(),versionHighWater:{cp:9},records:[
+    {...cp('a','2025-01-01','2025-07-01',220),version:2},
+    {...cp('b','2025-07-01',null,250),version:7},
+  ]});
+  const next=normaliseProfileTimeline(p);
+  assert.deepEqual(next.records.map(r=>[r.id,r.version,r.revision]),[['a',1,1],['b',2,1]]);
+  assert.equal(next.versionHighWater,undefined);
+  assert.deepEqual(normaliseProfileTimeline(next),next);
 });

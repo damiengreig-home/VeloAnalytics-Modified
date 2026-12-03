@@ -82,7 +82,6 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
     const subject = labels[record.kind as EditableKind][0];
     if (!window.confirm('Delete ' + subject + ' version ' + record.version + ' (' + record.from +
       ' to ' + (record.to ?? 'Open') + ')? ' +
-      (isZones(record.kind) ? 'This deletes the complete zone set. ' : '') +
       'The preceding version or baseline will cover the removed interval. Affected activity calculations may require refresh.')) return;
     try { onSaveProfile(deleteProfileVersion(profile, record.id, record.revision)); }
     catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete version'); }
@@ -92,12 +91,12 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
     <button type="button" className={editLinkClass}
       aria-label={'Edit ' + description + ' from ' + (record?.from ?? BASELINE_START) + ', version ' + (record?.version ?? BASELINE_VERSION)}
       onClick={() => onEditRecord(record ? { recordId: record.id } : { baselineKind: kind, zoneIndex })}>Edit</button>
-      {record && <> / <button type="button" className={editLinkClass} aria-label={'Delete ' + description + ' version ' + record.version} onClick={() => removeVersion(record)}>Delete</button></>}
+      {record && !isZones(kind) && <> / <button type="button" className={editLinkClass} aria-label={'Delete ' + description + ' version ' + record.version} onClick={() => removeVersion(record)}>Delete</button></>}
     </span>
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes a complete dated version and reconnects the previous interval. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
+      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes a dated parameter version, reconnects the previous interval and resequences version numbers. Whole-zone-set deletion is disabled while independent zone history is being implemented. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
       {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">

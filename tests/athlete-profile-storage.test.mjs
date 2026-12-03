@@ -173,7 +173,7 @@ test('corrected baseline values persist and round-trip without adding dated reco
 
 
 import { deleteProfileVersion } from '../src/lib/athleteProfileVersion.ts';
-test('deleted version allocation metadata and continuous dates persist through storage and restore', () => {
+test('sequential versions and continuous dates persist through storage and restore', () => {
   const p=putProfileRecord(emptyAthleteProfile(),{id:'a',kind:'cp',from:'2025-01-01',to:null,revision:1,value:250,provenance:'configured'});
   const next=createProfileVersion(p,'a',1,{id:'b',kind:'cp',from:'2025-07-01',to:null,revision:1,value:265,provenance:'configured'});
   const removed=deleteProfileVersion(next,'b',1);
@@ -181,10 +181,10 @@ test('deleted version allocation metadata and continuous dates persist through s
   writeAthleteProfile(storage,removed,null);
   assert.deepEqual(readAthleteProfile(storage),removed);
   assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:removed},defaults),removed);
-  assert.equal(removed.versionHighWater.cp,2);
+  assert.equal(removed.versionHighWater?.cp,undefined);
   assert.equal(removed.records[0].to,null);
   const newer=createProfileVersion(removed,'a',removed.records[0].revision,{id:'c',kind:'cp',from:'2026-01-01',to:null,revision:1,value:280,provenance:'configured'});
-  assert.equal(newer.records[1].version,3);
+  assert.equal(newer.records[1].version,2);
 });
 
 

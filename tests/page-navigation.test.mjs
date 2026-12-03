@@ -213,7 +213,7 @@ test('history supports confirmed dated deletion and derived baseline boundaries'
   assert.doesNotMatch(history, />Zone History<\/h4>/);
   assert.match(history, /window\.confirm\(/);
   assert.match(history, /onSaveProfile\(deleteProfileVersion\(profile, record\.id, record\.revision\)\)/);
-  assert.match(history, /\{record && <> \/ <button/);
+  assert.match(history, /\{record && !isZones\(kind\) && <> \/ <button/);
   assert.match(history, /baselineEnd\(visibleRecords, kind\)/);
   assert.match(editor, /input\.version \?\? 'Not assigned' : BASELINE_VERSION/);
 });

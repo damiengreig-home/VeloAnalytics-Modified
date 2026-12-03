@@ -145,14 +145,26 @@ export function normaliseProfileTimeline(input: unknown): AthleteProfile {
   }
   const records = [
     ...profile.records.filter(r => !continuousKinds.includes(r.kind)),
-    ...continuousKinds.flatMap(kind => chainRecords(profile.records, kind)),
+    ...continuousKinds.flatMap(kind => sequenceRecords(chainRecords(profile.records, kind))),
   ];
-  return validateAthleteProfile({ ...profile, records });
+  // Earlier candidates reserved deleted version numbers. Visible configuration
+  // versions are now sequential; retain legacy metadata only for hidden kinds.
+  const versionHighWater = Object.fromEntries(Object.entries(profile.versionHighWater ?? {})
+    .filter(([kind]) => !continuousKinds.includes(kind as ProfileKind)));
+  return validateAthleteProfile({ ...profile, records, versionHighWater });
 }
 
-/** Delete one dated version and reconnect its predecessor to the next start.
- * The implicit baseline covers dates before the first retained version.
- * Preserve the allocation high-water mark so deleted versions are not reused.
+/** Compact business version numbers in allocation order, preserving identity,
+ * technical write revision and same-day ordering. Numeric labels are not keys.
+ */
+function sequenceRecords(records: readonly ProfileRecord[]): ProfileRecord[] {
+  return [...records].sort((a,b) => (a.version ?? 0) - (b.version ?? 0))
+    .map((record,index) => record.version === index + 1 ? record
+      : { ...record, version: index + 1 });
+}
+
+/** Delete one dated parameter version, reconnect dates, and compact numbering.
+ * Zone-set deletion is disabled until independent zone histories are integrated.
  */
 export function deleteProfileVersion(profile: AthleteProfile, id: string, expectedRevision: number): AthleteProfile {
   const current = normaliseProfileTimeline(profile);
@@ -160,12 +172,12 @@ export function deleteProfileVersion(profile: AthleteProfile, id: string, expect
   if (!target || target.revision !== expectedRevision || !continuousKinds.includes(target.kind)) {
     throw new Error('The selected dated version changed or is unavailable. Reopen Configuration History.');
   }
-  const highest = current.records.reduce((max, r) => r.kind === target.kind ? Math.max(max, r.version ?? 0) : max,
-    current.versionHighWater?.[target.kind] ?? 0);
+  if (target.kind === 'powerZoneDefinitions' || target.kind === 'hrZoneDefinitions') {
+    throw new Error('Zone versions must be deleted by zone number, not as a complete set.');
+  }
   const remaining = current.records.filter(r => r.id !== id);
   return validateAthleteProfile({
     ...current,
-    versionHighWater: { ...current.versionHighWater, [target.kind]: highest },
-    records: [...remaining.filter(r => r.kind !== target.kind), ...chainRecords(remaining, target.kind)],
+    records: [...remaining.filter(r => r.kind !== target.kind), ...sequenceRecords(chainRecords(remaining, target.kind))],
   });
 }
