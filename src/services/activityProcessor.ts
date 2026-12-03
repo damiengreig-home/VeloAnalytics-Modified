@@ -421,6 +421,9 @@ export async function processActivityData(
     powerModel = resolvePowerModel(ctx.cpMode, ctx.manualCP, ctx.manualWPrime, cpWPrimeResult, 'initial_processing');
     const { cp: effectiveCP, wPrime: effectiveWPrime } = powerModel.applied;
     const wBal = await ctx.workerCalculateWPrimeBalance(points, effectiveCP, effectiveWPrime);
+    if (!Array.isArray(wBal) || wBal.length !== points.length || wBal.some(v => !Number.isFinite(v))) {
+      throw new Error('W prime worker returned an incomplete or invalid result');
+    }
     points.forEach((p, i) => {
       p.wPrimeBalance = wBal[i];
     });

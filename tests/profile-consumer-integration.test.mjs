@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings } from '../src/lib/athleteCalculationProfile.ts';
+import { processActivityData } from '../src/services/activityProcessor.ts';
+import { refreshProfileMetrics } from '../src/services/profileRecalculation.ts';
+
+const zones = [
+  { name: 'Z1', percentMin: 0, percentMax: 80, color: '#94a3b8' },
+  { name: 'Z2', percentMin: 80, percentMax: 100, color: '#22c55e' },
+];
+const defaults = { cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55,
+  thresholdRunPaceSecPerKm: 270, criticalSwimSpeedSecPer100m: 110,
+  powerZoneDefinitions: zones, hrZoneDefinitions: zones };
+let profile = emptyAthleteProfile();
+for (const [kind, first, second] of [['cp', 200, 300], ['maxHR', 180, 200]]) {
+  profile = putProfileRecord(profile, { id: kind+'-a', kind, from:'2025-01-01', to:'2025-07-01', value:first, revision:1, provenance:'configured' });
+  profile = putProfileRecord(profile, { id: kind+'-b', kind, from:'2025-07-01', to:null, value:second, revision:1, provenance:'configured' });
+}
+const points = date => Array.from({length:61}, (_, i) => ({
+  timestamp: new Date(Date.parse(date+'T00:00:00Z') + i*1000), power:180, heartRate:150,
+  speed:36, distance:i*10, altitude:10, cadence:90,
+}));
+const balance = async (p, cp, w) => p.map(() => w);
+async function process(date) {
+  const evidence = {basis:'manual',localDate:date};
+  const snapshot = snapshotForActivity(profile, evidence, defaults);
+  const data = points(date);
+  const {summary} = await processActivityData(data,'synthetic.fit',{
+    ...calculationSettings(snapshot,defaults), profileStartEvidence:evidence, profileSnapshot:snapshot,
+    bikeWeight:8, enableVirtualPower:false, ridingPosition:'hoods', surfaceType:'road', sportCategory:'cycling', source:'fit',
+    workerCalculatePowerCurve:async()=>[], workerEstimateCPWPrime:async()=>({cp:230,wPrime:17000}), workerCalculateWPrimeBalance:balance,
+  });
+  return {summary,data};
+}
+test('identical source measures on opposite sides of a profile boundary use different CP and HR zone inputs', async () => {
+  const a=await process('2025-06-30'), b=await process('2025-07-01');
+  assert.equal(a.summary.profileSnapshot.inputs.cp.value,200);
+  assert.equal(b.summary.profileSnapshot.inputs.cp.value,300);
+  assert.equal(a.summary.profileSnapshot.inputs.maxHR.value,180);
+  assert.equal(b.summary.profileSnapshot.inputs.maxHR.value,200);
+  assert.equal(a.summary.xPower,b.summary.xPower);
+  assert.ok(a.summary.bikeScore>b.summary.bikeScore);
+  assert.notDeepEqual(a.summary.powerZones,b.summary.powerZones);
+  assert.notDeepEqual(a.summary.hrZones,b.summary.hrZones);
+  assert.equal(a.summary.powerModel.applied.wPrime,17000);
+  assert.equal(a.summary.powerModel.applied.wPrimeSource,'activity_estimate');
+});
+test('targeted refresh changes derivatives without changing original measurement points', async () => {
+  const a=await process('2025-06-30');
+  const corrected=putProfileRecord(profile,{id:'cp-a',kind:'cp',from:'2025-01-01',to:'2025-07-01',value:250,revision:2,provenance:'configured'});
+  const snapshot=snapshotForActivity(corrected,a.summary.profileStartEvidence,defaults);
+  const original=structuredClone(a.data);
+  const result=await refreshProfileMetrics(a.summary,a.data,snapshot,defaults,balance);
+  assert.equal(result.status,'refreshed');
+  assert.ok(result.summary.bikeScore<a.summary.bikeScore);
+  assert.deepEqual(a.data,original);
+  assert.equal(result.summary.startTime.getTime(),a.summary.startTime.getTime());
+  assert.equal(result.summary.powerModel.applied.wPrime,17000);
+  assert.equal((await refreshProfileMetrics({...a.summary,profileSnapshot:undefined},a.data,snapshot,defaults,balance)).status,'blocked');
+  assert.equal((await refreshProfileMetrics(a.summary,a.data,snapshot,defaults,async()=>[])).status,'blocked');
+});

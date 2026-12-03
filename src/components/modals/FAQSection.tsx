@@ -140,7 +140,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How does Equipment weight affect speed?",
         beginnerAnswer: "Heavier bikes require more energy to accelerate and to pull uphill against gravity. On flat roads, weight matters much less than aerodynamics.",
-        technicalAnswer: "Mass directly affects the Force of Gravity (Fg = m · g · sin(θ)) and the Force of Acceleration (Fa = m · a). By defining your Bike Weight and Body Weight in settings, we can accurately calculate the power required to overcome gravitational potential energy on gradients.",
+        technicalAnswer: "Mass directly affects the Force of Gravity (Fg = m · g · sin(θ)) and the Force of Acceleration (Fa = m · a). By defining your Bike Weight in Settings and effective-dated Body Weight on Athlete, we can accurately calculate the power required to overcome gravitational potential energy on gradients.",
         keywords: ["weight", "gravity", "climbing", "mass", "acceleration"]
       }
     ]
@@ -232,8 +232,8 @@ const FAQ_DATA: FAQCategory[] = [
     items: [
       {
         question: "How do I navigate the three pages?",
-        beginnerAnswer: "Activity History is the default page for browsing, filtering and comparing recorded activities. Select an activity to open Activity for individual ride analysis. Athlete displays your profile, zones and equipment.",
-        technicalAnswer: "The three pages share application state. Contextual settings links open the corresponding settings tab, and header expansion controls apply to the current page.",
+        beginnerAnswer: "Activity History is the default page for browsing, filtering and comparing recorded activities. Select an activity to open Activity for individual ride analysis. Athlete manages effective-dated profile values and zones, and displays equipment and descriptive activity totals.",
+        technicalAnswer: "The three pages share application state. Athlete is the sole physiological configuration editor. Dates have inclusive starts and exclusive ends. Activity calculations use attributable start evidence; unknown dates use labelled undated fallbacks only. Reopen affected activities to refresh their calculations; legacy caches without sufficient evidence or changed virtual-power mass require original-source reprocessing. PMC and load are withheld for scopes with unqualified results.",
         keywords: ["navigation", "athlete", "activity", "history", "pages"]
       },
       {
@@ -356,13 +356,13 @@ const FAQ_DATA: FAQCategory[] = [
       {
         question: "How do I backup my data and settings?",
         beginnerAnswer: "Go to Settings > Maintenance. Download Config saves your preferences, credentials, strength templates, thresholds and bike profiles in a JSON file. Export .FIT Archive (ZIP) collects original activity files. Keep both exports private. The wellness section also provides CSV exports.",
-        technicalAnswer: "Configuration export retains the existing settings contract, including legacy fields. FIT archive export retrieves original activity files from IndexedDB and compresses them with fflate. Sleep, HRV and health CSVs can be exported separately.",
+        technicalAnswer: "Configuration schema 2 includes the canonical athlete profile, dated records and labelled legacy fallbacks. Schema 1 imports update only supplied undated fallbacks without replacing existing dated records. FIT archive export retrieves original activity files from IndexedDB and compresses them with fflate. Sleep, HRV and health CSVs can be exported separately.",
         keywords: ["backup", "export", "download", "save", "config", "zip", "fit archive", "json", "strength templates", "wellness"]
       },
       {
         question: "How do I restore a backup from another device?",
         beginnerAnswer: "Migration is a simple 2-step process: First, go to Settings > Maintenance and select your Config JSON file to restore all your settings, API keys, and bike profiles in one second. Second, drag and drop your .zip archive (or original .fit files) directly onto the app. VeloAnalytics will automatically unpack and parse all rides, instantly repopulating your detailed charts and database!",
-        technicalAnswer: "First, import your veloanalytics_config_backup.json in Settings > Maintenance to restore application state, API secrets, and thresholds atomically. Second, drop the veloanalytics_fit_archive.zip file onto the application dropzone. The background uploader automatically decompresses the archive in memory via unzipSync(), runs batch Web Worker parsing across all .fit files, and repopulates IndexedDB with full second-by-second telemetry, maps, and intervals.",
+        technicalAnswer: "First, import your veloanalytics_config_backup.json in Settings > Maintenance to validate and restore application settings, API secrets and athlete configuration before reload, with verified writes and attempted rollback on failure. Second, drop the veloanalytics_fit_archive.zip file onto the application dropzone. The background uploader automatically decompresses the archive in memory via unzipSync(), runs batch Web Worker parsing across all .fit files, and repopulates IndexedDB with full second-by-second telemetry, maps, and intervals.",
         keywords: ["restore", "import", "upload", "recovery", "migration", "zip", "unpack"]
       }
     ]

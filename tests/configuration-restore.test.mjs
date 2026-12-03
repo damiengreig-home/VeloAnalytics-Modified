@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planLegacyConfigRestore, persistConfigRestore } from '../src/lib/configurationRestore.ts';
+import { planLegacyConfigRestore, planCanonicalConfigRestore, persistConfigRestore } from '../src/lib/configurationRestore.ts';
+
+import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY } from '../src/lib/athleteProfileStorage.ts';
 
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
 const defaults = {
@@ -96,4 +99,29 @@ test('legacy keyed metric snapshots retain their original shape', () => {
   const metrics = { synthetic: { cp: 240 } };
   persistConfigRestore(s, plan({ schemaVersion: 1, metrics }));
   assert.deepEqual(JSON.parse(s.getItem('veloanalytics_metrics_snapshots')), metrics);
+});
+
+const canonicalPlan = (input, current) => planCanonicalConfigRestore(input, current, defaults, 'kg',
+  { syncActivities: true, apiKey: '' }, '', value => value, { cycling: true });
+const datedProfile = () => putProfileRecord(emptyAthleteProfile(), {
+  id: 'cp-a', kind: 'cp', from: '2025-01-01', to: null, value: 220, revision: 1, provenance: 'configured',
+});
+test('v1 restore updates only supplied fallbacks and preserves dated history and legacy source keys', () => {
+  const profile = datedProfile();
+  const s = storage({ [ATHLETE_PROFILE_STORAGE_KEY]: JSON.stringify(profile), veloanalytics_cp: '180', unrelated: 'preserved' });
+  persistConfigRestore(s, canonicalPlan({ schemaVersion: 1, cp: 240 }, profile));
+  const restored = JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY));
+  assert.deepEqual(restored.records, profile.records);
+  assert.deepEqual(restored.fallbacks.cp, { value: 240, provenance: 'legacy' });
+  assert.equal(s.getItem('veloanalytics_cp'), '180');
+  assert.equal(s.getItem('unrelated'), 'preserved');
+});
+test('v2 profile-only export round-trips and invalid input does not mutate storage', () => {
+  const profile = datedProfile();
+  const s = storage({ unrelated: 'preserved' });
+  persistConfigRestore(s, canonicalPlan({ schemaVersion: 2, athleteProfile: profile }, emptyAthleteProfile()));
+  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), profile);
+  assert.throws(() => canonicalPlan({ schemaVersion: 2, athleteProfile: { schemaVersion: 99 } }, profile));
+  assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), profile);
+  assert.equal(s.getItem('unrelated'), 'preserved');
 });
