@@ -57,3 +57,58 @@ export function deleteAthleteZoneVersion(input:AthleteProfile,defaults:LegacyPro
   return validateAthleteProfile({...profile,zoneVersions:deleteZoneVersion(record.kind,
     zoneBaseline(profile,defaults,record.kind),profile.zoneVersions??[],record.id,record.revision)});
 }
+
+
+export interface ZoneHistoryDisplayRow {
+  kind:ZoneHistoryKind;
+  number:number;
+  record:ZoneVersion|null;
+  name:string;
+  color:string|null;
+  from:string;
+  to:string|null;
+  ranges:{from:string;min:number;max:number}[];
+}
+
+/** One row per owned version; neighbouring upper-bound changes are shown
+ * within the range cell, without inventing extra versions of this zone.
+ */
+export function projectZoneHistory(input:AthleteProfile,defaults:LegacyProfileDefaults):ZoneHistoryDisplayRow[] {
+  const profile=withZoneVersionHistory(input,defaults);
+  const rows=profile.zoneVersions??[];
+  const result:ZoneHistoryDisplayRow[]=[];
+  for(const kind of kinds){
+    const baseline=zoneBaseline(profile,defaults,kind);
+    const kindRows=rows.filter(r=>r.kind===kind);
+    const dates=[...new Set(kindRows.map(r=>r.from))].sort();
+    function ranges(number:number,from:string,to:string|null,original:ZoneDefinition|null){
+      if(!original)return [];
+      if(from===to)return [{from,min:original.percentMin,max:original.percentMax}];
+      const changes:{from:string;min:number;max:number}[]=[];
+      for(const date of [from,...dates.filter(d=>d>from&&(to===null||d<to))]){
+        const zone=resolveZoneVersions(kind,baseline,rows,date).zones[number-1];
+        if(!zone)continue;
+        const previous=changes.at(-1);
+        if(!previous||previous.min!==zone.percentMin||previous.max!==zone.percentMax){
+          changes.push({from:date,min:zone.percentMin,max:zone.percentMax});
+        }
+      }
+      return changes;
+    }
+    baseline.forEach((zone,index)=>{
+      const number=index+1;
+      const from='1900-01-01',to=kindRows.filter(r=>r.number===number).map(r=>r.from).sort()[0]??null;
+      result.push({kind,number,record:null,name:zone.name,color:zone.color,from,to,
+        ranges:ranges(number,from,to,zone)});
+    });
+    for(const record of kindRows){
+      const v=record.value;
+      const original=v?{name:v.name,color:v.color,percentMin:v.percentMin,percentMax:v.observedUpper}:null;
+      result.push({kind,number:record.number,record,name:v?.name??'Not configured',
+        color:v?.color??null,from:record.from,to:record.to,
+        ranges:ranges(record.number,record.from,record.to,original)});
+    }
+  }
+  return result.sort((a,b)=>a.kind.localeCompare(b.kind)||a.number-b.number||
+    a.from.localeCompare(b.from)||(a.record?.version??0)-(b.record?.version??0));
+}

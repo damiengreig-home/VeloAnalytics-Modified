@@ -84,3 +84,22 @@ test('repairing a legacy upper-only gap creates a dated change without modifying
   const created=createZoneVersions(kind,legacy,[],dates[0],baseline,()=> 'repair');
   assert.deepEqual(resolveZoneVersions(kind,legacy,created,dates[0]).zones,baseline);
 });
+
+
+import { projectZoneHistory, createAthleteZoneVersions } from '../src/lib/athleteZoneProfile.ts';
+import { migrateLegacyAthleteProfile } from '../src/lib/athleteProfileStorage.ts';
+test('history projection keeps neighbour version zero while displaying its derived upper changes',()=>{
+  const defaults={cp:250,maxHR:190,cpMode:'estimated',restingHR:55,thresholdRunPaceSecPerKm:270,criticalSwimSpeedSecPer100m:110,
+    powerZoneDefinitions:baseline,hrZoneDefinitions:[{name:'Z1',percentMin:0,percentMax:100,color:'#94a3b8'}]};
+  let p=migrateLegacyAthleteProfile({},defaults);
+  p=createAthleteZoneVersions(p,defaults,kind,dates[0],baseline,changed(80),()=> 'one');
+  p=createAthleteZoneVersions(p,defaults,kind,dates[1],changed(80),changed(85),()=> 'two');
+  const rows=projectZoneHistory(p,defaults).filter(r=>r.kind===kind);
+  const neighbour=rows.filter(r=>r.number===2);
+  assert.equal(neighbour.length,1);
+  assert.equal(neighbour[0].record,null);
+  assert.equal(neighbour[0].to,null);
+  assert.deepEqual(neighbour[0].ranges,[{from:'1900-01-01',min:55,max:75},{from:dates[0],min:55,max:80},{from:dates[1],min:55,max:85}]);
+  assert.deepEqual(rows.filter(r=>r.number===3).map(r=>[r.record?.version??0,r.from,r.to]),
+    [[0,'1900-01-01',dates[0]],[1,dates[0],dates[1]],[2,dates[1],null]]);
+});

@@ -79,7 +79,7 @@ export function AthletePage(p: AthletePageProps) {
         <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
       </SettingPanel>
       <SettingPanel title="Training Zone Configuration" icon={ChartBar} panel={p.zones} tab="zones">
-        <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Edit creates a new dated zone-set version. Existing versions can be corrected only through Configuration history.</p>
+        <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Edit creates new dated versions for changed numbered zones. Existing versions can be corrected or deleted only through Configuration history.</p>
         <div className="space-y-5">
           {([{ kind: 'powerZoneDefinitions', label: 'Power Zone', unit: '% CP', zones: p.powerZones },
             { kind: 'hrZoneDefinitions', label: 'Heart Rate Zone', unit: '% max HR', zones: p.hrZones }] as const).map(group => (

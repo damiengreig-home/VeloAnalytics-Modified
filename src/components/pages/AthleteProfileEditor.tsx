@@ -9,6 +9,8 @@ import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd
 import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
 import { prepareProfileEdit, applyProfileEdit, deleteProfileVersion } from '../../lib/athleteProfileVersion';
 import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
+import { projectZoneHistory, createAthleteZoneVersions, correctAthleteZoneVersion, deleteAthleteZoneVersion } from '../../lib/athleteZoneProfile';
+import type { ZoneVersion, ZoneVersionValue } from '../../lib/zoneVersionHistory';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
 export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
@@ -35,7 +37,10 @@ const isZones = (kind: ProfileKind): kind is ZoneProfileKind => kind === 'powerZ
 type EditableKind = keyof typeof labels;
 const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
 
-type Draft = (ProfileEditPlan | { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string }) & {
+type Draft = (ProfileEditPlan |
+  { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string } |
+  { id: null; revision: 0; operation: 'zone-new'; from: string; to: string; minimumFrom: string; originalZones: ZoneDefinition[] } |
+  { id: string; revision: number; operation: 'zone-correct'; from: string; to: string; zoneRecord: ZoneVersion; zoneValue: ZoneVersionValue | null }) & {
   kind: EditableKind;
   focusZoneIndex?: number;
   numberValue: string;
@@ -76,7 +81,8 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   const [deleteError, setDeleteError] = useState('');
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
   const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
-  const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels, baseline);
+  const { parameterRows } = configurationHistoryRows(visibleRecords, labels, baseline);
+  const zoneRows = projectZoneHistory(profile, defaults);
   function removeVersion(record: ProfileRecord) {
     setDeleteError('');
     const subject = labels[record.kind as EditableKind][0];
@@ -86,6 +92,24 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
     try { onSaveProfile(deleteProfileVersion(profile, record.id, record.revision)); }
     catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete version'); }
   }
+  function removeZoneVersion(record: ZoneVersion) {
+    setDeleteError('');
+    if (!window.confirm('Delete ' + labels[record.kind][0] + ' zone ' + record.number +
+      ', version ' + record.version + ' (' + record.from + ' to ' + (record.to ?? 'Open') +
+      ')? Only this numbered-zone version will be removed. The preceding value or baseline will apply, adjoining upper boundaries will follow, and affected activity calculations may require refresh.')) return;
+    try { onSaveProfile(deleteAthleteZoneVersion(profile, defaults, record)); }
+    catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete zone version'); }
+  }
+  const zoneActions = (record: ZoneVersion | null, kind: ZoneProfileKind, number: number, description: string) => (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <button type="button" className={editLinkClass}
+        aria-label={'Edit ' + description + ', version ' + (record?.version ?? BASELINE_VERSION)}
+        onClick={() => onEditRecord(record ? { zoneVersionId: record.id } : { baselineKind: kind, zoneIndex: number - 1 })}>Edit</button>
+      {record && <> / <button type="button" className={editLinkClass}
+        aria-label={'Delete ' + description + ', version ' + record.version}
+        onClick={() => removeZoneVersion(record)}>Delete</button></>}
+    </span>
+  );
   const editAction = (record: ProfileRecord | null, kind: ProfileKind, description: string, zoneIndex?: number) => (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
     <button type="button" className={editLinkClass}
@@ -96,7 +120,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes a dated parameter version, reconnects the previous interval and resequences version numbers. Whole-zone-set deletion is disabled while independent zone history is being implemented. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
+      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes only the selected dated parameter or numbered-zone version, reconnects its preceding interval and resequences that history. Each zone owns its lower boundary; the preceding upper boundary follows automatically. A range cell may show changes caused by the neighbouring zone within the same version. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
       {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
@@ -150,21 +174,21 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
                 </tr>
               </thead>
               <tbody>
-                {zoneRows.filter(row => row.kind === group.kind).map(({ record, kind, number, zone }) => (
+                {zoneRows.filter(row => row.kind === group.kind).map(({ record, kind, number, name, color, from, to, ranges }) => (
                   <tr key={(record?.id ?? 'baseline-' + kind) + '-' + number} className="border-t border-app-border align-top">
                     <td className="px-3 py-2 tabular-nums">{number}</td>
                     <th scope="row" className="px-3 py-2 font-medium">
                       <span className="flex items-center gap-2">
-                        <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />
-                        {zone.name.replace(/^Z\d+\s+/i, '')}
+                        {color && <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: color }} />}
+                        {name.replace(/^Z\d+\s+/i, '')}
                       </span>
                       {record?.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
                     </th>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{ranges.length ? ranges.map(range => <div key={range.from}>{range.min}% to {range.max >= 999 ? '∞' : range.max + '%'}{ranges.length > 1 && <span className="block text-xs text-app-muted">From {range.from}</span>}</div>) : '—'}</td>
                     <td className="px-3 py-2 tabular-nums">{record?.version ?? BASELINE_VERSION}</td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? BASELINE_START}</td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{(record ? record.to : baselineEnd(visibleRecords, kind)) ?? 'Open'}</td>
-                    <td className="px-3 py-2 text-right">{editAction(record, kind, group.title + ' zone ' + number, number - 1)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{from}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">{to ?? 'Open'}</td>
+                    <td className="px-3 py-2 text-right">{zoneActions(record, kind, number, group.title + ' zone ' + number)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -205,12 +229,15 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     if (!zoneEditRequest) return;
     const { kind, index, date } = zoneEditRequest;
     const input = snapshotForReferenceDate(profile, date, defaults).inputs[kind];
-    const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
+    const timeline=(profile.zoneVersions??[]).filter(r=>r.kind===kind&&r.number===index+1);
+    const active=timeline.find(r=>r.from<=date&&(r.to===null||date<r.to));
+    const to=active?active.to:timeline.map(r=>r.from).sort()[0]??null;
     setAsOf(date);
     setError('');
     setNotice('');
-    const next = makeDraft(kind, date, input.value, 'new', record);
-    setDraft({ ...next, ...(record ? {} : { to: baselineEnd(profile.records, kind) ?? '' }), focusZoneIndex: index });
+    const next = makeDraft(kind, date, input.value, 'new');
+    setDraft({ ...next, id:null, revision:0, operation:'zone-new', from:date, to:to??'',
+      minimumFrom:active?.from??BASELINE_START, originalZones:structuredClone(input.value??[]), focusZoneIndex: index });
     onZoneEditConsumed();
   }, [zoneEditRequest, profile, defaults, onZoneEditConsumed]);
 
@@ -218,14 +245,25 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   // configuration panel was collapsed or inspecting a different date.
   useEffect(() => {
     if (!historyEditRequest) return;
-    if ('baselineKind' in historyEditRequest) {
+    if ('zoneVersionId' in historyEditRequest) {
+      const record=profile.zoneVersions?.find(r=>r.id===historyEditRequest.zoneVersionId);
+      if(record){
+        setAsOf(record.from);
+        setError('');
+        setNotice('');
+        setDraft({...makeDraft(record.kind,record.from,null,'new'),id:record.id,revision:record.revision,
+          operation:'zone-correct',from:record.from,to:record.to??'',zoneRecord:record,zoneValue:structuredClone(record.value)});
+      }
+    } else if ('baselineKind' in historyEditRequest) {
       const kind = historyEditRequest.baselineKind;
       if (isEditable(kind)) {
         const input = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
         setError('');
         setNotice('');
         setDraft({ ...makeDraft(kind, BASELINE_START, input.value, 'new'),
-          id: null, revision: 0, operation: 'baseline', from: BASELINE_START, to: baselineEnd(profile.records, kind) ?? '',
+          id: null, revision: 0, operation: 'baseline', from: BASELINE_START, to: (isZones(kind)
+            ? (profile.zoneVersions??[]).filter(r=>r.kind===kind&&r.number===(historyEditRequest.zoneIndex??0)+1).map(r=>r.from).sort()[0]
+            : baselineEnd(profile.records, kind)) ?? '',
           expectedKey: baselineEditKey(profile, kind), focusZoneIndex: historyEditRequest.zoneIndex });
       }
     } else {
@@ -274,6 +312,22 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         : 'Enter a valid effective-from date.');
       if (draft.operation === 'version' && draft.to && draft.to <= draft.from) {
         throw new Error('New effective start must be earlier than the next version.');
+      }
+      if(draft.operation==='zone-correct'){
+        save(correctAthleteZoneVersion(profile,defaults,draft.zoneRecord,draft.from,draft.zoneValue));
+        setAsOf(draft.from);
+        setDraft(null);
+        return;
+      }
+      if(draft.operation==='zone-new'){
+        if(!isZones(draft.kind))throw new Error('Invalid zone configuration type');
+        if(draft.from<draft.minimumFrom||(draft.to&&draft.from>=draft.to)){
+          throw new Error('Choose a start within the selected numbered-zone version interval.');
+        }
+        save(createAthleteZoneVersions(profile,defaults,draft.kind,draft.from,draft.originalZones,draft.zones,()=>crypto.randomUUID()));
+        setAsOf(draft.from);
+        setDraft(null);
+        return;
       }
       const optionalBaseline = draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind);
       if (isZones(draft.kind)) {
@@ -382,10 +436,14 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
 
       {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
-        <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
+        <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' || draft.operation === 'zone-correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
         <p className="text-xs text-app-muted">
           {draft.operation === 'baseline'
             ? 'Corrects the fallback value only, retaining version 0 and derived baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
+            : draft.operation === 'zone-correct'
+            ? 'Corrects only zone ' + draft.zoneRecord.number + ', version ' + draft.zoneRecord.version + '. Its upper boundary follows the next effective zone.'
+            : draft.operation === 'zone-new'
+            ? 'Changed numbered zones receive independent versions. Shared upper boundaries follow the next lower boundary; unchanged zones keep their versions. The end date shown belongs to the selected zone.'
             : draft.operation === 'correct'
             ? 'Configuration History: correction updates the selected record without changing its version number. It does not create a new effective version.'
             : draft.operation === 'version'
@@ -403,28 +461,35 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
           </label>
           <p id="profile-end-help" className="text-xs text-app-muted sm:col-span-2">End dates are determined by the next version. The final version is open.</p>
         </div>
-        {isZones(draft.kind) ? (
+        {draft.operation === 'zone-correct' ? (
+          draft.zoneValue ? <div className="grid sm:grid-cols-3 gap-2">
+            <label className="text-xs">Zone name<input className={fieldClass} value={draft.zoneValue.name} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,name:e.target.value}})} /></label>
+            <label className="text-xs">Lower boundary %<input className={fieldClass} type="number" step="any" min="0" readOnly={draft.zoneRecord.number===1 && draft.zoneValue.percentMin===0} value={Number.isFinite(draft.zoneValue.percentMin)?draft.zoneValue.percentMin:''} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,percentMin:e.target.valueAsNumber}})} /></label>
+            <label className="text-xs">Colour<input className={fieldClass} type="color" value={draft.zoneValue.color} onChange={e=>setDraft({...draft,zoneValue:{...draft.zoneValue!,color:e.target.value}})} /></label>
+            <p className="text-xs text-app-muted sm:col-span-3">The derived upper boundary is recalculated across all affected effective dates. Invalid neighbouring ranges prevent saving.</p>
+          </div> : <p className="text-sm">This version records an absent zone. Its effective start may be corrected, or the version deleted from Configuration History.</p>
+        ) : isZones(draft.kind) ? (
           <div className="space-y-3">
             <p className="text-xs text-app-muted">Edit lower boundaries; the preceding upper boundary follows automatically. Upper boundaries are read-only. Zone 1 starts at 0%. The terminal range is retained; power maximum 999 represents the open upper range.</p>
             {draft.zones.map((zone, index) => (
               <div key={index} className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded border border-app-border p-2">
-                <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>
-                <label className="text-xs">Lower boundary %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" readOnly={index === 0 && zone.percentMin === 0} value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => {
+                <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} readOnly={draft.operation === 'baseline' && draft.focusZoneIndex !== index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>
+                <label className="text-xs">Lower boundary %<input required className={fieldClass} name={'zoneMin' + index} type="number" step="any" min="0" readOnly={(index === 0 && zone.percentMin === 0) || (draft.operation === 'baseline' && draft.focusZoneIndex !== index)} value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => {
                   const lower = e.target.valueAsNumber;
                   setDraft(prev => prev && ({ ...prev, zones: updateZoneLowerBoundary(prev.zones, index, lower) }));
                 }} /></label>
                 <label className="text-xs">Upper boundary % (derived)<input readOnly className={fieldClass + ' opacity-70'} name={'zoneMax' + index} value={Number.isFinite(zone.percentMax) ? (zone.percentMax === 999 ? '∞' : String(zone.percentMax)) : ''} /></label>
-                <label className="text-xs">Colour<input className={fieldClass} name={'zoneColour' + index} type="color" value={zone.color} onChange={e => updateZone(index, { color: e.target.value })} /></label>
-                <button type="button" disabled={draft.zones.length <= 1} className={buttonClass + ' disabled:opacity-50'} onClick={() => {
+                <label className="text-xs">Colour<input className={fieldClass} name={'zoneColour' + index} type="color" disabled={draft.operation === 'baseline' && draft.focusZoneIndex !== index} value={zone.color} onChange={e => updateZone(index, { color: e.target.value })} /></label>
+                {draft.operation === 'zone-new' && <button type="button" disabled={draft.zones.length <= 1} className={buttonClass + ' disabled:opacity-50'} onClick={() => {
                   try { setDraft({ ...draft, zones: removeZone(draft.zones, index) }); setError(''); }
                   catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove zone'); }
-                }}>Remove zone</button>
+                }}>Remove zone</button>}
               </div>
             ))}
-            <button type="button" className={buttonClass} onClick={() => {
+            {draft.operation === 'zone-new' && <button type="button" className={buttonClass} onClick={() => {
               try { setDraft({ ...draft, zones: appendZone(draft.zones) }); setError(''); }
               catch (err) { setError(err instanceof Error ? err.message : 'Unable to add zone'); }
-            }}>Add zone</button>
+            }}>Add zone</button>}
           </div>
         ) : draft.kind === 'cpMode' ? (
           <label className="text-sm">Analysis mode
@@ -441,7 +506,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         )}
         {error && <p ref={recordError} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Record not saved: {error}</p>}
         <div className="flex gap-2">
-          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'correct' || draft.operation === 'baseline' ? 'Save correction' : 'Save new version'}</button>
+          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'correct' || draft.operation === 'baseline' || draft.operation === 'zone-correct' ? 'Save correction' : 'Save new version'}</button>
           <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>
         </div>
       </form>}
