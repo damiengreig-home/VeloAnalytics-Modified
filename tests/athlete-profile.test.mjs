@@ -271,7 +271,7 @@ test('history correction keeps business version and cannot insert a different re
 test('current configuration save creates a new version and rejects earlier-date or replacement attempts', () => {
   const p = profile([cp('a','2025-01-01',null,250)]);
   const plan = prepareProfileEdit('new','2025-01-01',p.records[0]);
-  assert.throws(() => applyProfileEdit(p, plan, cp('b','2024-12-31',null,265)), /Configuration History/);
+  assert.throws(() => applyProfileEdit(p, plan, cp('b','2024-12-31',null,265)), /Parameter History/);
   assert.throws(() => applyProfileEdit(p, plan, cp('a','2025-07-01',null,265,2)), /new record ID/);
   const next = applyProfileEdit(p, plan, cp('b','2025-07-01',null,265));
   assert.deepEqual(next.records.map(r => [r.id,r.version,r.value,r.from,r.to]), [

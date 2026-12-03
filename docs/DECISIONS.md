@@ -31,4 +31,6 @@
 | 2026-12-03 | VA-ATH-004: new zone configuration edits version all changed complete ranges, including adjoining upper thresholds; historical correction/deletion remains independent. Upgrade earlier lower-only histories at attributable dates | Owner V34 rejection; supersedes lower-bound-only allocation decision | Authorised |
 | 2026-12-03 | VA-ATH-004: zone version has one effective range for its interval; historical correction preserves business version and reconciles compatible shared boundaries/uniquely linked dates; reject mutations requiring inconsistent intervals | Owner defect report; fail-closed reconciliation implementation judgement | Implemented, pending acceptance |
 
+| 2026-12-03 | VA-ATH-004: retire dated power/HR zone history and mutation; retain global editable percentages with final unbounded range and historical physiological thresholds. Migrate effective policy once into schema 3 and retain inactive legacy zone evidence | Owner approval supersedes prior zone-specific temporal and correction requirements; migration date and archival representation are implementation judgement | Authorised |
+
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
