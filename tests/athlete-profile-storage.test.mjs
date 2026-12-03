@@ -139,3 +139,19 @@ test('existing dated storage gains stable business versions without modifying or
   assert.deepEqual(profileFromConfigBundle({ schemaVersion: 2, athleteProfile: corrected }, defaults), corrected);
   assert.equal(storage.writes, 1);
 });
+
+
+import { createProfileVersion } from '../src/lib/athleteProfileVersion.ts';
+test('same-day superseded intervals survive profile persistence and version-2 restore', () => {
+  const p = putProfileRecord(emptyAthleteProfile(), {
+    id:'a',kind:'cp',from:'2025-01-01',to:null,revision:1,value:250,provenance:'configured',
+  });
+  const next = createProfileVersion(p,'a',1,{
+    id:'b',kind:'cp',from:'2025-01-01',to:null,revision:1,value:265,provenance:'configured',
+  });
+  const storage = memoryStorage();
+  writeAthleteProfile(storage,next,null);
+  assert.deepEqual(readAthleteProfile(storage),next);
+  assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:JSON.parse(JSON.stringify(next))},defaults),next);
+  assert.equal(next.records[0].from,next.records[0].to);
+});

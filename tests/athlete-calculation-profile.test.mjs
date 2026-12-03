@@ -95,3 +95,17 @@ test('history baseline reflects actual undated calculation inputs without fabric
   assert.ok(zoneRows.every(r=>r.record===null));
   assert.equal(p.records.length,1);
 });
+
+
+import { createProfileVersion } from '../src/lib/athleteProfileVersion.ts';
+test('same-day version creation invalidates changed effective inputs but correction of empty history does not', () => {
+  const p = putProfileRecord(emptyAthleteProfile(), cp('a','2025-01-01',null,250));
+  const evidence = manualDate('2025-01-01');
+  const original = snapshotForActivity(p,evidence,defaults);
+  const next = createProfileVersion(p,'a',1,cp('b','2025-01-01',null,265));
+  const applied = snapshotForActivity(next,evidence,defaults);
+  assert.equal(applied.inputs.cp.version,2);
+  assert.ok(!profileInputsMatch(original,applied));
+  const corrected = putProfileRecord(next,{...next.records[0],revision:3,value:255});
+  assert.ok(profileInputsMatch(applied,snapshotForActivity(corrected,evidence,defaults)));
+});

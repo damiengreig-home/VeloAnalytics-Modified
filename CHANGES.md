@@ -93,3 +93,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Distinguished stable per-kind SCD business versions from technical write revisions, retained version on correction/closure and allocated new versions only for new intervals. Updated tables and regression definitions for legacy storage, zone sets and calculation receipt compatibility.
 
 - Enforced owner-directed SCD operation by originating section: history correction only, Athlete configuration and current zones new effective version only. Removed operation selector; same-day version creation fails without replacing the original record. Added focused behavioural tests and save guards.
+
+- Accepted same-day new effective versions, retaining empty superseded intervals without resolving them for activities; tightened overlap validation and history tie ordering. Refined Athlete Edit labels, separate training zone tables and undated baseline history rows. Added tests for same-day versions, cache identity, persistence and table layout.

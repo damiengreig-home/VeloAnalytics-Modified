@@ -75,7 +75,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord }:
   const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
   const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels, baseline);
   const editAction = (record: ProfileRecord, description: string) => (
-    <button type="button" className={editLinkClass + ' mt-1 block'}
+    <button type="button" className={editLinkClass + ' mt-1 inline-block'}
       aria-label={'Edit ' + description + ' from ' + record.from + ', version ' + record.version}
       onClick={() => onEditRecord(record.id)}>Edit</button>
   );
