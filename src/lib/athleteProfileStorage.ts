@@ -3,7 +3,7 @@ import {
 } from './athleteProfile.ts';
 import type { AthleteProfile, ProfileValues } from './athleteProfile.ts';
 import { normaliseProfileTimeline } from './athleteProfileVersion.ts';
-import { withZoneVersionHistory } from './athleteZoneProfile.ts';
+import { withGlobalZoneConfiguration } from './globalZoneConfiguration.ts';
 
 export const ATHLETE_PROFILE_STORAGE_KEY = 'veloanalytics_athlete_profile';
 export type ProfileStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -115,7 +115,7 @@ export function readAthleteProfile(storage: ProfileStorage, defaults?: LegacyPro
   const raw = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
   if (raw === null) return null;
   const profile = normaliseProfileTimeline(JSON.parse(raw));
-  return defaults ? withZoneVersionHistory(profile, defaults) : profile;
+  return defaults ? withGlobalZoneConfiguration(profile, defaults) : profile;
 }
 
 /**
@@ -127,7 +127,7 @@ export function writeAthleteProfile(
   storage: ProfileStorage, input: unknown, expectedRaw: string | null, defaults?: LegacyProfileDefaults,
 ): AthleteProfile {
   const validated = normaliseProfileTimeline(input);
-  const profile = defaults ? withZoneVersionHistory(validated, defaults) : validated;
+  const profile = defaults ? withGlobalZoneConfiguration(validated, defaults) : validated;
   const raw = JSON.stringify(profile);
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
     throw new Error('Athlete profile changed before persistence');
@@ -157,7 +157,7 @@ export function profileFromConfigBundle(
   input: unknown, defaults: LegacyProfileDefaults,
 ): AthleteProfile {
   if (!object(input)) throw new Error('Invalid configuration bundle');
-  if (input.schemaVersion === 1) return migrateLegacyAthleteProfile(input, defaults);
-  if (input.schemaVersion === 2) return withZoneVersionHistory(normaliseProfileTimeline(input.athleteProfile), defaults);
+  if (input.schemaVersion === 1) return withGlobalZoneConfiguration(migrateLegacyAthleteProfile(input, defaults), defaults);
+  if (input.schemaVersion === 2) return withGlobalZoneConfiguration(normaliseProfileTimeline(input.athleteProfile), defaults);
   throw new Error('Unsupported configuration bundle schema');
 }

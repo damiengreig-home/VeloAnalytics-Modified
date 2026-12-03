@@ -38,12 +38,14 @@ export type ProfileFallbacks = {
   [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' | 'configured_baseline' };
 };
 export interface AthleteProfile {
-  schemaVersion: 1 | 2;
+  schemaVersion: 1 | 2 | 3;
   records: ProfileRecord[];
   /** Schema 2: authoritative independent zone-number histories. */
   zoneVersions?: ZoneVersion[];
   /** 1 indicates complete-range version creation and completed history upgrade. */
   zoneRangeVersioning?: 1;
+  /** Read-only migration evidence; never consulted by activity calculations. */
+  retiredZoneConfiguration?: { referenceDate: string; source: AthleteProfile };
   fallbacks: ProfileFallbacks;
   fallbackTimeZone: string | null;
   /** Highest allocated business version for kinds with deleted history. */
@@ -88,7 +90,7 @@ export function emptyAthleteProfile(): AthleteProfile {
 
 /** Validate the whole document before accepting it; do not silently repair corrupt history. */
 export function validateAthleteProfile(input: unknown): AthleteProfile {
-  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2) || !Array.isArray(input.records) ||
+  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2 && input.schemaVersion !== 3) || !Array.isArray(input.records) ||
     !object(input.fallbacks) ||
     (input.fallbackTimeZone !== null && !isProfileTimeZone(input.fallbackTimeZone))) {
     throw new Error('Invalid or unsupported athlete profile schema');
@@ -183,8 +185,23 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
   } else if (input.zoneVersions !== undefined) {
     throw new Error('Independent zone history requires profile schema 2.');
   }
+  let retiredZoneConfiguration: AthleteProfile['retiredZoneConfiguration'];
+  if (input.schemaVersion === 3) {
+    if (records.some(r => r.kind === 'powerZoneDefinitions' || r.kind === 'hrZoneDefinitions')) throw new Error('Global zone configuration cannot contain dated zone records.');
+    for (const kind of ['powerZoneDefinitions', 'hrZoneDefinitions'] as const) {
+      const zones = fallbacks[kind]?.value;
+      if (!zones || zones.at(-1)?.percentMax !== 999 || zoneDefinitionError(kind, zones)) throw new Error('Invalid global zone configuration: ' + kind);
+    }
+    if (input.retiredZoneConfiguration !== undefined) {
+      const archive = input.retiredZoneConfiguration;
+      if (!object(archive) || !isProfileDate(archive.referenceDate) || !object(archive.source) ||
+        (archive.source.schemaVersion !== 1 && archive.source.schemaVersion !== 2) || archive.source.retiredZoneConfiguration !== undefined) throw new Error('Invalid retired zone configuration archive');
+      retiredZoneConfiguration = { referenceDate: archive.referenceDate, source: validateAthleteProfile(archive.source) };
+    }
+  } else if (input.retiredZoneConfiguration !== undefined) throw new Error('Retired zone configuration requires profile schema 3.');
   return {
     schemaVersion: input.schemaVersion,
+    ...(retiredZoneConfiguration ? { retiredZoneConfiguration } : {}),
     records,
     ...(zoneVersions ? { zoneVersions } : {}),
     ...(input.zoneRangeVersioning === 1 ? { zoneRangeVersioning: 1 as const } : {}),
@@ -232,6 +249,10 @@ export function resolveActivityProfileDate(
 export function resolveProfileValue<K extends ProfileKind>(
   profile: AthleteProfile, kind: K, date: string | null,
 ): ResolvedValue<K> {
+  if (profile.schemaVersion === 3 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
+    const fallback = profile.fallbacks[kind];
+    return fallback ? structuredClone(fallback) as ResolvedValue<K> : { value: null, provenance: 'unknown' };
+  }
   if (!isProfileDate(date)) return { value: null, provenance: 'unknown' };
   if (profile.schemaVersion === 2 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
     const baseline = kind === 'powerZoneDefinitions' ? profile.fallbacks.powerZoneDefinitions?.value : profile.fallbacks.hrZoneDefinitions?.value;

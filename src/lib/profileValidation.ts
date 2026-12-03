@@ -29,7 +29,8 @@ export function zoneDefinitionError(
       ? 'Zone 1 must start at 0%.'
       : label + ': lower boundary must equal the preceding upper boundary (' + previousMax + '%).';
     if (zone.percentMax <= zone.percentMin) return label + ': upper boundary (' + zone.percentMax + '%) must be greater than lower boundary (' + zone.percentMin + '%).';
-    if (zone.percentMax > limit) return label + ': upper boundary cannot exceed ' + limit + '%.';
+    if (zone.percentMax > limit && !(index === value.length - 1 && zone.percentMax === 999)) return label + ': upper boundary cannot exceed ' + limit + '% except the final open range.';
+    if (!legacy && zone.percentMax === 999 && index !== value.length - 1) return label + ': only the final zone may be open.';
     names.add(zone.name);
     previousMax = zone.percentMax;
   }

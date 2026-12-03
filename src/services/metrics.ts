@@ -239,7 +239,7 @@ export const DEFAULT_HR_ZONES: ZoneDefinition[] = [
   { name: 'Z2 Aerobic', percentMin: 60, percentMax: 70, color: '#22c55e' },
   { name: 'Z3 Tempo', percentMin: 70, percentMax: 80, color: '#eab308' },
   { name: 'Z4 Threshold', percentMin: 80, percentMax: 90, color: '#f97316' },
-  { name: 'Z5 Anaerobic', percentMin: 90, percentMax: 100, color: '#ef4444' },
+  { name: 'Z5 Anaerobic', percentMin: 90, percentMax: 999, color: '#ef4444' },
 ];
 
 /**
@@ -250,7 +250,7 @@ export function getZonesFromDefinitions(definitions: ZoneDefinition[], threshold
   return definitions.map(d => ({
     name: d.name,
     min: (d.percentMin / 100) * safeThreshold,
-    max: d.percentMax === 999 ? 9999 : (d.percentMax / 100) * safeThreshold,
+    max: d.percentMax === 999 ? Number.POSITIVE_INFINITY : (d.percentMax / 100) * safeThreshold,
     color: d.color
   }));
 }

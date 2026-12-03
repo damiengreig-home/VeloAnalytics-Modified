@@ -25,7 +25,8 @@ export interface ActivityProfileSnapshot {
 
 /**
  * With no attributable date, only undated compatibility fallbacks can be used.
- * A dated record must never leak into an unresolved or earlier activity.
+ * A dated physiological record must never leak into an unresolved or earlier activity.
+ * Schema 3 zone policies resolve globally, independent of activity date.
  */
 function applyValue<K extends ProfileKind>(
   profile: AthleteProfile, kind: K, date: string | null, defaults: LegacyProfileDefaults,

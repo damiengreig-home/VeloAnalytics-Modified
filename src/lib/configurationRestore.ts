@@ -1,5 +1,6 @@
 import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, profileFromConfigBundle } from './athleteProfileStorage.ts';
 import { validateAthleteProfile } from './athleteProfile.ts';
+import { globalZoneRanges, withGlobalZoneConfiguration } from './globalZoneConfiguration.ts';
 import type { AthleteProfile, ProfileKind } from './athleteProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 
@@ -240,12 +241,16 @@ export function planCanonicalConfigRestore(
     const legacy = migrateLegacyAthleteProfile({
       ...input, weightUnit: input.weightUnit ?? currentWeightUnit,
     }, defaults);
-    const fallbacks = { ...current.fallbacks };
+    const global = withGlobalZoneConfiguration(current, defaults);
+    const fallbacks = { ...global.fallbacks };
     const update = (kind: ProfileKind, supplied: boolean) => {
       if (!supplied) return;
       const value = legacy.fallbacks[kind];
       if (value === undefined) delete fallbacks[kind];
-      else Object.assign(fallbacks, { [kind]: value });
+      else if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
+        const zones = legacy.fallbacks[kind]?.value ?? defaults[kind];
+        Object.assign(fallbacks, { [kind]: { value: globalZoneRanges(kind, zones), provenance: 'configured_baseline' } });
+      } else Object.assign(fallbacks, { [kind]: value });
     };
     for (const kind of ['cp', 'maxHR', 'cpMode', 'manualCP', 'manualWPrime', 'powerZoneDefinitions', 'hrZoneDefinitions'] as const) {
       update(kind, input[kind] !== undefined);
@@ -257,7 +262,7 @@ export function planCanonicalConfigRestore(
         update(kind, thresholds[kind] !== undefined);
       }
     }
-    profile = validateAthleteProfile({ ...current, fallbacks });
+    profile = validateAthleteProfile({ ...global, fallbacks });
   }
   const legacyInput: Record<string, unknown> = { ...input, schemaVersion: 1 };
   delete legacyInput.athleteProfile;
