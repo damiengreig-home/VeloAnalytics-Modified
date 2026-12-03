@@ -1,3 +1,5 @@
+import type { ActivityStartEvidence } from './lib/activityStartEvidence';
+
 export type SportCategory =
   | 'cycling'
   | 'running'
@@ -183,6 +185,7 @@ export interface CyclingDynamicsSummary {
 export interface ActivitySummary {
   name: string;
   startTime: Date;
+  profileStartEvidence?: ActivityStartEvidence;
   duration: number; // seconds
   distance: number; // meters
   sportCategory?: SportCategory;
@@ -249,6 +252,7 @@ export interface HistoricalActivity {
   id: string;
   date: string;
   startTime?: string;
+  profileStartEvidence?: ActivityStartEvidence;
   name: string;
   sportCategory?: SportCategory;
   subSport?: string;
