@@ -85,3 +85,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Implemented owner-requested linked lower zone boundary editing, read-only upper thresholds, contiguous zone insertion/removal and actionable record validation messages beside Save. Added four behavioural regression cases; qualification outstanding.
 
 - Separated Configuration history into its own initially collapsed Athlete panel with global expansion integration and shared exact-record editing. Recorded owner zone adjacency acceptance and outstanding qualification gates.
+
+- Replaced configuration history cards with separately sorted Parameter History and Zone History tables, retaining exact-record editing and effective intervals. Recorded owner confirmation of panel controls and zone persistence.

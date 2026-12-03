@@ -140,3 +140,21 @@ test('Athlete configuration history is a separate controlled panel with a shared
   assert.match(app, /\[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\],/);
   assert.match(app, /configurationHistory=\{\{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded \}\}/);
 });
+
+
+test('Configuration history uses two accessible tables with exact requested columns and retained edit actions', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  const history = editor.slice(editor.indexOf('export function AthleteConfigurationHistory('), editor.indexOf('export function AthleteProfileEditor('));
+  const headers = name => {
+    const table = history.match(new RegExp('<table aria-label="' + name + '"[\\s\\S]*?</table>'))?.[0];
+    assert.ok(table, name);
+    return [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
+  };
+  assert.deepEqual(headers('Parameter History'), ['Parameter', 'Value', 'Revision', 'Start date', 'End date']);
+  assert.deepEqual(headers('Zone History'), ['Type', 'Zone number', 'Zone title', 'Zone percent range', 'Start date', 'End date']);
+  assert.match(history, /configurationHistoryRows\(visibleRecords, labels\)/);
+  assert.match(history, /onEditRecord\(record\.id\)/);
+  assert.match(history, /editAction\(record, parameter\)/);
+  assert.match(history, /editAction\(record, type \+ ' zone ' \+ number\)/);
+  assert.equal((history.match(/record\.to \?\? 'Open'/g) || []).length, 2);
+});

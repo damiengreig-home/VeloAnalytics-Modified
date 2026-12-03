@@ -139,3 +139,54 @@ test('overlap failure identifies the conflicting intervals without changing the 
     /2025-01-01 to open conflicts with 2025-07-01 to open/);
   assert.equal(original.records.length, 1);
 });
+
+
+import { configurationHistoryRows } from '../src/lib/athleteProfileHistory.ts';
+const historyLabels = {
+  cp: ['Reference critical power', 'W'],
+  bodyMassKg: ['Body mass', 'kg'],
+  powerZoneDefinitions: ['Power zones', '% CP'],
+  hrZoneDefinitions: ['Heart rate zones', '% maximum HR'],
+};
+test('parameter history sorts by displayed parameter and ascending start date without mutating records', () => {
+  const records = [
+    cp('cp-b', '2025-07-01', null, 245, 2),
+    { ...cp('mass', '2025-02-01', null, 75), kind: 'bodyMassKg' },
+    cp('cp-a', '2025-01-01', '2025-07-01', 220),
+    { ...cp('hidden', '2025-01-01', null, 270), kind: 'thresholdRunPaceSecPerKm' },
+  ];
+  const before = structuredClone(records);
+  const { parameterRows, zoneRows } = configurationHistoryRows(records, historyLabels);
+  assert.deepEqual(parameterRows.map(row => row.record.id), ['mass', 'cp-a', 'cp-b']);
+  assert.equal(parameterRows[2].record.revision, 2);
+  assert.equal(parameterRows[2].record.to, null);
+  assert.equal(parameterRows[0].unit, 'kg');
+  assert.deepEqual(zoneRows, []);
+  assert.deepEqual(records, before);
+});
+test('zone history flattens sets by type, numerical zone position and ascending start date', () => {
+  const zones = (count, max) => Array.from({ length: count }, (_, index) => ({
+    name: 'Z' + (index + 1), percentMin: index * max / count,
+    percentMax: (index + 1) * max / count, color: '#94a3b8',
+  }));
+  const record = (id, kind, from, to, value) => ({
+    id, kind, from, to, value, revision: 1, provenance: 'configured',
+  });
+  const records = [
+    record('p2', 'powerZoneDefinitions', '2025-07-01', null, zones(10, 999)),
+    record('h1', 'hrZoneDefinitions', '2025-01-01', null, zones(2, 100)),
+    record('p1', 'powerZoneDefinitions', '2025-01-01', '2025-07-01', zones(2, 999)),
+  ];
+  const before = structuredClone(records);
+  const { parameterRows, zoneRows } = configurationHistoryRows(records, historyLabels);
+  assert.deepEqual(parameterRows, []);
+  assert.equal(zoneRows.length, 14);
+  assert.deepEqual(zoneRows.slice(0, 6).map(row => [row.record.id, row.number]), [
+    ['h1', 1], ['h1', 2], ['p1', 1], ['p2', 1], ['p1', 2], ['p2', 2],
+  ]);
+  assert.deepEqual(zoneRows.slice(-2).map(row => row.number), [9, 10]);
+  assert.equal(zoneRows[2].record.to, '2025-07-01');
+  assert.equal(zoneRows.at(-1).record.to, null);
+  assert.equal(zoneRows.at(-1).zone.percentMax, 999);
+  assert.deepEqual(records, before);
+});

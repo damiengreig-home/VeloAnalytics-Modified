@@ -5,6 +5,7 @@ import { snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
+import { configurationHistoryRows } from '../../lib/athleteProfileHistory';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
 export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
@@ -71,27 +72,89 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
   onEditRecord: (recordId: string) => void;
 }) {
   const visibleRecords = profile.records.filter(record => isEditable(record.kind));
+  const { parameterRows, zoneRows } = configurationHistoryRows(visibleRecords, labels);
+  const editAction = (record: ProfileRecord, description: string) => (
+    <button type="button" className="mt-1 block text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2"
+      aria-label={'Edit or close ' + description + ' from ' + record.from}
+      onClick={() => onEditRecord(record.id)}>Edit / close</button>
+  );
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. To introduce a new value after an open interval, close the existing interval first. Gaps use labelled compatibility values or remain unknown.</p>
-      {visibleRecords.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
-        <div className="space-y-2">
-          {visibleRecords.map(record => { 
-            if (!isEditable(record.kind)) return null;
-            const kind = record.kind;
-            return (
-            <div key={record.id} className="flex flex-wrap justify-between gap-3 border border-app-border rounded-xl p-3">
-              <div>
-                <div className="font-bold text-sm">{labels[kind][0]}</div>
-                <div className="text-xs text-app-muted">{record.from} to {record.to ?? 'open'} · {record.provenance} · revision {record.revision}</div>
-                <div className="text-sm mt-1">{displayValue(kind, record.value)}</div>
-                {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
-              </div>
-              <button type="button" className={buttonClass + ' self-start'} onClick={() => onEditRecord(record.id)}>Edit / close</button>
-            </div>
-          ); })}
-        </div>
-      )}
+      <h4 className="font-bold">Parameter History</h4>
+      <div className="overflow-x-auto rounded-xl border border-app-border">
+        <table aria-label="Parameter History" className="w-full text-left text-sm">
+          <thead className="bg-app-bg/50 text-xs text-app-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2">Parameter</th>
+              <th scope="col" className="px-3 py-2">Value</th>
+              <th scope="col" className="px-3 py-2">Revision</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">Start date</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">End date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parameterRows.length === 0 ? (
+              <tr><td colSpan={5} className="px-3 py-3 text-app-muted">No dated parameter records configured.</td></tr>
+            ) : parameterRows.map(({ record, parameter, unit }) => (
+              <tr key={record.id} className="border-t border-app-border align-top">
+                <th scope="row" className="px-3 py-2 font-medium">
+                  {parameter}
+                  {editAction(record, parameter)}
+                </th>
+                <td className="px-3 py-2">
+                  {String(record.value)}{unit ? ' ' + unit : ''}
+                  <div className="text-xs text-app-muted">{record.provenance}</div>
+                  {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{record.revision}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.from}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.to ?? 'Open'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h4 className="font-bold">Zone History</h4>
+      <p className="text-xs text-app-muted">Edit / close opens the complete dated zone set, retaining shared boundaries and validation.</p>
+      <div className="overflow-x-auto rounded-xl border border-app-border">
+        <table aria-label="Zone History" className="w-full text-left text-sm">
+          <thead className="bg-app-bg/50 text-xs text-app-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2">Type</th>
+              <th scope="col" className="px-3 py-2">Zone number</th>
+              <th scope="col" className="px-3 py-2">Zone title</th>
+              <th scope="col" className="px-3 py-2">Zone percent range</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">Start date</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">End date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {zoneRows.length === 0 ? (
+              <tr><td colSpan={6} className="px-3 py-3 text-app-muted">No dated zone records configured.</td></tr>
+            ) : zoneRows.map(({ record, type, number, zone }) => (
+              <tr key={record.id + '-' + number} className="border-t border-app-border align-top">
+                <td className="px-3 py-2 text-app-muted">
+                  {type}
+                  <div className="text-xs">{record.provenance} · revision {record.revision}</div>
+                  {record.sourceActivityId && <div className="text-xs">Source activity: {record.sourceActivityId}</div>}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{number}</td>
+                <th scope="row" className="px-3 py-2 font-medium">
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />
+                    {zone.name.replace(/^Z\d+\s+/i, '')}
+                  </span>
+                  {editAction(record, type + ' zone ' + number)}
+                </th>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.from}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record.to ?? 'Open'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
