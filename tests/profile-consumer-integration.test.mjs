@@ -4,7 +4,9 @@ import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile
 import { snapshotForActivity, calculationSettings } from '../src/lib/athleteCalculationProfile.ts';
 import { processActivityData } from '../src/services/activityProcessor.ts';
 import { refreshProfileMetrics } from '../src/services/profileRecalculation.ts';
-import { withGlobalZoneConfiguration } from '../src/lib/globalZoneConfiguration.ts';
+import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
+import { calculateZones, getZonesFromDefinitions, DEFAULT_HR_ZONES, DEFAULT_POWER_ZONES } from '../src/services/metrics.ts';
+import { profileInputsMatch } from '../src/lib/athleteCalculationProfile.ts';
 
 const zones = [
   { name: 'Z1', percentMin: 0, percentMax: 80, color: '#94a3b8' },
@@ -61,4 +63,48 @@ test('targeted refresh changes derivatives without changing original measurement
   assert.equal(result.summary.powerModel.applied.wPrime,17000);
   assert.equal((await refreshProfileMetrics({...a.summary,profileSnapshot:undefined},a.data,snapshot,defaults,balance)).status,'blocked');
   assert.equal((await refreshProfileMetrics(a.summary,a.data,snapshot,defaults,async()=>[])).status,'blocked');
+});
+
+
+test('terminal heart-rate and power ranges classify exact boundaries and above-reference measurements', () => {
+  const hr = getZonesFromDefinitions(DEFAULT_HR_ZONES, 200);
+  assert.equal(hr.at(-1).min, 180);
+  assert.equal(hr.at(-1).max, Infinity);
+  const readings = [179, 180, 200, 205];
+  const distribution = calculateZones(readings, hr);
+  assert.equal(distribution.at(-2).seconds, 1);
+  assert.equal(distribution.at(-1).seconds, 3);
+  assert.equal(distribution.reduce((total, zone) => total + zone.seconds, 0), readings.length);
+  const power = getZonesFromDefinitions(DEFAULT_POWER_ZONES, 200);
+  assert.equal(power.at(-1).max, Infinity);
+  assert.equal(calculateZones([300, 10000], power).at(-1).seconds, 2);
+});
+
+test('changing a global zone policy refreshes historical classifications using each activity’s effective thresholds', async () => {
+  const before = await process('2025-06-30');
+  const after = await process('2025-07-01');
+  const oldRanges = profile.fallbacks.hrZoneDefinitions.value;
+  const changedRanges = oldRanges.map((zone, index) => ({
+    ...zone, ...(index === 0 ? { percentMax: 70 } : { percentMin: 70 }),
+  }));
+  const updated = saveGlobalZoneConfiguration(profile, 'hrZoneDefinitions', changedRanges,
+    zoneConfigurationKey(profile, 'hrZoneDefinitions'));
+  assert.deepEqual(updated.records, profile.records);
+  for (const [activity, expectedCP, expectedMaxHR] of [[before,200,180],[after,300,200]]) {
+    const current = snapshotForActivity(updated, activity.summary.profileStartEvidence, defaults);
+    assert.equal(current.inputs.cp.value, expectedCP);
+    assert.equal(current.inputs.maxHR.value, expectedMaxHR);
+    assert.equal(current.inputs.hrZoneDefinitions.value[0].percentMax, 70);
+    assert.ok(!profileInputsMatch(activity.summary.profileSnapshot, current));
+    const original = structuredClone(activity.data);
+    const result = await refreshProfileMetrics(activity.summary, activity.data, current, defaults, balance);
+    assert.equal(result.status, 'refreshed');
+    assert.deepEqual(result.summary.powerZones, activity.summary.powerZones);
+    assert.equal(result.summary.bikeScore, activity.summary.bikeScore);
+    assert.deepEqual(activity.data, original);
+    assert.ok(profileInputsMatch(result.summary.profileSnapshot, current));
+    assert.equal(result.summary.hrZones.at(-1).seconds, activity.data.length);
+  }
+  assert.equal(before.summary.hrZones.at(-1).seconds, before.data.length);
+  assert.equal(after.summary.hrZones.at(-1).seconds, 0);
 });
