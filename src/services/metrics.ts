@@ -1,5 +1,5 @@
-import { CyclingDataPoint, ActivitySummary, Lap, Zone, ZoneDistribution, ZoneDefinition, PowerCurvePoint, PMCDataPoint } from '../types';
-import { formatLocalDate } from '../lib/utils';
+import type { CyclingDataPoint, ActivitySummary, Lap, Zone, ZoneDistribution, ZoneDefinition, PowerCurvePoint, PMCDataPoint } from '../types.ts';
+import { formatLocalDate } from '../lib/utils.ts';
 
 export const DEFAULT_FALLBACK_CP = 250;
 export const DEFAULT_FALLBACK_WPRIME = 15000; // 15kJ

@@ -1,10 +1,10 @@
-import type { ActivitySummary, CyclingDataPoint, StressSource } from '../types';
-import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics';
-import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils';
-import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile';
-import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
-import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
-import { resolvePowerModel } from '../lib/powerModelEvidence';
+import type { ActivitySummary, CyclingDataPoint, StressSource } from '../types.ts';
+import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics.ts';
+import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils.ts';
+import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile.ts';
+import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
+import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage.ts';
+import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
 
 export type ProfileRefreshResult =
   | { status: 'refreshed'; summary: ActivitySummary; data: CyclingDataPoint[] }

@@ -1,7 +1,7 @@
-import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
-import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
-import { resolvePowerModel } from '../lib/powerModelEvidence';
-import type { PowerModelEvidence, PowerProcessingEvidence } from '../lib/powerModelEvidence';
+import type { ActivityStartEvidence } from '../lib/activityStartEvidence.ts';
+import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
+import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
+import type { PowerModelEvidence, PowerProcessingEvidence } from '../lib/powerModelEvidence.ts';
 import { 
   computePointSlopeSeries, 
   calculateXPower, 
@@ -14,8 +14,8 @@ import {
   calculateVirtualPower,
   CDA_VALUES,
   CRR_VALUES
-} from './metrics';
-import {
+} from './metrics.ts';
+import type {
   CyclingDataPoint,
   ActivitySummary,
   ActivitySource,
@@ -25,9 +25,9 @@ import {
   SurfaceType,
   SportCategory,
   StressSource,
-} from '../types';
-import { circularMean, normalizeAngle } from '../lib/csvParser';
-import type { FitSportMeta } from '../lib/fitParserUtils';
+} from '../types.ts';
+import { circularMean, normalizeAngle } from '../lib/csvParser.ts';
+import type { FitSportMeta } from '../lib/fitParserUtils.ts';
 import {
   DEFAULT_MULTISPORT_THRESHOLDS,
   calculateHRSS,
@@ -39,7 +39,7 @@ import {
   inferSportFromFileName,
   speedToPaceMinPerKm,
   speedToPaceSecPerKm,
-} from './sportUtils';
+} from './sportUtils.ts';
 
 export interface ProcessingContext {
   profileStartEvidence?: ActivityStartEvidence;

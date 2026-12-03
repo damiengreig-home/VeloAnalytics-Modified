@@ -1,6 +1,6 @@
-import { csvActivityStart } from './activityStartEvidence';
-import type { ActivityStartEvidence } from './activityStartEvidence';
-import { CyclingDataPoint } from '../types';
+import { csvActivityStart } from './activityStartEvidence.ts';
+import type { ActivityStartEvidence } from './activityStartEvidence.ts';
+import type { CyclingDataPoint } from '../types.ts';
 
 /**
  * Normalizes circular degree angle into [0, 360)
