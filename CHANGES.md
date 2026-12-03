@@ -71,3 +71,6 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added isolated typed temporal profile validation, effective-date resolution, explicit fallback provenance, record revision checks, input-key comparison and synthetic behavioural tests. Application integration and qualified execution remain outstanding.
 
 - Added standalone legacy profile migration, single-key persistence and versioned profile-bundle validation with synthetic tests; no application wiring or existing settings changes. First resolver increment passed seven isolated behavioural tests on a non-qualified agent runtime.
+
+- Replaced setter-before-reload v1 settings restore with validated, synchronous and verified persistence plus compensating rollback; retained legacy zone and metric snapshot shapes. Version-2 restore and full qualification remain outstanding.
+- Added source-attributable activity-start metadata through FIT, CSV, Garmin, manual logging and history; ambiguous/synthetic display timestamps cannot establish an effective date. No change to existing calculation inputs, source telemetry timestamps or activity identity. Added synthetic regression definitions; executable qualification pending.
