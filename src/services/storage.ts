@@ -290,3 +290,48 @@ export async function getAllStoredFitFiles(): Promise<StoredFitFile[]> {
     return [];
   }
 }
+
+
+/**
+ * Commit a targeted profile derivative refresh only if the exact cached
+ * source summary and points have not been replaced since calculation began.
+ * Keep every original-file/equipment/other row field and await transaction
+ * completion rather than merely the put request's success.
+ */
+export async function commitActivityProfileRefresh(
+  id: string, expected: { fullSummary: unknown; fullData: unknown },
+  replacement: { fullSummary: unknown; fullData: unknown },
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  const expectedSummary = JSON.stringify(expected.fullSummary);
+  const expectedData = JSON.stringify(expected.fullData);
+  const db = await openDB();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      let written = false;
+      tx.oncomplete = () => resolve(written);
+      tx.onabort = () => reject(tx.error ?? new Error('Profile refresh transaction aborted'));
+      tx.onerror = () => reject(tx.error ?? new Error('Profile refresh transaction failed'));
+      const read = store.get(id);
+      read.onsuccess = () => {
+        try {
+          const row = read.result;
+          if (!row?.data || !isCurrent() ||
+              JSON.stringify(row.data.fullSummary) !== expectedSummary ||
+              JSON.stringify(row.data.fullData) !== expectedData) return;
+          const write = store.put({
+            ...row,
+            data: { ...row.data, fullSummary: replacement.fullSummary, fullData: replacement.fullData },
+          });
+          write.onsuccess = () => { written = true; };
+        } catch {
+          tx.abort();
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
+}

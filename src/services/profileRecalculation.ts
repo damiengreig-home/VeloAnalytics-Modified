@@ -1,0 +1,109 @@
+import type { ActivitySummary, CyclingDataPoint, StressSource } from '../types';
+import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics';
+import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils';
+import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile';
+import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
+import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
+import { resolvePowerModel } from '../lib/powerModelEvidence';
+
+export type ProfileRefreshResult =
+  | { status: 'refreshed'; summary: ActivitySummary; data: CyclingDataPoint[] }
+  | { status: 'blocked'; reason: string };
+
+/**
+ * Recompute only profile-dependent derivatives. Do not rerun ingestion, invent
+ * original telemetry, replace activity identifiers, or change equipment.
+ * Legacy caches without provenance and virtual-power mass changes cannot be
+ * safely reconstructed from the processed cache alone.
+ */
+export async function refreshProfileMetrics(
+  previous: ActivitySummary, points: CyclingDataPoint[], current: ActivityProfileSnapshot,
+  defaults: LegacyProfileDefaults,
+  calculateWPrimeBalance: (points: CyclingDataPoint[], cp: number, wPrime: number) => Promise<number[]>,
+): Promise<ProfileRefreshResult> {
+  if (!previous.profileSnapshot || !profileInputsMatch(previous.profileSnapshot, previous.profileSnapshot) || !previous.powerProcessing) {
+    return { status: 'blocked', reason: 'Legacy calculation inputs or power origin are not attributable. Re-import the original source to qualify these results.' };
+  }
+  if (points.length === 0) return { status: 'blocked', reason: 'Stored telemetry is unavailable.' };
+  const cfg = calculationSettings(current, defaults);
+  const isManual = previous.source === 'manual';
+  const sport = previous.sportCategory || 'cycling';
+  const origin = previous.powerProcessing.origin;
+  if (!['source', 'virtual', 'none'].includes(origin)) {
+    return { status: 'blocked', reason: 'Stored power origin is unsupported.' };
+  }
+  if (origin === 'virtual') {
+    const mass = cfg.userWeight ?? 75;
+    if (previous.powerProcessing.virtualRiderMassKg !== mass) {
+      return { status: 'blocked', reason: 'Body mass changed for virtual power. Original-source reprocessing is required; cached virtual power has been retained.' };
+    }
+  }
+  const duration = previous.duration;
+  if (!Number.isFinite(duration) || duration <= 0) return { status: 'blocked', reason: 'Stored duration is not usable.' };
+
+  // Copy before calculation. The source points remain untouched.
+  const data = points.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
+  const powers = data.map(p => p.power || 0);
+  const heartRates = data.map(p => p.heartRate || 0).filter(hr => hr > 0);
+  const hasPower = !isManual && powers.some(p => p > 0);
+  const xPower = hasPower ? calculateXPower(data) : undefined;
+  let ri = xPower !== undefined ? calculateRI(xPower, cfg.cp) : undefined;
+  let load = xPower !== undefined && ri !== undefined
+    ? calculateBikeScore(duration, xPower, ri, cfg.cp) : undefined;
+  let stressSource: StressSource = 'bikeScore';
+  const paceSport = sport === 'running' || sport === 'swimming';
+  if (load === undefined && paceSport) {
+    const paceLoad = calculatePaceLoad({
+      sportCategory: sport, points: isManual ? undefined : data,
+      durationSec: duration, avgSpeedKmh: previous.avgSpeed, swimSummary: previous.swimSummary,
+      thresholds: cfg.multisportThresholds,
+    });
+    if (paceLoad !== undefined && paceLoad > 0) {
+      load = paceLoad;
+      stressSource = 'paceLoad';
+    }
+  }
+  if (load === undefined) {
+    const hr = previous.avgHeartRate;
+    const canUseHR = !isManual || (hr !== undefined && hr > cfg.restingHR && hr <= 230);
+    const hrss = canUseHR ? calculateHRSS({
+      points: !isManual && heartRates.length >= 10 ? data : undefined,
+      durationSec: duration, avgHR: hr, maxHR: cfg.maxHR, restingHR: cfg.restingHR,
+    }) : undefined;
+    if (hrss !== undefined && hrss > 0) {
+      load = hrss;
+      stressSource = 'hrss';
+    } else {
+      load = calculateSRPE(duration, previous.rpe ?? (sport === 'strength' ? 6 : 5));
+      stressSource = 'srpe';
+    }
+  }
+  if (ri === undefined && load > 0) ri = calculateImpliedRI(load, duration);
+
+  let powerModel = previous.powerModel;
+  if (hasPower) {
+    if (!powerModel || !['initial_processing', 'legacy_recalculation'].includes(powerModel.fallbackPath)) {
+      return { status: 'blocked', reason: 'Stored W’ estimation evidence is unavailable.' };
+    }
+    powerModel = resolvePowerModel(cfg.cpMode, cfg.manualCP, cfg.manualWPrime, powerModel.estimated, powerModel.fallbackPath);
+    const balance = await calculateWPrimeBalance(data, powerModel.applied.cp, powerModel.applied.wPrime);
+    if (!Array.isArray(balance) || balance.length !== data.length || balance.some(v => !Number.isFinite(v))) {
+      return { status: 'blocked', reason: 'W’ balance recalculation did not return a complete valid result.' };
+    }
+    data.forEach((p, i) => { p.wPrimeBalance = balance[i]; });
+  }
+
+  return {
+    status: 'refreshed', data,
+    summary: {
+      ...previous, profileSnapshot: current, powerModel,
+      xPower, relativeIntensity: ri, bikeScore: load, stressSource,
+      powerZones: hasPower ? calculateZones(powers, getZonesFromDefinitions(cfg.powerZoneDefinitions, cfg.cp)) : undefined,
+      hrZones: !isManual && heartRates.length > 0 ? calculateZones(heartRates, getZonesFromDefinitions(cfg.hrZoneDefinitions, cfg.maxHR)) : undefined,
+      paceZones: !isManual && paceSport ? calculatePaceZones(data, sport, cfg.multisportThresholds) : undefined,
+      ...(isManual ? {
+        maxHeartRate: previous.avgHeartRate === undefined ? undefined : Math.min(cfg.maxHR, Math.round(previous.avgHeartRate * 1.12)),
+      } : {}),
+    },
+  };
+}
