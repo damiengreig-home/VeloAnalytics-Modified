@@ -156,40 +156,14 @@ test('parameter history sorts by displayed parameter and ascending start date wi
     { ...cp('hidden', '2025-01-01', null, 270), kind: 'thresholdRunPaceSecPerKm' },
   ];
   const before = structuredClone(records);
-  const { parameterRows, zoneRows } = configurationHistoryRows(records, historyLabels);
+  const { parameterRows } = configurationHistoryRows(records, historyLabels);
   assert.deepEqual(parameterRows.map(row => row.record.id), ['mass', 'cp-a', 'cp-b']);
   assert.equal(parameterRows[2].record.revision, 2);
   assert.equal(parameterRows[2].record.to, null);
   assert.equal(parameterRows[0].unit, 'kg');
-  assert.deepEqual(zoneRows, []);
   assert.deepEqual(records, before);
 });
-test('zone history flattens sets by type, numerical zone position and ascending start date', () => {
-  const zones = (count, max) => Array.from({ length: count }, (_, index) => ({
-    name: 'Z' + (index + 1), percentMin: index * max / count,
-    percentMax: (index + 1) * max / count, color: '#94a3b8',
-  }));
-  const record = (id, kind, from, to, value) => ({
-    id, kind, from, to, value, revision: 1, provenance: 'configured',
-  });
-  const records = [
-    record('p2', 'powerZoneDefinitions', '2025-07-01', null, zones(10, 999)),
-    record('h1', 'hrZoneDefinitions', '2025-01-01', null, zones(2, 100)),
-    record('p1', 'powerZoneDefinitions', '2025-01-01', '2025-07-01', zones(2, 999)),
-  ];
-  const before = structuredClone(records);
-  const { parameterRows, zoneRows } = configurationHistoryRows(records, historyLabels);
-  assert.deepEqual(parameterRows, []);
-  assert.equal(zoneRows.length, 14);
-  assert.deepEqual(zoneRows.slice(0, 6).map(row => [row.record.id, row.number]), [
-    ['h1', 1], ['h1', 2], ['p1', 1], ['p2', 1], ['p1', 2], ['p2', 2],
-  ]);
-  assert.deepEqual(zoneRows.slice(-2).map(row => row.number), [9, 10]);
-  assert.equal(zoneRows[2].record.to, '2025-07-01');
-  assert.equal(zoneRows.at(-1).record.to, null);
-  assert.equal(zoneRows.at(-1).zone.percentMax, 999);
-  assert.deepEqual(records, before);
-});
+
 
 
 import { createProfileVersion, prepareProfileEdit, applyProfileEdit, normaliseProfileTimeline, deleteProfileVersion } from '../src/lib/athleteProfileVersion.ts';
@@ -226,20 +200,7 @@ test('Type 2 transition fails atomically on out-of-range start, stale revision, 
   assert.throws(() => createProfileVersion(original, 'old', 2, good), /revision conflict/);
   assert.deepEqual(original, before);
 });
-test('Type 2 zone transitions retain both complete sets and expose each interval as zone history rows', () => {
-  const oldZones = zoneSet(999);
-  const newZones = updateZoneLowerBoundary(oldZones, 1, 65);
-  const record = (id, from, to, value) => ({ id, kind:'powerZoneDefinitions', from, to, value, revision:1, provenance:'configured' });
-  const original = profile([record('old', '2025-01-01', null, oldZones)]);
-  const next = createProfileVersion(original, 'old', 1, record('new', '2025-07-01', null, newZones));
-  const {zoneRows} = configurationHistoryRows(next.records, historyLabels);
-  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.from, r.record.to, r.zone.percentMax]), [
-    ['2025-01-01','2025-07-01',60], ['2025-07-01',null,65],
-  ]);
-  assert.equal(zoneRows.length, 6);
-  assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-06-30').value, oldZones);
-  assert.deepEqual(resolveProfileValue(next, 'powerZoneDefinitions', '2025-07-01').value, newZones);
-});
+
 
 
 test('SCD correction and closure retain business version while concurrency revision changes', () => {
@@ -284,21 +245,7 @@ test('backdated insertion preserves previously allocated versions and effective 
 });
 
 
-test('zone-set correction retains the version and interval for every displayed zone row', () => {
-  const initial = profile([{ id: 'zones', kind: 'powerZoneDefinitions', from: '2025-01-01', to: null,
-    value: zoneSet(999), revision: 4, provenance: 'configured' }]);
-  const split = createProfileVersion(initial, 'zones', 4, {
-    id: 'zones-next', kind: 'powerZoneDefinitions', from: '2025-07-01', to: null,
-    value: updateZoneLowerBoundary(zoneSet(999), 1, 65), revision: 1, provenance: 'configured',
-  });
-  const corrected = putProfileRecord(split, { ...split.records[0], revision: 6,
-    value: updateZoneLowerBoundary(zoneSet(999), 1, 62) });
-  const { zoneRows } = configurationHistoryRows(corrected.records, historyLabels);
-  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.version, r.record.from, r.record.to, r.zone.percentMax]), [
-    [1, '2025-01-01', '2025-07-01', 62], [2, '2025-07-01', null, 65],
-  ]);
-  assert.deepEqual(corrected.records[1], split.records[1]);
-});
+
 
 
 test('current configuration always prepares creation, including on the existing start date', () => {
@@ -333,17 +280,7 @@ test('current configuration save creates a new version and rejects earlier-date 
   const add = prepareProfileEdit('new','2025-01-01');
   assert.throws(() => applyProfileEdit(p,add,cp('a','2025-01-01',null,265,2)), /new identity/);
 });
-test('current zone version and history correction remain distinct for the same set', () => {
-  const old = {id:'z1', kind:'powerZoneDefinitions', from:'2025-01-01', to:null, revision:1, provenance:'configured',value:zoneSet(999)};
-  const p = profile([old]);
-  const plan = prepareProfileEdit('new','2025-01-01',p.records[0]);
-  const next = applyProfileEdit(p,plan,{...old,id:'z2',from:'2025-07-01',value:updateZoneLowerBoundary(old.value,1,65)});
-  const correction = prepareProfileEdit('correct','2025-07-01',next.records[0]);
-  const corrected = applyProfileEdit(next,correction,{...next.records[0],revision:3,value:updateZoneLowerBoundary(old.value,1,62)});
-  assert.deepEqual(corrected.records.map(r => [r.version,r.value[0].percentMax,r.from,r.to]), [
-    [1,62,'2025-01-01','2025-07-01'], [2,65,'2025-07-01',null],
-  ]);
-});
+
 
 
 test('same-day successors retain every prior version as an empty interval and resolve only the active version', () => {
@@ -371,15 +308,7 @@ test('empty history intervals cannot conceal overlap between effective versions'
   assert.equal(resolveProfileValue(p,'cp','2025-03-01').recordId,'a');
 });
 
-test('same-day zone changes retain complete historical sets and only latest set resolves', () => {
-  const z = {id:'z1',kind:'powerZoneDefinitions',from:'2025-01-01',to:null,revision:1,provenance:'configured',value:zoneSet(999)};
-  const p = createProfileVersion(profile([z]),'z1',1,{...z,id:'z2',value:updateZoneLowerBoundary(z.value,1,65)});
-  const {zoneRows} = configurationHistoryRows(p.records,historyLabels);
-  assert.deepEqual(zoneRows.filter(r => r.number === 1).map(r => [r.record.version,r.record.from,r.record.to,r.zone.percentMax]), [
-    [1,'2025-01-01','2025-01-01',60], [2,'2025-01-01',null,65],
-  ]);
-  assert.equal(resolveProfileValue(p,'powerZoneDefinitions','2025-01-01').value[0].percentMax,65);
-});
+
 
 
 test('continuous timeline closes gaps and opens only the final dated version, without modifying input', () => {
@@ -427,13 +356,7 @@ test('historical start correction updates preceding end and preserves business v
   assert.equal(backdated.records[0].to,'2025-01-01');
   assert.equal(backdated.records[0].version,3);
 });
-test('whole-zone-set deletion is rejected pending independent zone-number history', () => {
-  const z={id:'z1',kind:'powerZoneDefinitions',from:'2025-01-01',to:'2025-07-01',revision:1,provenance:'configured',value:zoneSet(999)};
-  const p=profile([z,{...z,id:'z2',from:'2025-07-01',to:null,value:updateZoneLowerBoundary(z.value,1,65)},cp('cp','2025-01-01',null,250)]);
-  const before=structuredClone(p);
-  assert.throws(()=>deleteProfileVersion(p,'z2',1),/by zone number/);
-  assert.deepEqual(p,before);
-});
+
 
 
 test('deleting the first of several versions extends only baseline coverage', () => {

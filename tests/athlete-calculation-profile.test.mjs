@@ -87,12 +87,11 @@ test('history baseline reflects actual undated calculation inputs without fabric
   const p = putProfileRecord(migrateLegacyAthleteProfile({cp:125},defaults),cp('a','2025-01-01',null,265));
   const baseline = snapshotForActivity(p,undefined,defaults).inputs;
   const labels = {cp:['Reference CP','W'],maxHR:['Maximum HR','BPM'],manualCP:['Manual CP','W'],powerZoneDefinitions:['Power zones','% CP'],hrZoneDefinitions:['Heart rate zones','% HR']};
-  const {parameterRows,zoneRows} = configurationHistoryRows(p.records,labels,baseline);
+  const {parameterRows} = configurationHistoryRows(p.records,labels,baseline);
   assert.deepEqual(parameterRows.filter(r=>r.kind==='cp').map(r=>[r.record?.id??null,r.value,r.provenance]),[[null,250,'legacy'],['a',265,'configured']]);
   assert.equal(parameterRows.find(r=>r.kind==='manualCP').value,null);
   assert.equal(parameterRows.find(r=>r.kind==='maxHR').value,defaults.maxHR);
-  assert.equal(zoneRows.length,defaults.powerZoneDefinitions.length+defaults.hrZoneDefinitions.length);
-  assert.ok(zoneRows.every(r=>r.record===null));
+  assert.ok(parameterRows.every(r=>r.kind!=='powerZoneDefinitions'&&r.kind!=='hrZoneDefinitions'));
   assert.equal(p.records.length,1);
 });
 
@@ -126,18 +125,15 @@ test('baseline correction persists as version zero fallback without changing dat
   assert.throws(()=>correctProfileBaseline(corrected,'cp',240,key,defaults),/baseline changed/);
   assert.throws(()=>correctProfileBaseline(p,'cp',null,key,defaults),/requires a value/);
 });
-test('baseline optional value and zone corrections preserve dated records and validate inputs', () => {
+test('baseline optional value corrections preserve dated records and validate inputs', () => {
   const p = migrateLegacyAthleteProfile({},defaults);
   const withMass = correctProfileBaseline(p,'bodyMassKg',75,baselineEditKey(p,'bodyMassKg'),defaults);
   assert.equal(snapshotForActivity(withMass,undefined,defaults).inputs.bodyMassKg.value,75);
   const cleared = correctProfileBaseline(withMass,'bodyMassKg',null,baselineEditKey(withMass,'bodyMassKg'),defaults);
   assert.equal(snapshotForActivity(cleared,undefined,defaults).inputs.bodyMassKg.value,null);
   assert.throws(()=>correctProfileBaseline(cleared,'bodyMassKg',NaN,baselineEditKey(cleared,'bodyMassKg'),defaults));
-  const zones = [{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
-  const next = correctProfileBaseline(cleared,'hrZoneDefinitions',zones,baselineEditKey(cleared,'hrZoneDefinitions'),defaults);
-  assert.deepEqual(snapshotForActivity(next,undefined,defaults).inputs.hrZoneDefinitions.value,zones);
-  assert.deepEqual(next.records,p.records);
-  assert.throws(()=>correctProfileBaseline(next,'hrZoneDefinitions',[{...zones[0],percentMax:0}],baselineEditKey(next,'hrZoneDefinitions'),defaults));
+  assert.deepEqual(cleared.records,p.records);
+  assert.throws(()=>correctProfileBaseline(cleared,'hrZoneDefinitions',defaults.hrZoneDefinitions,baselineEditKey(cleared,'hrZoneDefinitions'),defaults),/Training Zone Configuration/);
 });
 
 

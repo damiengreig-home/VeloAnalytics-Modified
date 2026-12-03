@@ -164,7 +164,7 @@ function sequenceRecords(records: readonly ProfileRecord[]): ProfileRecord[] {
 }
 
 /** Delete one dated parameter version, reconnect dates, and compact numbering.
- * Independent zone versions use deleteAthleteZoneVersion; never delete a set.
+ * Global zones are not part of parameter history.
  */
 export function deleteProfileVersion(profile: AthleteProfile, id: string, expectedRevision: number): AthleteProfile {
   const current = normaliseProfileTimeline(profile);
@@ -173,7 +173,7 @@ export function deleteProfileVersion(profile: AthleteProfile, id: string, expect
     throw new Error('The selected dated version changed or is unavailable. Reopen Configuration History.');
   }
   if (target.kind === 'powerZoneDefinitions' || target.kind === 'hrZoneDefinitions') {
-    throw new Error('Zone versions must be deleted by zone number, not as a complete set.');
+    throw new Error('Global zones are edited in Training Zone Configuration.');
   }
   const remaining = current.records.filter(r => r.id !== id);
   return validateAthleteProfile({
