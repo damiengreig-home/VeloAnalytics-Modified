@@ -18,6 +18,10 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
   }, []);
   const resolveActivityProfile = useCallback((evidence: ActivityStartEvidence | undefined) =>
     snapshotForActivity(profileRef.current, evidence, defaults), [defaults]);
+  const resolveActivitySettings = useCallback((evidence: ActivityStartEvidence | undefined) => {
+    const profileSnapshot = resolveActivityProfile(evidence);
+    return { profileSnapshot, ...calculationSettings(profileSnapshot, defaults, 'kg') };
+  }, [resolveActivityProfile, defaults]);
   const requireCurrentProfile = useCallback(() => {
     if (localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== profileRawRef.current) {
       throw new Error('Athlete profile changed; refresh before editing or restoring');
@@ -33,7 +37,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     calculationSettings(referenceSnapshot, defaults, weightUnit),
     [referenceSnapshot, defaults, weightUnit]);
   return {
-    athleteProfile, commitAthleteProfile, resolveActivityProfile, requireCurrentProfile,
+    athleteProfile, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
     referenceDate, referenceSnapshot, ...referenceSettings,
   };
 }

@@ -1,4 +1,7 @@
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
+import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
+import { resolvePowerModel } from '../lib/powerModelEvidence';
+import type { PowerModelEvidence, PowerProcessingEvidence } from '../lib/powerModelEvidence';
 import { 
   computePointSlopeSeries, 
   calculateXPower, 
@@ -8,8 +11,6 @@ import {
   calculateZones, 
   getZonesFromDefinitions, 
   calculateAerobicDecoupling,
-  DEFAULT_FALLBACK_CP,
-  DEFAULT_FALLBACK_WPRIME,
   calculateVirtualPower,
   CDA_VALUES,
   CRR_VALUES
@@ -42,6 +43,7 @@ import {
 
 export interface ProcessingContext {
   profileStartEvidence?: ActivityStartEvidence;
+  profileSnapshot?: ActivityProfileSnapshot;
   cp: number;
   maxHR: number;
   restingHR?: number;
@@ -188,6 +190,7 @@ export async function processActivityData(
 
   const hasNativePower = points.some(p => (p.power || 0) > 0);
   const isCycling = resolvedSport === 'cycling';
+  const powerProcessing: PowerProcessingEvidence = { origin: hasNativePower ? 'source' : 'none' };
 
   // Inject Virtual Power ONLY for cycling activities when enabled and power data is missing
   if (ctx.enableVirtualPower && isCycling && !hasNativePower) {
@@ -196,6 +199,9 @@ export async function processActivityData(
     if (ctx.weightUnit === 'lbs') {
       riderWeight = riderWeight / 2.20462;
     }
+    powerProcessing.origin = 'virtual';
+    powerProcessing.virtualRiderMassKg = riderWeight;
+    powerProcessing.virtualRiderMassSource = ctx.userWeight == null ? 'default' : 'profile';
     const totalWeight = riderWeight + ctx.bikeWeight;
     const cda = CDA_VALUES[ctx.ridingPosition];
     const crr = CRR_VALUES[ctx.surfaceType];
@@ -406,28 +412,18 @@ export async function processActivityData(
   // Heavy power workers ONLY run for cycling or activities with real power data
   let powerCurve: any = undefined;
   let cpWPrimeResult: any = null;
+  let powerModel: PowerModelEvidence | undefined;
 
   if (runPowerWorkers && points.some(p => (p.power || 0) > 0)) {
     powerCurve = await ctx.workerCalculatePowerCurve(points);
     cpWPrimeResult = await ctx.workerEstimateCPWPrime(points);
 
-    let effectiveCP: number;
-    let effectiveWPrime: number;
-
-    if (ctx.cpMode === 'manual') {
-      effectiveCP = (ctx.manualCP && ctx.manualCP > 0) ? ctx.manualCP : (cpWPrimeResult?.cp || DEFAULT_FALLBACK_CP);
-      effectiveWPrime = (ctx.manualWPrime && ctx.manualWPrime > 0) ? ctx.manualWPrime : (cpWPrimeResult?.wPrime || DEFAULT_FALLBACK_WPRIME);
-    } else {
-      effectiveCP = cpWPrimeResult?.cp || DEFAULT_FALLBACK_CP;
-      effectiveWPrime = cpWPrimeResult?.wPrime || DEFAULT_FALLBACK_WPRIME;
-    }
-
-    if (effectiveCP > 0 && effectiveWPrime > 0) {
-      const wBal = await ctx.workerCalculateWPrimeBalance(points, effectiveCP, effectiveWPrime);
-      points.forEach((p, i) => {
-        p.wPrimeBalance = wBal[i];
-      });
-    }
+    powerModel = resolvePowerModel(ctx.cpMode, ctx.manualCP, ctx.manualWPrime, cpWPrimeResult, 'initial_processing');
+    const { cp: effectiveCP, wPrime: effectiveWPrime } = powerModel.applied;
+    const wBal = await ctx.workerCalculateWPrimeBalance(points, effectiveCP, effectiveWPrime);
+    points.forEach((p, i) => {
+      p.wPrimeBalance = wBal[i];
+    });
   }
 
   // Calculate Cycling Dynamics aggregates ONLY for cycling
@@ -585,6 +581,9 @@ export async function processActivityData(
     name: fileName.replace(/\.[^/.]+$/, ""),
     startTime: points[0].timestamp,
     profileStartEvidence: ctx.profileStartEvidence ?? ctx.sportMeta?.profileStartEvidence,
+    profileSnapshot: ctx.profileSnapshot,
+    powerModel,
+    powerProcessing,
     duration: safeDuration,
     distance,
     sportCategory: resolvedSport,

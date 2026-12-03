@@ -1,4 +1,6 @@
 import type { ActivityStartEvidence } from './lib/activityStartEvidence';
+import type { ActivityProfileSnapshot } from './lib/athleteCalculationProfile';
+import type { PowerModelEvidence, PowerProcessingEvidence } from './lib/powerModelEvidence';
 
 export type SportCategory =
   | 'cycling'
@@ -186,6 +188,9 @@ export interface ActivitySummary {
   name: string;
   startTime: Date;
   profileStartEvidence?: ActivityStartEvidence;
+  profileSnapshot?: ActivityProfileSnapshot;
+  powerModel?: PowerModelEvidence;
+  powerProcessing?: PowerProcessingEvidence;
   duration: number; // seconds
   distance: number; // meters
   sportCategory?: SportCategory;
@@ -253,6 +258,9 @@ export interface HistoricalActivity {
   date: string;
   startTime?: string;
   profileStartEvidence?: ActivityStartEvidence;
+  profileSnapshot?: ActivityProfileSnapshot;
+  powerModel?: PowerModelEvidence;
+  powerProcessing?: PowerProcessingEvidence;
   name: string;
   sportCategory?: SportCategory;
   subSport?: string;

@@ -99,3 +99,32 @@ export function calculationSettings(
     ...multisportThresholds,
   };
 }
+
+
+/** Revision-only changes, such as closing an interval at a future boundary,
+ * do not change an older activity's effective inputs. Retain the original
+ * calculation snapshot and its revision as evidence rather than relabelling it.
+ */
+export function profileInputsMatch(
+  stored: ActivityProfileSnapshot | undefined, current: ActivityProfileSnapshot,
+): boolean {
+  if (!stored || stored.schemaVersion !== 1 || !stored.inputs || !stored.date) return false;
+  try {
+    if (stored.key !== JSON.stringify([stored.date, stored.inputs])) return false;
+    if (JSON.stringify(stored.date) !== JSON.stringify(current.date)) return false;
+    return PROFILE_KINDS.every(kind => {
+      const before = stored.inputs[kind];
+      const after = current.inputs[kind];
+      if (!before || !after) return false;
+      const identity = (value: AppliedValue<ProfileKind>) => ({
+        value: value.value, provenance: value.provenance,
+        recordId: 'recordId' in value ? value.recordId : undefined,
+        sourceActivityId: 'sourceActivityId' in value ? value.sourceActivityId : undefined,
+        compatibility: value.compatibility, sourceValue: value.sourceValue,
+      });
+      return JSON.stringify(identity(before)) === JSON.stringify(identity(after));
+    });
+  } catch {
+    return false;
+  }
+}
