@@ -151,3 +151,22 @@ test('deleting a dated version invalidates only affected resolved activity input
     assert.equal(profileInputsMatch(snapshotForActivity(next,evidence,defaults),snapshotForActivity(removed,evidence,defaults)),match);
   }
 });
+
+
+import { createAthleteZoneVersions, deleteAthleteZoneVersion } from '../src/lib/athleteZoneProfile.ts';
+test('activity receipts resolve independent zone rows and ignore version-only resequencing',()=>{
+  const base=[{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
+  const localDefaults={...defaults,hrZoneDefinitions:base};
+  const change=n=>base.map((z,i)=>({...z,...(i===0?{percentMax:n}:{percentMin:n})}));
+  let p=migrateLegacyAthleteProfile({},localDefaults);
+  p=createAthleteZoneVersions(p,localDefaults,'hrZoneDefinitions','2025-01-01',base,change(65),()=> 'first');
+  p=createAthleteZoneVersions(p,localDefaults,'hrZoneDefinitions','2025-07-01',change(65),change(70),()=> 'second');
+  const before=snapshotForActivity(p,manualDate('2025-07-01'),localDefaults);
+  assert.equal(before.inputs.hrZoneDefinitions.zoneSources[0].id,'second');
+  assert.equal(before.inputs.hrZoneDefinitions.value[0].percentMax,70);
+  const next=deleteAthleteZoneVersion(p,localDefaults,p.zoneVersions.find(r=>r.id==='first'));
+  const after=snapshotForActivity(next,manualDate('2025-07-01'),localDefaults);
+  assert.equal(after.inputs.hrZoneDefinitions.zoneSources[0].version,1);
+  assert.ok(profileInputsMatch(before,after));
+  assert.ok(!profileInputsMatch(snapshotForActivity(p,manualDate('2025-01-01'),localDefaults),snapshotForActivity(next,manualDate('2025-01-01'),localDefaults)));
+});

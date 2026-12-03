@@ -1,4 +1,8 @@
 import type { ZoneDefinition } from '../types';
+import { isProfileDate, zoneDefinitionError } from './profileValidation.ts';
+import { chainZoneVersions, qualifyZoneVersions, resolveZoneVersions } from './zoneVersionHistory.ts';
+import type { ZoneVersion } from './zoneVersionHistory.ts';
+export { isProfileDate, zoneDefinitionError } from './profileValidation.ts';
 
 export interface ProfileValues {
   cp: number;
@@ -34,15 +38,17 @@ export type ProfileFallbacks = {
   [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' | 'configured_baseline' };
 };
 export interface AthleteProfile {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   records: ProfileRecord[];
+  /** Schema 2: authoritative independent zone-number histories. */
+  zoneVersions?: ZoneVersion[];
   fallbacks: ProfileFallbacks;
   fallbackTimeZone: string | null;
   /** Highest allocated business version for kinds with deleted history. */
   versionHighWater?: Partial<Record<ProfileKind, number>>;
 }
 export type ResolvedValue<K extends ProfileKind> =
-  | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; version?: number; sourceActivityId?: string }
+  | { value: ProfileValues[K]; provenance: 'configured' | 'estimated'; recordId: string; revision: number; version?: number; sourceActivityId?: string; zoneSources?: ZoneVersion[] }
   | { value: ProfileValues[K]; provenance: 'legacy' | 'default' | 'configured_baseline' }
   | { value: null; provenance: 'unknown' };
 
@@ -56,13 +62,6 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function isProfileDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  if (value.startsWith('0000-')) return false;
-  const time = Date.parse(value + 'T00:00:00.000Z');
-  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
-}
-
 export function isProfileTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim() || /^[+-]/.test(value)) return false;
   try {
@@ -71,33 +70,6 @@ export function isProfileTimeZone(value: unknown): value is string {
   } catch {
     return false;
   }
-}
-
-export function zoneDefinitionError(
-  kind: 'powerZoneDefinitions' | 'hrZoneDefinitions', value: unknown, legacy = false,
-): string | null {
-  if (!Array.isArray(value) || value.length === 0) return 'At least one zone is required.';
-  const limit = kind === 'hrZoneDefinitions' && !legacy ? 100 : 999;
-  let previousMax = 0;
-  const names = new Set<string>();
-  for (const [index, zone] of value.entries()) {
-    const label = 'Zone ' + (index + 1);
-    if (!object(zone)) return label + ': invalid definition.';
-    if (typeof zone.name !== 'string' || !zone.name.trim()) return label + ': enter a zone name.';
-    if (names.has(zone.name)) return label + ': zone names must be unique.';
-    if (typeof zone.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(zone.color)) return label + ': enter a valid colour.';
-    if (typeof zone.percentMin !== 'number' || typeof zone.percentMax !== 'number' ||
-        !Number.isFinite(zone.percentMin) || !Number.isFinite(zone.percentMax)) return label + ': enter a valid numeric boundary.';
-    if (zone.percentMin < 0) return label + ': lower boundary cannot be negative.';
-    if (!legacy && zone.percentMin !== previousMax) return index === 0
-      ? 'Zone 1 must start at 0%.'
-      : label + ': lower boundary must equal the preceding upper boundary (' + previousMax + '%).';
-    if (zone.percentMax <= zone.percentMin) return label + ': upper boundary (' + zone.percentMax + '%) must be greater than lower boundary (' + zone.percentMin + '%).';
-    if (zone.percentMax > limit) return label + ': upper boundary cannot exceed ' + limit + '%.';
-    names.add(zone.name);
-    previousMax = zone.percentMax;
-  }
-  return null;
 }
 
 function validValue(kind: ProfileKind, value: unknown, legacy = false): boolean {
@@ -114,7 +86,7 @@ export function emptyAthleteProfile(): AthleteProfile {
 
 /** Validate the whole document before accepting it; do not silently repair corrupt history. */
 export function validateAthleteProfile(input: unknown): AthleteProfile {
-  if (!object(input) || input.schemaVersion !== 1 || !Array.isArray(input.records) ||
+  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2) || !Array.isArray(input.records) ||
     !object(input.fallbacks) ||
     (input.fallbackTimeZone !== null && !isProfileTimeZone(input.fallbackTimeZone))) {
     throw new Error('Invalid or unsupported athlete profile schema');
@@ -190,10 +162,27 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
       throw new Error('Invalid athlete profile fallback');
     }
   }
+  const fallbacks = structuredClone(input.fallbacks) as ProfileFallbacks;
+  let zoneVersions: ZoneVersion[] | undefined;
+  if (input.schemaVersion === 2) {
+    if (!Array.isArray(input.zoneVersions) || records.some(r => r.kind === 'powerZoneDefinitions' || r.kind === 'hrZoneDefinitions')) {
+      throw new Error('Independent zone history must not coexist with dated zone-set records.');
+    }
+    zoneVersions = chainZoneVersions(input.zoneVersions as ZoneVersion[]);
+    if (zoneVersions.some(r => ids.has(r.id))) throw new Error('Duplicate athlete/zone record ID.');
+    for (const kind of ['powerZoneDefinitions','hrZoneDefinitions'] as const) {
+      const baseline = fallbacks[kind]?.value;
+      if (!baseline) throw new Error('Independent zone history requires its preserved baseline.');
+      zoneVersions = qualifyZoneVersions(kind,baseline,zoneVersions);
+    }
+  } else if (input.zoneVersions !== undefined) {
+    throw new Error('Independent zone history requires profile schema 2.');
+  }
   return {
-    schemaVersion: 1,
+    schemaVersion: input.schemaVersion,
     records,
-    fallbacks: structuredClone(input.fallbacks) as ProfileFallbacks,
+    ...(zoneVersions ? { zoneVersions } : {}),
+    fallbacks,
     fallbackTimeZone: input.fallbackTimeZone as string | null,
     ...(Object.keys(versionHighWater).length ? { versionHighWater } : {}),
   };
@@ -238,6 +227,17 @@ export function resolveProfileValue<K extends ProfileKind>(
   profile: AthleteProfile, kind: K, date: string | null,
 ): ResolvedValue<K> {
   if (!isProfileDate(date)) return { value: null, provenance: 'unknown' };
+  if (profile.schemaVersion === 2 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
+    const baseline = profile.fallbacks[kind]?.value;
+    if (!baseline) throw new Error('Missing independent zone baseline');
+    const {zones,sources}=resolveZoneVersions(kind,baseline,profile.zoneVersions ?? [],date);
+    if (sources.length) {
+      return {value:zones,provenance:sources.every(r=>r.provenance==='estimated')?'estimated':'configured',
+        recordId:JSON.stringify(sources.map(r=>r.id)),
+        revision:sources.reduce((max,r)=>Math.max(max,r.revision),1),
+        zoneSources:structuredClone(sources)} as ResolvedValue<K>;
+    }
+  }
   const record = profile.records.find(r =>
     r.kind === kind && r.from <= date && (r.to === null || date < r.to),
   ) as ProfileRecord<K> | undefined;

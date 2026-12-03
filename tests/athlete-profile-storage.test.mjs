@@ -203,3 +203,26 @@ test('legacy gaps are reconciled on read and restore without overwriting the sou
   assert.deepEqual(readAthleteProfile(storage),loaded);
   assert.equal(storage.writes,1);
 });
+
+
+import { createAthleteZoneVersions, deleteAthleteZoneVersion } from '../src/lib/athleteZoneProfile.ts';
+test('canonical upgrade preserves legacy zone ranges, persists independent versions and rejects dual authorities',()=>{
+  const baseline=[{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
+  const localDefaults={...defaults,hrZoneDefinitions:baseline};
+  const p=migrateLegacyAthleteProfile({},localDefaults);
+  const updated=baseline.map((z,i)=>({...z,...(i===0?{percentMax:65}:{percentMin:65})}));
+  const legacy=putProfileRecord(p,{id:'legacy-set',kind:'hrZoneDefinitions',from:'2025-01-01',to:null,revision:1,value:updated,provenance:'configured'});
+  const raw=JSON.stringify(legacy);
+  const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
+  const migrated=loadOrMigrateAthleteProfile(storage,localDefaults);
+  assert.equal(migrated.schemaVersion,2);
+  assert.deepEqual(migrated.records,[]);
+  assert.deepEqual(migrated.zoneVersions.map(r=>[r.number,r.version]),[[2,1]]);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
+  const next=createAthleteZoneVersions(migrated,localDefaults,'hrZoneDefinitions','2025-07-01',updated,baseline,()=> 'new-boundary');
+  const removed=deleteAthleteZoneVersion(next,localDefaults,next.zoneVersions.find(r=>r.id==='new-boundary'));
+  writeAthleteProfile(storage,removed,raw,localDefaults);
+  assert.deepEqual(readAthleteProfile(storage,localDefaults),removed);
+  assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:removed},localDefaults),removed);
+  assert.throws(()=>profileFromConfigBundle({schemaVersion:2,athleteProfile:{...removed,records:legacy.records}},localDefaults),/must not coexist/);
+});

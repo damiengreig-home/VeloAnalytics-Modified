@@ -1,4 +1,4 @@
-import { isProfileDate, zoneDefinitionError } from './athleteProfile.ts';
+import { isProfileDate, zoneDefinitionError } from './profileValidation.ts';
 import type { ProfileRecord } from './athleteProfile.ts';
 import type { ZoneDefinition } from '../types';
 
@@ -38,7 +38,7 @@ function equal(a: ZoneVersionValue | null, b: ZoneVersionValue | null): boolean 
   return a === null || b === null ? a === b :
     a.name === b.name && a.color === b.color && a.percentMin === b.percentMin && a.terminalCap === b.terminalCap;
 }
-function sameRanges(a: readonly ZoneDefinition[], b: readonly ZoneDefinition[]): boolean {
+export function sameRanges(a: readonly ZoneDefinition[], b: readonly ZoneDefinition[]): boolean {
   return a.length===b.length && a.every((z,i)=>z.name===b[i].name && z.color===b[i].color &&
     z.percentMin===b[i].percentMin && z.percentMax===b[i].percentMax);
 }

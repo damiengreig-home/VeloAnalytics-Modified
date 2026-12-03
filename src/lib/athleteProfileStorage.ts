@@ -3,6 +3,7 @@ import {
 } from './athleteProfile.ts';
 import type { AthleteProfile, ProfileValues } from './athleteProfile.ts';
 import { normaliseProfileTimeline } from './athleteProfileVersion.ts';
+import { withZoneVersionHistory } from './athleteZoneProfile.ts';
 
 export const ATHLETE_PROFILE_STORAGE_KEY = 'veloanalytics_athlete_profile';
 export type ProfileStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -110,10 +111,11 @@ export function readLegacyAthleteConfig(storage: ProfileStorage): Record<string,
 }
 
 /** Existing malformed or unsupported canonical storage is never silently replaced. */
-export function readAthleteProfile(storage: ProfileStorage): AthleteProfile | null {
+export function readAthleteProfile(storage: ProfileStorage, defaults?: LegacyProfileDefaults): AthleteProfile | null {
   const raw = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
   if (raw === null) return null;
-  return normaliseProfileTimeline(JSON.parse(raw));
+  const profile = normaliseProfileTimeline(JSON.parse(raw));
+  return defaults ? withZoneVersionHistory(profile, defaults) : profile;
 }
 
 /**
@@ -122,9 +124,10 @@ export function readAthleteProfile(storage: ProfileStorage): AthleteProfile | nu
  * Browser localStorage setItem itself is atomic on failure.
  */
 export function writeAthleteProfile(
-  storage: ProfileStorage, input: unknown, expectedRaw: string | null,
+  storage: ProfileStorage, input: unknown, expectedRaw: string | null, defaults?: LegacyProfileDefaults,
 ): AthleteProfile {
-  const profile = normaliseProfileTimeline(input);
+  const validated = normaliseProfileTimeline(input);
+  const profile = defaults ? withZoneVersionHistory(validated, defaults) : validated;
   const raw = JSON.stringify(profile);
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
     throw new Error('Athlete profile changed before persistence');
@@ -139,10 +142,10 @@ export function writeAthleteProfile(
 export function loadOrMigrateAthleteProfile(
   storage: ProfileStorage, defaults: LegacyProfileDefaults,
 ): AthleteProfile {
-  const existing = readAthleteProfile(storage);
+  const existing = readAthleteProfile(storage, defaults);
   if (existing !== null) return existing;
   const candidate = migrateLegacyAthleteProfile(readLegacyAthleteConfig(storage), defaults);
-  return writeAthleteProfile(storage, candidate, null);
+  return writeAthleteProfile(storage, candidate, null, defaults);
 }
 
 /**
@@ -155,6 +158,6 @@ export function profileFromConfigBundle(
 ): AthleteProfile {
   if (!object(input)) throw new Error('Invalid configuration bundle');
   if (input.schemaVersion === 1) return migrateLegacyAthleteProfile(input, defaults);
-  if (input.schemaVersion === 2) return normaliseProfileTimeline(input.athleteProfile);
+  if (input.schemaVersion === 2) return withZoneVersionHistory(normaliseProfileTimeline(input.athleteProfile), defaults);
   throw new Error('Unsupported configuration bundle schema');
 }

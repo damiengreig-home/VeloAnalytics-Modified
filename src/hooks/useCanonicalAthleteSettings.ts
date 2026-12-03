@@ -17,11 +17,11 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
   const profileRef = useRef(athleteProfile);
   const profileRawRef = useRef(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY));
   const commitAthleteProfile = useCallback((candidate: AthleteProfile) => {
-    const saved = writeAthleteProfile(localStorage, candidate, profileRawRef.current);
+    const saved = writeAthleteProfile(localStorage, candidate, profileRawRef.current, defaults);
     profileRawRef.current = JSON.stringify(saved);
     profileRef.current = saved;
     setAthleteProfile(saved);
-  }, []);
+  }, [defaults]);
   const resolveActivityProfile = useCallback((evidence: ActivityStartEvidence | undefined) =>
     snapshotForActivity(profileRef.current, evidence, defaults), [defaults]);
   const resolveActivitySettings = useCallback((evidence: ActivityStartEvidence | undefined) => {
