@@ -1,3 +1,4 @@
+import { unknownActivityStart } from '../lib/activityStartEvidence';
 import { useState, useRef, useEffect, useCallback } from 'react';
 // @ts-ignore - Vite specific import for worker bundling
 import FitParserWorker from '../workers/fitParser.worker?worker';
@@ -306,7 +307,9 @@ export const useFileUploader = (
         : undefined;
 
     const fileMeta = sourceFile as any;
+    const sourceStart = fileMeta?.profileStartEvidence;
     const ctx: ProcessingContext = {
+      profileStartEvidence: sourceStart && sourceStart.basis !== 'unknown' ? sourceStart : sportMeta?.profileStartEvidence ?? unknownActivityStart(),
       cp: settings.cp,
       maxHR: settings.maxHR,
       restingHR: latestRestingHR ?? settings.multisportThresholds?.restingHR ?? 55,
@@ -435,7 +438,9 @@ export const useFileUploader = (
         if (isCsv) {
           const text = await readFileAsText(file);
           if (!isBatch) setUploadQueue(prev => prev.map(item => item.id === id ? { ...item, progress: 40 } : item));
-          points = parseCyclingCsv(text);
+          points = parseCyclingCsv(text, new Date(), evidence => {
+            sportMeta = { profileStartEvidence: evidence };
+          });
           if (points.length === 0) {
             throw new Error("No valid data records found in .csv file.");
           }

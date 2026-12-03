@@ -468,6 +468,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       id,
       date: dateStr,
       startTime: startDate.toISOString(),
+      profileStartEvidence: target.profileStartEvidence,
       name: target.name,
       sportCategory: target.sportCategory || 'cycling',
       subSport: target.subSport,
@@ -607,6 +608,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         id,
         date: dateStr,
         startTime: startDate.toISOString(),
+        profileStartEvidence: target.profileStartEvidence,
         name: target.name,
         sportCategory: target.sportCategory || 'cycling',
         subSport: target.subSport,
@@ -705,6 +707,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       activity = {
         id,
         date: formatLocalDate(summaryDate),
+        profileStartEvidence: stored.fullSummary.profileStartEvidence,
         name: stored.fullSummary.name,
         bikeId: settings.activeBikeId,
         bikeScore: stored.fullSummary.bikeScore || 0,
@@ -743,6 +746,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         ...fullSummary!,
         ...(fullSummary!.stressSource ? { stressSource: normalizeStressSource(fullSummary!.stressSource) } : {}),
         startTime: new Date(fullSummary!.startTime),
+        profileStartEvidence: fullSummary!.profileStartEvidence ?? activity?.profileStartEvidence,
         laps: fullSummary!.laps?.map(l => ({ ...l, startTime: new Date(l.startTime) }))
       };
       const restoredData = fullData.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
@@ -760,6 +764,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       if (!hasPrecomputedMetrics && restoredData.length > 0) {
         // Fallback only if activity was saved with incomplete summary data
         const ctx: ProcessingContext = {
+          profileStartEvidence: restoredSummary.profileStartEvidence,
           cp: settings.cp,
           maxHR: settings.maxHR,
           restingHR: settings.multisportThresholds?.restingHR,
@@ -871,6 +876,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       id,
       date: dateStr,
       startTime: startDate.toISOString(),
+      profileStartEvidence: activitySummary.profileStartEvidence,
       name: activitySummary.name,
       sportCategory: activitySummary.sportCategory || 'strength',
       subSport: activitySummary.subSport,
@@ -928,6 +934,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       return {
         ...h,
         name: updatedSummary.name,
+        profileStartEvidence: updatedSummary.profileStartEvidence ?? h.profileStartEvidence,
         bikeScore: updatedSummary.bikeScore ?? h.bikeScore,
         stressSource: updatedSummary.stressSource ? normalizeStressSource(updatedSummary.stressSource) : h.stressSource,
         rpe: updatedSummary.rpe,

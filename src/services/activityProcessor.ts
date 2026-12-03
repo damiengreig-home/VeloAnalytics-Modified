@@ -1,3 +1,4 @@
+import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
 import { 
   computePointSlopeSeries, 
   calculateXPower, 
@@ -40,6 +41,7 @@ import {
 } from './sportUtils';
 
 export interface ProcessingContext {
+  profileStartEvidence?: ActivityStartEvidence;
   cp: number;
   maxHR: number;
   restingHR?: number;
@@ -582,6 +584,7 @@ export async function processActivityData(
   const summary: ActivitySummary = {
     name: fileName.replace(/\.[^/.]+$/, ""),
     startTime: points[0].timestamp,
+    profileStartEvidence: ctx.profileStartEvidence ?? ctx.sportMeta?.profileStartEvidence,
     duration: safeDuration,
     distance,
     sportCategory: resolvedSport,

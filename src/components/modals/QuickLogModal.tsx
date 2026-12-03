@@ -1,3 +1,4 @@
+import { manualActivityStart } from '../../lib/activityStartEvidence';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -375,6 +376,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
       const newSummary: ActivitySummary = {
         name: resolvedName,
         startTime: validStart,
+        profileStartEvidence: manualActivityStart(dateStr),
         duration: safeDurationSec,
         distance: distanceMeters,
         sportCategory,
