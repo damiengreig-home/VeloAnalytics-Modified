@@ -136,7 +136,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
       {([{kind: 'powerZoneDefinitions', title: 'Power Zone History', unit: '% CP'},
         {kind: 'hrZoneDefinitions', title: 'Heart Rate Zone History', unit: '% maximum HR'}] as const).map(group => (
         <div key={group.kind} className="space-y-2">
-          <h5 className="font-bold text-sm">{group.title} <span className="font-normal text-app-muted">({group.unit})</span></h5>
+          <h4 className="font-bold">{group.title} <span className="text-xs font-normal text-app-muted">({group.unit})</span></h4>
           <div className="overflow-x-auto rounded-xl border border-app-border">
             <table aria-label={group.title} className="w-full text-left text-sm">
               <thead className="bg-app-bg/50 text-xs text-app-muted">
@@ -210,7 +210,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     setAsOf(date);
     setError('');
     setNotice('');
-    setDraft({ ...makeDraft(kind, date, input.value, 'new', record), focusZoneIndex: index });
+    const next = makeDraft(kind, date, input.value, 'new', record);
+    setDraft({ ...next, ...(record ? {} : { to: baselineEnd(profile.records, kind) ?? '' }), focusZoneIndex: index });
     onZoneEditConsumed();
   }, [zoneEditRequest, profile, defaults, onZoneEditConsumed]);
 
@@ -259,8 +260,9 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   function begin(kind: EditableKind, record?: ProfileRecord) {
     setError('');
     setNotice('');
-    setDraft(makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
-      record?.value ?? effective?.inputs[kind].value, 'new', record));
+    const next = makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
+      record?.value ?? effective?.inputs[kind].value, 'new', record);
+    setDraft(record ? next : { ...next, to: baselineEnd(profile.records, kind) ?? '' });
   }
 
   function submit(event: React.FormEvent) {

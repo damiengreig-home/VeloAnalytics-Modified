@@ -435,3 +435,13 @@ test('zone deletion removes a complete set and does not change other parameter t
   assert.equal(next.records.find(r=>r.id==='z1').to,null);
   assert.equal(configurationHistoryRows(next.records,historyLabels).zoneRows.length,z.value.length);
 });
+
+
+test('deleting the first of several versions extends only baseline coverage', () => {
+  const p=profile([cp('a','2025-01-01','2025-07-01',220),cp('b','2025-07-01',null,250)],{cp:{value:200,provenance:'default'}});
+  const next=deleteProfileVersion(p,'a',1);
+  assert.equal(baselineEnd(next.records,'cp'),'2025-07-01');
+  assert.equal(resolveProfileValue(next,'cp','2025-05-01').value,200);
+  assert.deepEqual(next.records,[p.records[1]]);
+  assert.throws(()=>normaliseProfileTimeline(profile([cp('ancient','1899-12-31',null,220)])),/baseline date/);
+});

@@ -140,6 +140,9 @@ function chainRecords(records: readonly ProfileRecord[], kind: ProfileKind): Pro
  */
 export function normaliseProfileTimeline(input: unknown): AthleteProfile {
   const profile = validateAthleteProfile(input);
+  if (profile.records.some(r => continuousKinds.includes(r.kind) && r.from < '1900-01-01')) {
+    throw new Error('Dated athlete configurations must start on or after the baseline date 1900-01-01.');
+  }
   const records = [
     ...profile.records.filter(r => !continuousKinds.includes(r.kind)),
     ...continuousKinds.flatMap(kind => chainRecords(profile.records, kind)),
@@ -157,8 +160,8 @@ export function deleteProfileVersion(profile: AthleteProfile, id: string, expect
   if (!target || target.revision !== expectedRevision || !continuousKinds.includes(target.kind)) {
     throw new Error('The selected dated version changed or is unavailable. Reopen Configuration History.');
   }
-  const highest = Math.max(current.versionHighWater?.[target.kind] ?? 0,
-    ...current.records.filter(r => r.kind === target.kind).map(r => r.version ?? 0));
+  const highest = current.records.reduce((max, r) => r.kind === target.kind ? Math.max(max, r.version ?? 0) : max,
+    current.versionHighWater?.[target.kind] ?? 0);
   const remaining = current.records.filter(r => r.id !== id);
   return validateAthleteProfile({
     ...current,
