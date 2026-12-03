@@ -97,3 +97,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Accepted same-day new effective versions, retaining empty superseded intervals without resolving them for activities; tightened overlap validation and history tie ordering. Refined Athlete Edit labels, separate training zone tables and undated baseline history rows. Added tests for same-day versions, cache identity, persistence and table layout.
 
 - Refined configuration history into parameter, power and HR tables with trailing Edit actions on every row, explicit baseline dates/version 0 and editable canonical baseline fallbacks. Added correction, invalidation and archive regression definitions.
+
+- Derived continuous athlete/zone version boundaries, baseline end dates and final open intervals; added confirmed dated version deletion, predecessor/baseline reconciliation and persistent version allocation high-water marks. Simplified configuration history headings and displayed version 0 for fallback inputs. Added regression coverage.

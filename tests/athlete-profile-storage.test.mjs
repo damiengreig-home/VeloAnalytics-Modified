@@ -186,3 +186,20 @@ test('deleted version allocation metadata and continuous dates persist through s
   const newer=createProfileVersion(removed,'a',removed.records[0].revision,{id:'c',kind:'cp',from:'2026-01-01',to:null,revision:1,value:280,provenance:'configured'});
   assert.equal(newer.records[1].version,3);
 });
+
+
+test('legacy gaps are reconciled on read and restore without overwriting the source bytes', () => {
+  const raw = JSON.stringify({...emptyAthleteProfile(),records:[
+    {id:'a',kind:'cp',from:'2025-01-01',to:'2025-03-01',revision:1,value:220,provenance:'configured'},
+    {id:'b',kind:'cp',from:'2025-07-01',to:'2025-08-01',revision:1,value:265,provenance:'configured'},
+  ]});
+  const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
+  const loaded=readAthleteProfile(storage);
+  assert.deepEqual(loaded.records.map(r=>[r.version,r.to,r.revision]),[[1,'2025-07-01',2],[2,null,2]]);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
+  assert.equal(storage.writes,0);
+  assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:JSON.parse(raw)},defaults),loaded);
+  writeAthleteProfile(storage,loaded,raw);
+  assert.deepEqual(readAthleteProfile(storage),loaded);
+  assert.equal(storage.writes,1);
+});
