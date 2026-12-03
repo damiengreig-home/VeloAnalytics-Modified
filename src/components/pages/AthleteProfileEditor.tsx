@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { isProfileDate, putProfileRecord, validateAthleteProfile } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
-import { PROFILE_KINDS, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
+import { snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
 
-const labels: Record<ProfileKind, [string, string]> = {
+const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
+export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
+export interface ZoneEditRequest {
+  kind: ZoneProfileKind;
+  index: number;
+  date: string;
+}
+const labels: Record<(typeof parameterKinds)[number] | ZoneProfileKind, [string, string]> = {
   cp: ['Reference critical power', 'W'],
   manualCP: ['Manual CP override', 'W'],
   manualWPrime: ["Manual W' capacity", 'J'],
@@ -15,24 +22,25 @@ const labels: Record<ProfileKind, [string, string]> = {
   cpMode: ['W’ analysis mode', ''],
   powerZoneDefinitions: ['Power zones', '% CP'],
   hrZoneDefinitions: ['Heart rate zones', '% maximum HR'],
-  thresholdRunPaceSecPerKm: ['Threshold run pace', 's/km'],
-  criticalSwimSpeedSecPer100m: ['Critical swim speed', 's/100 m'],
 };
 const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
-const isZones = (kind: ProfileKind) => kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions';
+const isZones = (kind: ProfileKind): kind is ZoneProfileKind => kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions';
+type EditableKind = keyof typeof labels;
+const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
 
 interface Draft {
   id: string | null;
   revision: number;
-  kind: ProfileKind;
+  kind: EditableKind;
+  focusZoneIndex?: number;
   from: string;
   to: string;
   numberValue: string;
   mode: 'manual' | 'estimated';
   zones: ZoneDefinition[];
 }
-function makeDraft(kind: ProfileKind, from: string, value: unknown, record?: ProfileRecord): Draft {
+function makeDraft(kind: EditableKind, from: string, value: unknown, record?: ProfileRecord): Draft {
   return {
     id: record?.id ?? null, revision: record?.revision ?? 0,
     kind, from: record?.from ?? from, to: record?.to ?? '',
@@ -42,7 +50,7 @@ function makeDraft(kind: ProfileKind, from: string, value: unknown, record?: Pro
   };
 }
 
-function displayValue(kind: ProfileKind, value: unknown): React.ReactNode {
+function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return 'Unknown';
   if (Array.isArray(value)) return (
     <ul className="space-y-1">
@@ -57,11 +65,13 @@ function displayValue(kind: ProfileKind, value: unknown): React.ReactNode {
   return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
 }
 
-export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave }: {
+export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, zoneEditRequest, onZoneEditConsumed }: {
   profile: AthleteProfile;
   defaults: LegacyProfileDefaults;
   referenceDate: string;
   onSave: (candidate: AthleteProfile) => void;
+  zoneEditRequest: ZoneEditRequest | null;
+  onZoneEditConsumed: () => void;
 }) {
   const [asOf, setAsOf] = useState(referenceDate);
   const [timezone, setTimezone] = useState(profile.fallbackTimeZone ?? '');
@@ -69,6 +79,31 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const effective = isProfileDate(asOf) ? snapshotForReferenceDate(profile, asOf, defaults) : null;
+  const visibleRecords = profile.records.filter(record => isEditable(record.kind));
+  const editorForm = useRef<HTMLFormElement>(null);
+
+  // Current training zones are a separate reference-date view. Open the
+  // corresponding effective set, not the unrelated inspection-date record.
+  useEffect(() => {
+    if (!zoneEditRequest) return;
+    const { kind, index, date } = zoneEditRequest;
+    const input = snapshotForReferenceDate(profile, date, defaults).inputs[kind];
+    const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
+    setAsOf(date);
+    setError('');
+    setNotice('');
+    setDraft({ ...makeDraft(kind, date, input.value, record), focusZoneIndex: index });
+    onZoneEditConsumed();
+  }, [zoneEditRequest, profile, defaults, onZoneEditConsumed]);
+
+  useEffect(() => {
+    if (!draft || !editorForm.current) return;
+    const target = draft.focusZoneIndex === undefined
+      ? editorForm.current.querySelector<HTMLInputElement>('[name="effectiveFrom"]')
+      : editorForm.current.querySelector<HTMLInputElement>('[name="zoneName' + draft.focusZoneIndex + '"]');
+    editorForm.current.scrollIntoView({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [draft?.kind, draft?.id, draft?.focusZoneIndex]);
 
   function save(candidate: AthleteProfile) {
     onSave(candidate);
@@ -76,7 +111,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave 
     setNotice('Profile saved. Affected activity calculations are checked against the new configuration.');
   }
 
-  function begin(kind: ProfileKind, record?: ProfileRecord) {
+  function begin(kind: EditableKind, record?: ProfileRecord) {
     setError('');
     setNotice('');
     setDraft(makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
@@ -139,44 +174,63 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave 
       {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
       <h3 className="font-bold">Effective parameters</h3>
       {effective ? (
-        <dl className="grid gap-3 sm:grid-cols-2">
-          {PROFILE_KINDS.map(kind => {
-            const input = effective.inputs[kind];
-            return (
-              <div key={kind} className="rounded-xl border border-app-border p-3">
-                <dt className="text-xs font-bold text-app-muted">{labels[kind][0]}</dt>
-                <dd className="mt-1 text-sm">{displayValue(kind, input.value)}</dd>
-                <dd className="text-xs text-app-muted mt-1">
-                  {input.provenance === 'legacy' ? 'Undated legacy fallback' : input.provenance}
-                  {'recordId' in input ? ' · revision ' + input.revision : ''}
-                  {input.compatibility ? ' · original 125 W, inherited 250 W compatibility input' : ''}
-                </dd>
-                <button type="button" className={buttonClass + ' mt-2'} onClick={() => begin(kind)}>Add dated value</button>
-              </div>
-            );
-          })}
-        </dl>
+        <div className="overflow-x-auto rounded-xl border border-app-border">
+          <table aria-label="Effective parameters" className="w-full text-left text-sm">
+            <thead className="bg-app-bg/50 text-xs text-app-muted">
+              <tr>
+                <th scope="col" className="px-3 py-2">Parameter</th>
+                <th scope="col" className="px-3 py-2">Value</th>
+                <th scope="col" className="px-3 py-2">Revision</th>
+                <th scope="col" className="px-3 py-2 text-right">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parameterKinds.map(kind => {
+                const input = effective.inputs[kind];
+                const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
+                return (
+                  <tr key={kind} className="border-t border-app-border">
+                    <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
+                    <td className="px-3 py-2">
+                      <div>{displayValue(kind, input.value)}</div>
+                      <div className="text-xs text-app-muted">{input.provenance === 'legacy' ? 'Undated legacy fallback' : input.provenance}</div>
+                      {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
+                    </td>
+                    <td className="px-3 py-2">{'recordId' in input ? input.revision : 'Not dated'}</td>
+                    <td className="px-3 py-2 text-right">
+                      <button type="button" className={buttonClass} aria-label={(record ? 'Edit ' : 'Add dated ') + labels[kind][0]}
+                        onClick={() => begin(kind, record)}>{record ? 'Edit' : 'Add'}</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
 
       <h3 className="font-bold">Configuration history</h3>
       <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. To introduce a new value after an open interval, close the existing interval first. Gaps use labelled compatibility values or remain unknown.</p>
-      {profile.records.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
+      {visibleRecords.length === 0 ? <p className="text-sm text-app-muted">No dated records configured.</p> : (
         <div className="space-y-2">
-          {profile.records.map(record => (
+          {visibleRecords.map(record => { 
+            if (!isEditable(record.kind)) return null;
+            const kind = record.kind;
+            return (
             <div key={record.id} className="flex flex-wrap justify-between gap-3 border border-app-border rounded-xl p-3">
               <div>
-                <div className="font-bold text-sm">{labels[record.kind][0]}</div>
+                <div className="font-bold text-sm">{labels[kind][0]}</div>
                 <div className="text-xs text-app-muted">{record.from} to {record.to ?? 'open'} · {record.provenance} · revision {record.revision}</div>
-                <div className="text-sm mt-1">{displayValue(record.kind, record.value)}</div>
+                <div className="text-sm mt-1">{displayValue(kind, record.value)}</div>
                 {record.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
               </div>
-              <button type="button" className={buttonClass + ' self-start'} onClick={() => begin(record.kind, record)}>Edit / close</button>
+              <button type="button" className={buttonClass + ' self-start'} onClick={() => begin(kind, record)}>Edit / close</button>
             </div>
-          ))}
+          ); })}
         </div>
       )}
 
-      {draft && <form onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
+      {draft && <form ref={editorForm} onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
         <h3 className="font-bold">{draft.id ? 'Correct or close' : 'Add'} {labels[draft.kind][0]}</h3>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-sm">Effective from (inclusive)
@@ -190,7 +244,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave 
         </div>
         {isZones(draft.kind) ? (
           <div className="space-y-3">
-            <p className="text-xs text-app-muted">Enter contiguous, ascending percentage ranges. Power maximum 999 represents the open upper range.</p>
+            <p className="text-xs text-app-muted">Edit the complete dated zone set. Enter contiguous, ascending percentage ranges. Power maximum 999 represents the open upper range.</p>
             {draft.zones.map((zone, index) => (
               <div key={index} className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded border border-app-border p-2">
                 <label className="text-xs">Zone name<input required className={fieldClass} name={'zoneName' + index} value={zone.name} onChange={e => updateZone(index, { name: e.target.value })} /></label>

@@ -79,3 +79,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Applied activity-specific profile snapshots, estimate/manual/default W' receipts, targeted historical refresh and stale-result withholding; retained original files and activity identity. Reconciled chart/reference labels, history scope, startup/persistence failures and Help; added boundary, archive and refresh regression definitions. Exact-revision executable qualification and owner acceptance remain outstanding.
 
 - Recorded 65/65 owner-local regression passes and corrected two TypeScript narrowing defects identified by lint. Corrected candidate qualification remains outstanding.
+
+- Applied owner-requested Athlete parameter and current-zone tables, contextual dated zone editing and UI-only removal of run pace and swim speed thresholds; preserved multisport data and calculations. Added focused source regression coverage.

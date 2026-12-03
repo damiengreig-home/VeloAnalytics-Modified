@@ -97,3 +97,25 @@ test('Manual W prime configuration uses joules consistently in the canonical edi
   assert.doesNotMatch(read('src/App.tsx'), /useDataRecalculator\(/);
   assert.match(read('src/App.tsx'), /summary && activityProfileCurrent \?/);
 });
+
+
+test('Athlete parameters and current zones use accessible tables with scoped edit actions', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  const athlete = read('src/components/pages/AthletePage.tsx');
+  const parameterTable = editor.match(/<table aria-label="Effective parameters"[\s\S]*?<\/table>/)?.[0];
+  const zoneTable = athlete.match(/<table aria-label="Current training zones"[\s\S]*?<\/table>/)?.[0];
+  assert.ok(parameterTable);
+  assert.ok(zoneTable);
+  const headers = table => [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
+  assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Revision', 'Edit']);
+  assert.deepEqual(headers(zoneTable), ['Type', 'Zone number', 'Zone title', 'Zone percent range', 'Edit']);
+  assert.match(parameterTable, /begin\(kind, record\)/);
+  assert.match(zoneTable, /editZone\(group\.kind, index\)/);
+  assert.match(athlete, /date: p\.referenceDate/);
+  assert.match(editor, /snapshotForReferenceDate\(profile, date, defaults\)/);
+  assert.match(editor, /focusZoneIndex: index/);
+  assert.doesNotMatch(editor, /thresholdRunPaceSecPerKm|criticalSwimSpeedSecPer100m/);
+  assert.match(editor, /profile\.records\.filter\(record => isEditable\(record\.kind\)\)/);
+  assert.match(read('src/lib/athleteProfile.ts'), /thresholdRunPaceSecPerKm/);
+  assert.match(read('src/lib/athleteProfile.ts'), /criticalSwimSpeedSecPer100m/);
+});
