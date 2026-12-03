@@ -3,7 +3,7 @@ import type { AthleteProfile, ProfileRecord } from './athleteProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 import type { ZoneDefinition } from '../types';
 import { normaliseProfileTimeline } from './athleteProfileVersion.ts';
-import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion, sameRanges } from './zoneVersionHistory.ts';
+import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion, sameRanges, upgradeZoneRangeHistory } from './zoneVersionHistory.ts';
 import type { ZoneHistoryKind, ZoneVersion, ZoneVersionValue } from './zoneVersionHistory.ts';
 
 const kinds = ['powerZoneDefinitions','hrZoneDefinitions'] as const;
@@ -18,7 +18,12 @@ export function zoneBaseline(profile: AthleteProfile, defaults: LegacyProfileDef
  */
 export function withZoneVersionHistory(input: AthleteProfile, defaults: LegacyProfileDefaults, force=false): AthleteProfile {
   const profile=normaliseProfileTimeline(input);
-  if(profile.schemaVersion===2)return profile;
+  if(profile.schemaVersion===2){
+    if(profile.zoneRangeVersioning===1)return profile;
+    let zoneVersions=profile.zoneVersions??[];
+    for(const kind of kinds)zoneVersions=upgradeZoneRangeHistory(kind,zoneBaseline(profile,defaults,kind),zoneVersions);
+    return validateAthleteProfile({...profile,zoneRangeVersioning:1,zoneVersions});
+  }
   const snapshots=profile.records.filter((r):r is ProfileRecord<ZoneHistoryKind>=>
     r.kind==='powerZoneDefinitions'||r.kind==='hrZoneDefinitions');
   if(!force&&!snapshots.length)return profile;
@@ -31,7 +36,7 @@ export function withZoneVersionHistory(input: AthleteProfile, defaults: LegacyPr
   }
   return validateAthleteProfile({...profile,schemaVersion:2,
     records:profile.records.filter(r=>r.kind!=='powerZoneDefinitions'&&r.kind!=='hrZoneDefinitions'),
-    fallbacks,zoneVersions});
+    fallbacks,zoneVersions,zoneRangeVersioning:1});
 }
 
 export function createAthleteZoneVersions(input: AthleteProfile, defaults: LegacyProfileDefaults,
@@ -70,8 +75,8 @@ export interface ZoneHistoryDisplayRow {
   ranges:{from:string;min:number;max:number}[];
 }
 
-/** One row per owned version; neighbouring upper-bound changes are shown
- * within the range cell, without inventing extra versions of this zone.
+/** One row per recorded version. Date-labelled derived changes are retained
+ * only when history correction/deletion affects an adjoining interval.
  */
 export function projectZoneHistory(input:AthleteProfile,defaults:LegacyProfileDefaults):ZoneHistoryDisplayRow[] {
   const profile=withZoneVersionHistory(input,defaults);

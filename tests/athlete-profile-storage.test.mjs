@@ -217,12 +217,34 @@ test('canonical upgrade preserves legacy zone ranges, persists independent versi
   const migrated=loadOrMigrateAthleteProfile(storage,localDefaults);
   assert.equal(migrated.schemaVersion,2);
   assert.deepEqual(migrated.records,[]);
-  assert.deepEqual(migrated.zoneVersions.map(r=>[r.number,r.version]),[[2,1]]);
+  assert.deepEqual(migrated.zoneVersions.map(r=>[r.number,r.version]),[[1,1],[2,1]]);
   assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
-  const next=createAthleteZoneVersions(migrated,localDefaults,'hrZoneDefinitions','2025-07-01',updated,baseline,()=> 'new-boundary');
-  const removed=deleteAthleteZoneVersion(next,localDefaults,next.zoneVersions.find(r=>r.id==='new-boundary'));
+  let n=0;
+  const next=createAthleteZoneVersions(migrated,localDefaults,'hrZoneDefinitions','2025-07-01',updated,baseline,()=> 'new-boundary-'+(++n));
+  const removed=deleteAthleteZoneVersion(next,localDefaults,next.zoneVersions.find(r=>r.number===2&&r.version===2));
   writeAthleteProfile(storage,removed,raw,localDefaults);
   assert.deepEqual(readAthleteProfile(storage,localDefaults),removed);
   assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:removed},localDefaults),removed);
   assert.throws(()=>profileFromConfigBundle({schemaVersion:2,athleteProfile:{...removed,records:legacy.records}},localDefaults),/must not coexist/);
+});
+
+
+test('prior lower-only schema-2 history gains missing adjoining versions once, preserving raw bytes',()=>{
+  const base=[{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
+  const d={...defaults,hrZoneDefinitions:base};
+  const legacy={...migrateLegacyAthleteProfile({},d),schemaVersion:2,zoneVersions:[
+    {id:'old',kind:'hrZoneDefinitions',number:2,version:1,revision:1,from:'2025-01-01',to:null,
+      value:{name:'Z2',color:'#22c55e',percentMin:65,terminalCap:100,observedUpper:100},provenance:'configured'},
+  ]};
+  const raw=JSON.stringify(legacy);
+  const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
+  const migrated=loadOrMigrateAthleteProfile(storage,d);
+  assert.equal(migrated.zoneRangeVersioning,1);
+  assert.deepEqual(migrated.zoneVersions.map(r=>[r.number,r.version,r.value.observedUpper]),[[1,1,65],[2,1,100]]);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
+  writeAthleteProfile(storage,migrated,raw,d);
+  assert.deepEqual(readAthleteProfile(storage,d),migrated);
+  const removed=deleteAthleteZoneVersion(migrated,d,migrated.zoneVersions[0]);
+  writeAthleteProfile(storage,removed,JSON.stringify(migrated),d);
+  assert.deepEqual(readAthleteProfile(storage,d),removed);
 });

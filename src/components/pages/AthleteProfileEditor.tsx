@@ -120,7 +120,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes only the selected dated parameter or numbered-zone version, reconnects its preceding interval and resequences that history. Each zone owns its lower boundary; the preceding upper boundary follows automatically. A range cell may show changes caused by the neighbouring zone within the same version. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
+      <p className="text-xs text-app-muted">Each version ends at the next start date (exclusive); only the latest is open. Same-day superseded versions have identical dates. Edit corrects a version without incrementing it. Delete removes only the selected dated parameter or numbered-zone version, reconnects its preceding interval and resequences that history. New configuration edits version every changed range, including adjoining boundaries. Historical corrections and deletions retain the other zone records; derived range adjustments may be shown within their existing versions. Baseline version 0 is editable but cannot be deleted; it also supplies fallback values for unknown activity dates.</p>
       {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
@@ -448,7 +448,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             : draft.operation === 'zone-correct'
             ? 'Corrects only zone ' + draft.zoneRecord.number + ', version ' + draft.zoneRecord.version + '. Its upper boundary follows the next effective zone.'
             : draft.operation === 'zone-new'
-            ? 'Changed numbered zones receive independent versions. Shared upper boundaries follow the next lower boundary; unchanged zones keep their versions. The end date shown belongs to the selected zone.'
+            ? 'Every changed range receives its own new version, including the adjoining zone whose upper boundary changes. Unchanged zones retain their versions. The end date shown belongs to the selected zone.'
             : draft.operation === 'correct'
             ? 'Configuration History: correction updates the selected record without changing its version number. It does not create a new effective version.'
             : draft.operation === 'version'

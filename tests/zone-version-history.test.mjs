@@ -10,13 +10,14 @@ const baseline=[
 const changed=lower=>baseline.map((z,i)=>({...z,...(i===1?{percentMax:lower}:i===2?{percentMin:lower}:{})}));
 const record=(id,version,from,to,value)=>({id,kind,version,from,to,value,revision:1,provenance:'configured'});
 const dates=['2025-01-01','2025-07-01','2026-01-01'];
-test('migration versions only changed zone-number-owned boundaries and preserves complete date-specific ranges',()=>{
+test('migration versions both changed ranges and preserves complete date-specific ranges',()=>{
   const rows=migrateZoneVersions(kind,baseline,[
     record('one',1,dates[0],dates[1],changed(80)),
     record('two',2,dates[1],dates[2],changed(85)),
     record('three',3,dates[2],null,changed(90)),
   ]);
   assert.deepEqual(rows.map(r=>[r.number,r.version,r.from,r.to]),[
+    [2,1,dates[0],dates[1]],[2,2,dates[1],dates[2]],[2,3,dates[2],null],
     [3,1,dates[0],dates[1]],[3,2,dates[1],dates[2]],[3,3,dates[2],null],
   ]);
   for(const [i,date] of dates.entries())assert.deepEqual(resolveZoneVersions(kind,baseline,rows,date).zones,changed(80+5*i));
@@ -46,12 +47,13 @@ test('same-day versions remain distinct and correction retains the selected zone
   const id=()=> 'id-'+(++n);
   let rows=createZoneVersions(kind,baseline,[],dates[0],changed(80),id);
   rows=createZoneVersions(kind,baseline,rows,dates[0],changed(85),id);
-  assert.deepEqual(rows.map(r=>[r.number,r.version,r.from,r.to]),[[3,1,dates[0],dates[0]],[3,2,dates[0],null]]);
-  const selected=rows[0];
+  assert.deepEqual(rows.map(r=>[r.number,r.version,r.from,r.to]),[[2,1,dates[0],dates[0]],[2,2,dates[0],null],[3,1,dates[0],dates[0]],[3,2,dates[0],null]]);
+  const selected=rows.find(r=>r.number===3&&r.version===1);
   const fixed=correctZoneVersion(kind,baseline,rows,selected.id,selected.revision,selected.from,{...selected.value,percentMin:82});
-  assert.equal(fixed[0].version,1);
+  assert.equal(fixed.find(r=>r.id===selected.id).version,1);
   assert.equal(resolveZoneVersions(kind,baseline,fixed,dates[0]).zones[2].percentMin,85);
-  const removed=deleteZoneVersion(kind,baseline,fixed,fixed[1].id,fixed[1].revision);
+  const latest=fixed.find(r=>r.number===3&&r.version===2);
+  const removed=deleteZoneVersion(kind,baseline,fixed,latest.id,latest.revision);
   assert.equal(resolveZoneVersions(kind,baseline,removed,dates[0]).zones[2].percentMin,82);
 });
 test('zone absence and reappearance transitions preserve active membership',()=>{
@@ -59,7 +61,7 @@ test('zone absence and reappearance transitions preserve active membership',()=>
   let rows=migrateZoneVersions(kind,baseline,[record('removed',1,dates[0],dates[1],shorter),record('restored',2,dates[1],null,baseline)]);
   assert.deepEqual(resolveZoneVersions(kind,baseline,rows,dates[0]).zones,shorter);
   assert.deepEqual(resolveZoneVersions(kind,baseline,rows,dates[1]).zones,baseline);
-  assert.equal(rows[0].value,null);
+  assert.equal(rows.find(r=>r.number===3&&r.version===1).value,null);
 });
 test('incompatible deletion rejects an invalid resulting range rather than deleting another zone',()=>{
   let n=0;const id=()=> 'id-'+(++n);
@@ -88,18 +90,36 @@ test('repairing a legacy upper-only gap creates a dated change without modifying
 
 import { projectZoneHistory, createAthleteZoneVersions } from '../src/lib/athleteZoneProfile.ts';
 import { migrateLegacyAthleteProfile } from '../src/lib/athleteProfileStorage.ts';
-test('history projection keeps neighbour version zero while displaying its derived upper changes',()=>{
+test('history projection gives each changed adjoining range an independent version',()=>{
   const defaults={cp:250,maxHR:190,cpMode:'estimated',restingHR:55,thresholdRunPaceSecPerKm:270,criticalSwimSpeedSecPer100m:110,
     powerZoneDefinitions:baseline,hrZoneDefinitions:[{name:'Z1',percentMin:0,percentMax:100,color:'#94a3b8'}]};
   let p=migrateLegacyAthleteProfile({},defaults);
-  p=createAthleteZoneVersions(p,defaults,kind,dates[0],baseline,changed(80),()=> 'one');
-  p=createAthleteZoneVersions(p,defaults,kind,dates[1],changed(80),changed(85),()=> 'two');
+  let n=0;const id=()=> 'row-'+(++n);
+  p=createAthleteZoneVersions(p,defaults,kind,dates[0],baseline,changed(80),id);
+  p=createAthleteZoneVersions(p,defaults,kind,dates[1],changed(80),changed(85),id);
   const rows=projectZoneHistory(p,defaults).filter(r=>r.kind===kind);
   const neighbour=rows.filter(r=>r.number===2);
-  assert.equal(neighbour.length,1);
-  assert.equal(neighbour[0].record,null);
-  assert.equal(neighbour[0].to,null);
-  assert.deepEqual(neighbour[0].ranges,[{from:'1900-01-01',min:55,max:75},{from:dates[0],min:55,max:80},{from:dates[1],min:55,max:85}]);
+  assert.equal(neighbour.length,3);
+  assert.deepEqual(neighbour.map(r=>[r.record?.version??0,r.from,r.to,r.ranges]),[
+    [0,'1900-01-01',dates[0],[{from:'1900-01-01',min:55,max:75}]],
+    [1,dates[0],dates[1],[{from:dates[0],min:55,max:80}]],
+    [2,dates[1],null,[{from:dates[1],min:55,max:85}]],
+  ]);
   assert.deepEqual(rows.filter(r=>r.number===3).map(r=>[r.record?.version??0,r.from,r.to]),
     [[0,'1900-01-01',dates[0]],[1,dates[0],dates[1]],[2,dates[1],null]]);
+});
+
+
+test('first shared-boundary edit preserves baseline and creates both version ones; same-day next edit closes both',()=>{
+  let n=0;const id=()=> 'zone-'+(++n);
+  const original=structuredClone(baseline);
+  const first=createZoneVersions(kind,baseline,[],dates[0],changed(80),id);
+  assert.deepEqual(first.map(r=>[r.number,r.version,r.value.observedUpper]),[[2,1,80],[3,1,999]]);
+  assert.deepEqual(baseline,original);
+  const next=createZoneVersions(kind,baseline,first,dates[0],changed(85),id);
+  assert.deepEqual(next.map(r=>[r.number,r.version,r.from,r.to]),[
+    [2,1,dates[0],dates[0]],[2,2,dates[0],null],[3,1,dates[0],dates[0]],[3,2,dates[0],null],
+  ]);
+  assert.deepEqual(resolveZoneVersions(kind,baseline,next,dates[0]).zones,changed(85));
+  assert.throws(()=>createZoneVersions(kind,baseline,next,dates[0],changed(85),id),/No zone configuration changes/);
 });

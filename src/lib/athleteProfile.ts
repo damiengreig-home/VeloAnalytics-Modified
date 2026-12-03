@@ -42,6 +42,8 @@ export interface AthleteProfile {
   records: ProfileRecord[];
   /** Schema 2: authoritative independent zone-number histories. */
   zoneVersions?: ZoneVersion[];
+  /** 1 indicates complete-range version creation and completed history upgrade. */
+  zoneRangeVersioning?: 1;
   fallbacks: ProfileFallbacks;
   fallbackTimeZone: string | null;
   /** Highest allocated business version for kinds with deleted history. */
@@ -164,6 +166,9 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
   }
   const fallbacks = structuredClone(input.fallbacks) as ProfileFallbacks;
   let zoneVersions: ZoneVersion[] | undefined;
+  if (input.zoneRangeVersioning !== undefined && (input.schemaVersion !== 2 || input.zoneRangeVersioning !== 1)) {
+    throw new Error('Unsupported zone range versioning policy');
+  }
   if (input.schemaVersion === 2) {
     if (!Array.isArray(input.zoneVersions) || records.some(r => r.kind === 'powerZoneDefinitions' || r.kind === 'hrZoneDefinitions')) {
       throw new Error('Independent zone history must not coexist with dated zone-set records.');
@@ -182,6 +187,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     schemaVersion: input.schemaVersion,
     records,
     ...(zoneVersions ? { zoneVersions } : {}),
+    ...(input.zoneRangeVersioning === 1 ? { zoneRangeVersioning: 1 as const } : {}),
     fallbacks,
     fallbackTimeZone: input.fallbackTimeZone as string | null,
     ...(Object.keys(versionHighWater).length ? { versionHighWater } : {}),

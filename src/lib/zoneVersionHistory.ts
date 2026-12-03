@@ -36,7 +36,7 @@ function ownedValues(zones: readonly ZoneDefinition[]): ZoneVersionValue[] {
 }
 function equal(a: ZoneVersionValue | null, b: ZoneVersionValue | null): boolean {
   return a === null || b === null ? a === b :
-    a.name === b.name && a.color === b.color && a.percentMin === b.percentMin && a.terminalCap === b.terminalCap;
+    a.name === b.name && a.color === b.color && a.percentMin === b.percentMin && a.observedUpper === b.observedUpper;
 }
 export function sameRanges(a: readonly ZoneDefinition[], b: readonly ZoneDefinition[]): boolean {
   return a.length===b.length && a.every((z,i)=>z.name===b[i].name && z.color===b[i].color &&
@@ -161,8 +161,8 @@ export function migrateZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zo
   return qualified;
 }
 
-/** Create versions for changed zone-number-owned values only. The caller
- * supplies a complete valid proposed set; unchanged neighbours are retained.
+/** Create one version for each changed effective range, including an adjoining
+ * upper boundary. Preserve the baseline and all prior dated records.
  */
 export function createZoneVersions(kind: ZoneHistoryKind, baseline: readonly ZoneDefinition[],
   rows: readonly ZoneVersion[], date: string, proposed: readonly ZoneDefinition[], newId: () => string): ZoneVersion[] {
@@ -183,7 +183,10 @@ export function createZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zon
     const to=current.filter(r=>r.kind===kind&&r.number===i+1&&r.from>date).map(r=>r.from).sort()[0]??null;
     additions.push({id:newId(),kind,number:i+1,version,revision:1,from:date,to,value,provenance:'configured'});
   }
-  return qualifyZoneVersions(kind,baseline,[...current,...additions]);
+  if (!additions.length) throw new Error('No zone configuration changes to save.');
+  const qualified=qualifyZoneVersions(kind,baseline,[...current,...additions]);
+  if(!sameRanges(resolveZoneVersions(kind,baseline,qualified,date).zones,proposed)) throw new Error('New zone versions do not reproduce the proposed ranges.');
+  return qualified;
 }
 
 /** Correct one record in place. Shared upper boundaries are derived, so a
@@ -223,4 +226,50 @@ export function deleteZoneVersion(kind: ZoneHistoryKind, baseline: readonly Zone
   const target=current.find(r=>r.id===id&&r.kind===kind);
   if(!target||target.revision!==expectedRevision)throw new Error('Zone version changed. Reopen history.');
   return qualifyZoneVersions(kind,baseline,current.filter(r=>r.id!==id));
+}
+
+
+/** One-time upgrade of the earlier lower-bound-only history. Materialise
+ * missing adjoining range versions at attributable effective dates, preserving
+ * existing IDs and the original effective calculation ranges. Same-day events
+ * without an attributable sequence are not invented.
+ */
+export function upgradeZoneRangeHistory(kind: ZoneHistoryKind, baseline: readonly ZoneDefinition[],
+  rows: readonly ZoneVersion[]): ZoneVersion[] {
+  const current=qualifyZoneVersions(kind,baseline,rows);
+  const dates=[...new Set(current.filter(r=>r.kind===kind).map(r=>r.from))].sort();
+  let previous=baseline;
+  const added:ZoneVersion[]=[];
+  for(const date of dates){
+    const {zones,sources}=resolveZoneVersions(kind,baseline,current,date);
+    const before=ownedValues(previous),after=ownedValues(zones);
+    for(let i=0;i<Math.max(before.length,after.length);i++){
+      if(equal(before[i]??null,after[i]??null))continue;
+      if(current.some(r=>r.kind===kind&&r.number===i+1&&r.from===date))continue;
+      const source=sources.find(r=>r.number===i+2)??sources.find(r=>r.from===date);
+      const number=i+1;
+      const version=current.filter(r=>r.kind===kind&&r.number===number).length+
+        added.filter(r=>r.number===number).length+1;
+      added.push({id:JSON.stringify(['range-upgrade',kind,number,date]),kind,number,
+        version,revision:1,from:date,to:null,value:after[i]??null,
+        provenance:source?.provenance??'configured',
+        ...(source?.sourceActivityId?{sourceActivityId:source.sourceActivityId}:{})});
+    }
+    previous=zones;
+  }
+  // Newly materialised historical versions are ordered chronologically,
+  // retaining the relative order of pre-existing same-day records.
+  const combined=[...current,...added].map(row=>({...row}));
+  const affected=new Set(added.map(groupKey));
+  for(const key of affected){
+    combined.filter(r=>groupKey(r)===key).sort(order).forEach((r,i)=>{r.version=i+1;});
+  }
+  const upgraded=qualifyZoneVersions(kind,baseline,combined);
+  for(const date of dates){
+    if(!sameRanges(resolveZoneVersions(kind,baseline,current,date).zones,
+      resolveZoneVersions(kind,baseline,upgraded,date).zones)){
+      throw new Error('Zone range history upgrade changed effective ranges on '+date);
+    }
+  }
+  return upgraded;
 }
