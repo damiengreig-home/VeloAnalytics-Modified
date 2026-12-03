@@ -96,7 +96,7 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
     setDeleteError('');
     if (!window.confirm('Delete ' + labels[record.kind][0] + ' zone ' + record.number +
       ', version ' + record.version + ' (' + record.from + ' to ' + (record.to ?? 'Open') +
-      ')? Only this numbered-zone version will be removed. The preceding value or baseline will apply, adjoining upper boundaries will follow, and affected activity calculations may require refresh.')) return;
+      ')? Only this numbered-zone version will be removed. The preceding value or baseline will apply; compatible adjoining ranges will be reconciled. Deletion is rejected if it creates inconsistent intervals. Affected activity calculations may require refresh.')) return;
     try { onSaveProfile(deleteAthleteZoneVersion(profile, defaults, record)); }
     catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete zone version'); }
   }
@@ -446,7 +446,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
           {draft.operation === 'baseline'
             ? 'Corrects the fallback value only, retaining version 0 and derived baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
             : draft.operation === 'zone-correct'
-            ? 'Corrects only zone ' + draft.zoneRecord.number + ', version ' + draft.zoneRecord.version + '. Its upper boundary follows the next effective zone.'
+            ? 'Corrects zone ' + draft.zoneRecord.number + ', version ' + draft.zoneRecord.version + ', without creating a new version. Compatible adjoining ranges and uniquely linked dates are corrected in the same save.'
             : draft.operation === 'zone-new'
             ? 'Every changed range receives its own new version, including the adjoining zone whose upper boundary changes. Unchanged zones retain their versions. The end date shown belongs to the selected zone.'
             : draft.operation === 'correct'

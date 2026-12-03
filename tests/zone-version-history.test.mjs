@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion, upgradeZoneRangeHistory } from '../src/lib/zoneVersionHistory.ts';
+import { migrateZoneVersions, resolveZoneVersions, createZoneVersions, correctZoneVersion, deleteZoneVersion, upgradeZoneRangeHistory, reconcileZoneRangeMutation } from '../src/lib/zoneVersionHistory.ts';
 const kind='powerZoneDefinitions';
 const baseline=[
   {name:'Z1',percentMin:0,percentMax:55,color:'#94a3b8'},
@@ -166,4 +166,34 @@ test('deleting an upper-only record cannot silently turn baseline into a multi-r
   const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],null,changed(80))]);
   const target=rows.find(r=>r.number===2);
   assert.throws(()=>deleteZoneVersion(kind,baseline,rows,target.id,target.revision),/different ranges within one effective interval/);
+});
+
+
+test('baseline correction cannot introduce a split range into an existing dated neighbour',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],null,changed(80))]);
+  const updated=baseline.map((z,i)=>i===1?{...z,percentMax:82}:i===2?{...z,percentMin:82}:z);
+  const corrected=reconcileZoneRangeMutation(kind,baseline,rows,updated,rows);
+  assert.deepEqual(resolveZoneVersions(kind,updated,corrected,dates[0]).zones,changed(80));
+  assert.deepEqual(resolveZoneVersions(kind,updated,corrected,null).zones,updated);
+});
+test('backdated creation cannot leave a new version with different effective ranges',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('future',1,dates[1],null,changed(85))]);
+  const earlier=baseline.map((z,i)=>i===1?{...z,name:'New endurance'}:z);
+  // A name-only change is valid because its predecessor ends at the later
+  // dated Z2 version. Both ranges remain consistent.
+  let n=0;
+  const result=createZoneVersions(kind,baseline,rows,dates[0],earlier,()=> 'new-'+(++n));
+  assert.equal(resolveZoneVersions(kind,baseline,result,dates[0]).zones[1].name,'New endurance');
+  assert.deepEqual(resolveZoneVersions(kind,baseline,result,dates[1]).zones,changed(85));
+});
+test('an existing unresolved multi-range history cannot be corrected in place without resolving the conflict',()=>{
+  const rows=migrateZoneVersions(kind,baseline,[record('one',1,dates[0],dates[1],changed(80)),record('two',2,dates[1],null,changed(85))]);
+  // Model a previously deleted adjoining upper-only version.
+  const incomplete=rows.filter(r=>!(r.number===2&&r.version===2));
+  const current=upgradeZoneRangeHistory(kind,baseline,incomplete);
+  assert.ok(current.some(r=>r.number===2&&r.from===dates[1]));
+  const source=incomplete.find(r=>r.number===2);
+  const normalised={...source,to:null};
+  const legacy=incomplete.map(r=>r.id===source.id?normalised:r);
+  assert.throws(()=>correctZoneVersion(kind,baseline,legacy,source.id,source.revision,source.from,{...source.value,name:'Corrected name'}),/different ranges within one effective interval/);
 });

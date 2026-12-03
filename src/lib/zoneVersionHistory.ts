@@ -157,26 +157,30 @@ export function reconcileZoneRangeMutation(kind:ZoneHistoryKind,
   const after=effectiveRangeSegments(kind,afterBaseline,candidate);
   const oldById=new Map(beforeRows.map(row=>[row.id,row]));
   const label=(number:number,version:number)=>'Zone '+number+', version '+version;
-  function check(key:string,number:number,version:number){
+  function check(key:string,number:number,version:number,touched:boolean){
     const segments=after.get(key)??[];
     const previous=before.get(key)??[];
-    const changed=JSON.stringify(previous)!==JSON.stringify(segments);
+    const changed=touched||JSON.stringify(previous)!==JSON.stringify(segments);
     if(segments.length>1&&changed)throw new Error(label(number,version)+
       ' would have different ranges within one effective interval (from '+segments[1].from+
       '). Align the adjoining effective dates or create a new dated configuration. No records were saved.');
     return {segments,changed};
   }
   afterBaseline.forEach((zone,index)=>{
-    const {segments,changed}=check(JSON.stringify(['baseline',index+1]),index+1,0);
+    const previous=beforeBaseline[index];
+    const firstDate=(rows:readonly ZoneVersion[])=>rows.filter(r=>r.kind===kind&&r.number===index+1).map(r=>r.from).sort()[0]??null;
+    const touched=!previous||JSON.stringify(previous)!==JSON.stringify(zone)||firstDate(beforeRows)!==firstDate(candidate);
+    const {segments,changed}=check(JSON.stringify(['baseline',index+1]),index+1,0,touched);
     if(changed&&segments.length===1&&(segments[0].min!==zone.percentMin||segments[0].max!==zone.percentMax)){
       throw new Error(label(index+1,0)+' would conflict with an adjoining dated boundary. Correct the baseline explicitly or align the dates.');
     }
   });
   return candidate.map(row=>{
     if(row.kind!==kind||!row.value)return row;
-    const {segments,changed}=check(JSON.stringify(['record',row.id]),row.number,row.version);
-    if(!changed||segments.length!==1||row.value.observedUpper===segments[0].max)return row;
     const old=oldById.get(row.id);
+    const touched=!old||old.from!==row.from||old.to!==row.to||JSON.stringify(old.value)!==JSON.stringify(row.value);
+    const {segments,changed}=check(JSON.stringify(['record',row.id]),row.number,row.version,touched);
+    if(!changed||segments.length!==1||row.value.observedUpper===segments[0].max)return row;
     return {...row,revision:old&&old.revision===row.revision?row.revision+1:row.revision,
       value:{...row.value,observedUpper:segments[0].max}};
   });
@@ -289,8 +293,8 @@ export function createZoneVersions(kind: ZoneHistoryKind, baseline: readonly Zon
   return reconcileZoneRangeMutation(kind,baseline,current,baseline,qualified);
 }
 
-/** Correct one record in place. Shared upper boundaries are derived, so a
- * neighbouring zone is never overwritten as a side effect of a correction.
+/** Correct a record and any uniquely attributable linked transition in place.
+ * Business versions are retained; incompatible intervals fail atomically.
  */
 export function correctZoneVersion(kind: ZoneHistoryKind, baseline: readonly ZoneDefinition[],
   rows: readonly ZoneVersion[], id: string, expectedRevision: number,
