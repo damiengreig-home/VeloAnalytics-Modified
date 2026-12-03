@@ -134,7 +134,7 @@ test('Athlete configuration history is a separate controlled panel with a shared
   assert.match(editor, /onEditRecord\(record\.id\)/);
   assert.match(editor, /profile\.records\.find\(r => r\.id === historyEditRequest\)/);
   assert.match(editor, /setAsOf\(record\.from\)/);
-  assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, record\)/);
+  assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.doesNotMatch(editor.slice(editor.indexOf('export function AthleteProfileEditor(')), /visibleRecords\.map/);
   assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(false\)/);
   assert.match(app, /\[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\],/);
@@ -160,14 +160,18 @@ test('Configuration history uses two accessible tables with exact requested colu
 });
 
 
-test('Athlete editor distinguishes effective version transitions from corrections', () => {
+test('Athlete editor fixes version or correction intent by entry point, never by date or selector', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
-  assert.match(editor, /New effective version \(retain previous value\)/);
-  assert.match(editor, /Correct \/ close existing interval/);
-  assert.match(editor, /id: isVersion \? crypto\.randomUUID\(\)/);
-  assert.match(editor, /save\(createProfileVersion\(profile, draft\.id, draft\.revision, candidate\)\)/);
-  assert.match(editor, /save\(putProfileRecord\(profile, candidate\)\)/);
+  const page = read('src/components/pages/AthletePage.tsx');
+  assert.match(editor, /makeDraft\(kind, date, input\.value, 'new', record\)/);
+  assert.match(editor, /record\?\.value \?\? effective\?\.inputs\[kind\]\.value, 'new', record\)/);
+  assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
+  assert.match(editor, /prepareProfileEdit\(intent, from, record\)/);
+  assert.match(editor, /save\(applyProfileEdit\(profile, draft, candidate\)\)/);
+  assert.doesNotMatch(editor, /name="profileChangeType"|suggestedFrom/);
   assert.match(editor, /readOnly=\{draft\.operation === 'version'\}/);
+  assert.match(editor, /draft\.operation === 'correct' \? 'Save correction' : 'Save new version'/);
+  assert.match(page, /New version<\/button>/);
 });
 
 

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { isProfileDate, isProfileTimeZone, putProfileRecord, validateAthleteProfile, zoneDefinitionError } from '../../lib/athleteProfile';
+import { isProfileDate, isProfileTimeZone, validateAthleteProfile, zoneDefinitionError } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
 import { snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
 import type { ZoneDefinition } from '../../types';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
 import { configurationHistoryRows } from '../../lib/athleteProfileHistory';
-import { createProfileVersion } from '../../lib/athleteProfileVersion';
+import { prepareProfileEdit, applyProfileEdit } from '../../lib/athleteProfileVersion';
+import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
 
 const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
 export type ZoneProfileKind = 'powerZoneDefinitions' | 'hrZoneDefinitions';
@@ -32,28 +33,17 @@ const isZones = (kind: ProfileKind): kind is ZoneProfileKind => kind === 'powerZ
 type EditableKind = keyof typeof labels;
 const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
 
-interface Draft {
-  id: string | null;
-  revision: number;
-  operation: 'add' | 'correct' | 'version';
-  originalFrom: string;
-  originalTo: string;
-  suggestedFrom: string;
+interface Draft extends ProfileEditPlan {
   kind: EditableKind;
   focusZoneIndex?: number;
-  from: string;
-  to: string;
   numberValue: string;
   mode: 'manual' | 'estimated';
   zones: ZoneDefinition[];
 }
-function makeDraft(kind: EditableKind, from: string, value: unknown, record?: ProfileRecord): Draft {
+function makeDraft(kind: EditableKind, from: string, value: unknown, intent: ProfileEditIntent, record?: ProfileRecord): Draft {
   return {
-    id: record?.id ?? null, revision: record?.revision ?? 0,
-    operation: record ? 'correct' : 'add',
-    originalFrom: record?.from ?? '', originalTo: record?.to ?? '',
-    suggestedFrom: record && from > record.from && (record.to === null || from < record.to) ? from : '',
-    kind, from: record?.from ?? from, to: record?.to ?? '',
+    ...prepareProfileEdit(intent, from, record),
+    kind,
     numberValue: typeof value === 'number' ? String(value) : '',
     mode: value === 'manual' ? 'manual' : 'estimated',
     zones: Array.isArray(value) ? structuredClone(value) : [],
@@ -88,7 +78,7 @@ export function AthleteConfigurationHistory({ profile, onEditRecord }: {
   );
   return (
     <div className="space-y-5">
-      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. New effective versions automatically close the preceding interval and retain its value. Corrections update the selected interval in place. Gaps use labelled compatibility values or remain unknown.</p>
+      <p className="text-xs text-app-muted">Intervals are inclusive at the start and exclusive at the end. This history permits corrections to existing records only, without changing their version numbers. Create new effective versions in Athlete configuration or Current training zones. Gaps use labelled compatibility values or remain unknown.</p>
       <h4 className="font-bold">Parameter History</h4>
       <div className="overflow-x-auto rounded-xl border border-app-border">
         <table aria-label="Parameter History" className="w-full text-left text-sm">
@@ -200,8 +190,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     setAsOf(date);
     setError('');
     setNotice('');
-    const next = makeDraft(kind, date, input.value, record);
-    setDraft({ ...next, ...(next.suggestedFrom ? { operation: 'version' as const, from: next.suggestedFrom } : {}), focusZoneIndex: index });
+    setDraft({ ...makeDraft(kind, date, input.value, 'new', record), focusZoneIndex: index });
     onZoneEditConsumed();
   }, [zoneEditRequest, profile, defaults, onZoneEditConsumed]);
 
@@ -214,7 +203,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       setAsOf(record.from);
       setError('');
       setNotice('');
-      setDraft(makeDraft(record.kind, record.from, record.value, record));
+      setDraft(makeDraft(record.kind, record.from, record.value, 'correct', record));
     }
     onHistoryEditConsumed();
   }, [historyEditRequest, profile, onHistoryEditConsumed]);
@@ -226,7 +215,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       : editorForm.current.querySelector<HTMLInputElement>('[name="zoneName' + draft.focusZoneIndex + '"]');
     editorForm.current.scrollIntoView({ block: 'nearest' });
     target?.focus({ preventScroll: true });
-  }, [draft?.kind, draft?.id, draft?.focusZoneIndex]);
+  }, [draft?.kind, draft?.id, draft?.operation, draft?.focusZoneIndex]);
 
   function save(candidate: AthleteProfile) {
     onSave(candidate);
@@ -237,9 +226,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   function begin(kind: EditableKind, record?: ProfileRecord) {
     setError('');
     setNotice('');
-    const next = makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
-      record?.value ?? effective?.inputs[kind].value, record);
-    setDraft(next.suggestedFrom ? { ...next, operation: 'version', from: next.suggestedFrom } : next);
+    setDraft(makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
+      record?.value ?? effective?.inputs[kind].value, 'new', record));
   }
 
   function submit(event: React.FormEvent) {
@@ -247,7 +235,9 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     if (!draft) return;
     setError('');
     try {
-      if (!isProfileDate(draft.from)) throw new Error('Enter a valid effective-from date.');
+      if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
+        ? 'Choose a new effective-from date later than the existing version start. For a same-day correction, use Configuration History.'
+        : 'Enter a valid effective-from date.');
       if (draft.to && (!isProfileDate(draft.to) || draft.to <= draft.from)) {
         throw new Error('Effective-to date must be later than effective-from date.');
       }
@@ -270,12 +260,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         value,
         provenance: 'configured',
       } as ProfileRecord;
-      if (isVersion) {
-        if (!draft.id) throw new Error('Select an existing record to create a new version.');
-        save(createProfileVersion(profile, draft.id, draft.revision, candidate));
-      } else {
-        save(putProfileRecord(profile, candidate));
-      }
+      save(applyProfileEdit(profile, draft, candidate));
       setAsOf(candidate.from);
       setDraft(null);
     } catch (err) {
@@ -345,8 +330,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                     </td>
                     <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : 'Not dated'}</td>
                     <td className="px-3 py-2 text-right">
-                      <button type="button" className={buttonClass} aria-label={(record ? 'Edit ' : 'Add dated ') + labels[kind][0]}
-                        onClick={() => begin(kind, record)}>{record ? 'Edit' : 'Add'}</button>
+                      <button type="button" className={buttonClass} aria-label={'Create new dated ' + labels[kind][0]}
+                        onClick={() => begin(kind, record)}>{record ? 'New version' : 'Add'}</button>
                     </td>
                   </tr>
                 );
@@ -357,29 +342,14 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
 
       {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
-        <h3 className="font-bold">{labels[draft.kind][0]}</h3>
-        {draft.id && (
-          <div className="space-y-2">
-            <label className="text-sm">Change type
-              <select name="profileChangeType" className={fieldClass} value={draft.operation}
-                onChange={e => {
-                  const operation = e.target.value === 'version' ? 'version' : 'correct';
-                  setDraft({ ...draft, operation,
-                    from: operation === 'version' ? draft.suggestedFrom : draft.originalFrom,
-                    to: draft.originalTo });
-                  setError('');
-                }}>
-                <option value="version">New effective version (retain previous value)</option>
-                <option value="correct">Correct / close existing interval</option>
-              </select>
-            </label>
-            <p className="text-xs text-app-muted">
-              {draft.operation === 'version'
-                ? 'Choose a later date within the selected interval. Saving closes the previous version on that date and inserts a new record, retaining the existing end boundary.'
-                : 'Correction updates the value or dates of this exact record without changing its version number. It does not create a new effective version.'}
-            </p>
-          </div>
-        )}
+        <h3 className="font-bold">{draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
+        <p className="text-xs text-app-muted">
+          {draft.operation === 'correct'
+            ? 'Configuration History: correction updates the selected record without changing its version number. It does not create a new effective version.'
+            : draft.operation === 'version'
+              ? 'Choose a later effective date within the selected interval. Saving retains the previous value, closes its interval on that date and creates the next version. For a same-day correction, use Configuration History.'
+              : 'Saving creates a dated record with the next version number for this parameter or zone type.'}
+        </p>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-sm">Effective from (inclusive)
             <input required name="effectiveFrom" type="date" className={fieldClass} value={draft.from}
@@ -428,7 +398,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         )}
         {error && <p ref={recordError} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Record not saved: {error}</p>}
         <div className="flex gap-2">
-          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'version' ? 'Save new version' : 'Save record'}</button>
+          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'correct' ? 'Save correction' : 'Save new version'}</button>
           <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>
         </div>
       </form>}
