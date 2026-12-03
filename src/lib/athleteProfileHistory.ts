@@ -14,7 +14,7 @@ export const BASELINE_VERSION = 0;
 export function baselineEnd(records: readonly ProfileRecord[], kind: ProfileKind): string | null {
   return records.filter(r => r.kind === kind).map(r => r.from).sort()[0] ?? null;
 }
-export type HistoryEditRequest = { recordId: string } | { zoneVersionId: string } | { baselineKind: ProfileKind; zoneIndex?: number };
+export type HistoryEditRequest = { recordId: string } | { baselineKind: ProfileKind };
 
 export function baselineEditKey(profile: AthleteProfile, kind: ProfileKind): string {
   return JSON.stringify(profile.fallbacks[kind] ?? null);

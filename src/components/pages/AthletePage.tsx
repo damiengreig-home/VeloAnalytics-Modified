@@ -71,7 +71,7 @@ export function AthletePage(p: AthletePageProps) {
   function editZone(kind: ZoneProfileKind, index: number) {
     p.physiology.setExpanded(true);
     setHistoryEditRequest(null);
-    setZoneEditRequest({ kind, index, date: p.referenceDate });
+    setZoneEditRequest({ kind, index });
   }
   return (
     <div className="space-y-6">
@@ -79,7 +79,7 @@ export function AthletePage(p: AthletePageProps) {
         <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} zoneEditRequest={zoneEditRequest} onZoneEditConsumed={consumeZoneEdit} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
       </SettingPanel>
       <SettingPanel title="Training Zone Configuration" icon={ChartBar} panel={p.zones} tab="zones">
-        <p className="text-xs text-app-muted mb-3">Reference date: {p.referenceDate}. Edit creates new dated versions for all changed zone ranges, including adjoining boundaries. Existing versions can be corrected or deleted only through Configuration history.</p>
+        <p className="text-xs text-app-muted mb-3">Global percentage ranges apply to every activity using its effective CP or maximum heart rate.</p>
         <div className="space-y-5">
           {([{ kind: 'powerZoneDefinitions', label: 'Power Zone', unit: '% CP', zones: p.powerZones },
             { kind: 'hrZoneDefinitions', label: 'Heart Rate Zone', unit: '% max HR', zones: p.hrZones }] as const).map(group => (
@@ -104,7 +104,7 @@ export function AthletePage(p: AthletePageProps) {
                         </th>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
                         <td className="px-3 py-2 text-right">
-                          <button type="button" aria-label={'Create new dated ' + group.label + ' ' + (index + 1)} onClick={() => editZone(group.kind, index)}
+                          <button type="button" aria-label={'Edit ' + group.label + ' ' + (index + 1)} onClick={() => editZone(group.kind, index)}
                             className="text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2">Edit</button>
                         </td>
                       </tr>
@@ -116,7 +116,7 @@ export function AthletePage(p: AthletePageProps) {
           ))}
         </div>
       </SettingPanel>
-      <SettingPanel title="Configuration history" icon={History} panel={p.configurationHistory} tab="general">
+      <SettingPanel title="Parameter History" icon={History} panel={p.configurationHistory} tab="general">
         <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} onSaveProfile={p.onSaveProfile} />
       </SettingPanel>
       <SettingPanel title="Equipment" icon={Bike} panel={p.equipmentPanel} tab="equipment" onEdit={p.onEdit}>
