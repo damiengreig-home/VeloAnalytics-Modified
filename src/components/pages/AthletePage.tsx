@@ -80,6 +80,7 @@ export function AthletePage(p: AthletePageProps) {
       </SettingPanel>
       <SettingPanel title="Training Zone Configuration" icon={ChartBar} panel={p.zones} tab="zones">
         <p className="text-xs text-app-muted mb-3">Global percentage ranges apply to every activity using its effective CP or maximum heart rate.</p>
+        {p.profile.retiredZoneConfiguration && <p className="text-xs text-app-muted mb-3">Previous dated zone configuration was retired using the ranges effective on {p.profile.retiredZoneConfiguration.referenceDate}. Its history is retained in configuration exports.</p>}
         <div className="space-y-5">
           {([{ kind: 'powerZoneDefinitions', label: 'Power Zone', unit: '% CP', zones: p.powerZones },
             { kind: 'hrZoneDefinitions', label: 'Heart Rate Zone', unit: '% max HR', zones: p.hrZones }] as const).map(group => (

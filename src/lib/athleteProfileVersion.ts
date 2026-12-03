@@ -22,7 +22,7 @@ export function createProfileVersion(
       (previous.to !== null && successor.from >= previous.to)) {
     throw new Error('New effective date must be on or after ' + previous.from +
       (previous.to === null ? '.' : ' and earlier than ' + previous.to + '.') +
-      ' Select a nonempty effective interval. To correct an existing version, use Configuration History.');
+      ' Select a nonempty effective interval. To correct an existing version, use Parameter History.');
   }
   if (successor.to !== previous.to) {
     throw new Error('A new version must retain the selected interval end.');
@@ -79,7 +79,7 @@ export function applyProfileEdit(
           existing.kind !== candidate.kind || existing.revision !== plan.revision ||
           candidate.revision !== plan.revision + 1 ||
           (candidate.version !== undefined && candidate.version !== existing.version)) {
-        throw new Error('The selected history record changed. Reopen it from Configuration History.');
+        throw new Error('The selected history record changed. Reopen it from Parameter History.');
       }
       if (!continuousKinds.includes(existing.kind)) return putProfileRecord(current, candidate);
       const ordered = current.records.filter(r => r.kind === existing.kind).sort(timelineOrder);
@@ -101,7 +101,7 @@ export function applyProfileEdit(
       return createProfileVersion(current, plan.id, plan.revision, candidate);
     case 'add': {
       if (plan.id !== null || existing || candidate.revision !== 1 || candidate.version !== undefined) {
-        throw new Error('A new dated record requires a new identity. Use Configuration History for corrections.');
+        throw new Error('A new dated record requires a new identity. Use Parameter History for corrections.');
       }
       if (!continuousKinds.includes(candidate.kind)) return putProfileRecord(current, candidate);
       const first = current.records.find(r => r.kind === candidate.kind);
@@ -170,7 +170,7 @@ export function deleteProfileVersion(profile: AthleteProfile, id: string, expect
   const current = normaliseProfileTimeline(profile);
   const target = current.records.find(r => r.id === id);
   if (!target || target.revision !== expectedRevision || !continuousKinds.includes(target.kind)) {
-    throw new Error('The selected dated version changed or is unavailable. Reopen Configuration History.');
+    throw new Error('The selected dated version changed or is unavailable. Reopen Parameter History.');
   }
   if (target.kind === 'powerZoneDefinitions' || target.kind === 'hrZoneDefinitions') {
     throw new Error('Global zones are edited in Training Zone Configuration.');

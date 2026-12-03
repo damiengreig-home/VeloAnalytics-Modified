@@ -29,7 +29,7 @@ export function correctProfileBaseline(
     throw new Error('Edit global zones through Training Zone Configuration.');
   }
   if (baselineEditKey(profile, kind) !== expectedKey) {
-    throw new Error('The baseline changed. Reopen it from Configuration History.');
+    throw new Error('The baseline changed. Reopen it from Parameter History.');
   }
   const current = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
   const fallbacks = { ...profile.fallbacks };

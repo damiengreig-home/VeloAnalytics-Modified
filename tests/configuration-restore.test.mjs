@@ -118,7 +118,7 @@ test('v1 restore updates only supplied fallbacks and preserves dated history and
   assert.equal(s.getItem('unrelated'), 'preserved');
 });
 test('v2 profile-only export round-trips and invalid input does not mutate storage', () => {
-  const profile = datedProfile();
+  const profile = withGlobalZoneConfiguration(datedProfile(),defaults,'2025-07-01');
   const s = storage({ unrelated: 'preserved' });
   persistConfigRestore(s, canonicalPlan({ schemaVersion: 2, athleteProfile: profile }, emptyAthleteProfile()));
   assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), withGlobalZoneConfiguration(profile,defaults));

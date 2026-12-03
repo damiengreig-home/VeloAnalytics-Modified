@@ -142,8 +142,15 @@ export function writeAthleteProfile(
 export function loadOrMigrateAthleteProfile(
   storage: ProfileStorage, defaults: LegacyProfileDefaults,
 ): AthleteProfile {
-  const existing = readAthleteProfile(storage, defaults);
-  if (existing !== null) return existing;
+  const originalRaw = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  if (originalRaw !== null) {
+    const existing = normaliseProfileTimeline(JSON.parse(originalRaw));
+    if (existing.schemaVersion === 3) return existing;
+    // Select the global policy once and persist it atomically with the archived
+    // zone history. Otherwise a later launch could apply a scheduled legacy set.
+    const migrated = withGlobalZoneConfiguration(existing, defaults);
+    return writeAthleteProfile(storage, migrated, originalRaw, defaults);
+  }
   const candidate = migrateLegacyAthleteProfile(readLegacyAthleteConfig(storage), defaults);
   return writeAthleteProfile(storage, candidate, null, defaults);
 }

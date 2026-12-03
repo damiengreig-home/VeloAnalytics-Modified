@@ -130,7 +130,7 @@ test('existing dated storage gains stable business versions without modifying or
   ] };
   const raw = JSON.stringify(legacy);
   const storage = memoryStorage({ [ATHLETE_PROFILE_STORAGE_KEY]: raw });
-  const migrated = loadOrMigrateAthleteProfile(storage, defaults);
+  const migrated = readAthleteProfile(storage, defaults);
   assert.deepEqual(migrated.records.map(r => [r.id, r.version, r.revision]), [['early',1,2], ['late',2,4]]);
   assert.equal(storage.writes, 0);
   assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), raw);
@@ -207,7 +207,7 @@ test('legacy gaps are reconciled on read and restore without overwriting the sou
 
 
 
-test('legacy zone-set migration preserves selected ranges and archives dated history without rewriting source on read',()=>{
+test('legacy zone-set migration preserves selected ranges and archives dated history in one verified startup write',()=>{
   const baseline=[{name:'Z1',percentMin:0,percentMax:60,color:'#94a3b8'},{name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
   const localDefaults={...defaults,hrZoneDefinitions:baseline};
   const p=migrateLegacyAthleteProfile({},localDefaults);
@@ -215,16 +215,23 @@ test('legacy zone-set migration preserves selected ranges and archives dated his
   const legacy=putProfileRecord(p,{id:'legacy-set',kind:'hrZoneDefinitions',from:'2025-01-01',to:null,revision:1,value:updated,provenance:'configured'});
   const raw=JSON.stringify(legacy);
   const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
+  const preview=readAthleteProfile(storage,localDefaults);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
   const migrated=loadOrMigrateAthleteProfile(storage,localDefaults);
+  assert.deepEqual(migrated,preview);
+  assert.equal(storage.writes,1);
   assert.equal(migrated.schemaVersion,3);
   assert.deepEqual(migrated.records,[]);
   assert.equal(migrated.zoneVersions,undefined);
   assert.equal(migrated.fallbacks.hrZoneDefinitions.value[0].percentMax,65);
   assert.equal(migrated.fallbacks.hrZoneDefinitions.value[1].percentMax,999);
   assert.deepEqual(migrated.retiredZoneConfiguration.source.records,legacy.records);
-  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
+  const persisted=storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  assert.notEqual(persisted,raw);
+  assert.deepEqual(loadOrMigrateAthleteProfile(storage,localDefaults),migrated);
+  assert.equal(storage.writes,1);
   const next=saveGlobalZoneConfiguration(migrated,'hrZoneDefinitions',baseline,zoneConfigurationKey(migrated,'hrZoneDefinitions'));
-  writeAthleteProfile(storage,next,raw,localDefaults);
+  writeAthleteProfile(storage,next,persisted,localDefaults);
   assert.deepEqual(readAthleteProfile(storage,localDefaults),next);
   assert.deepEqual(profileFromConfigBundle({schemaVersion:2,athleteProfile:next},localDefaults),next);
   assert.throws(()=>profileFromConfigBundle({schemaVersion:2,athleteProfile:{...next,records:legacy.records}},localDefaults),/cannot contain dated zone/);
@@ -239,10 +246,24 @@ test('prior independent schema-2 history is archived and no longer active',()=>{
   const raw=JSON.stringify(legacy);
   const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
   const migrated=loadOrMigrateAthleteProfile(storage,d);
+  assert.equal(storage.writes,1);
   assert.equal(migrated.schemaVersion,3);
   assert.deepEqual(migrated.retiredZoneConfiguration.source.zoneVersions,legacy.zoneVersions);
   assert.equal(migrated.fallbacks.hrZoneDefinitions.value[0].percentMax,65);
-  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
-  writeAthleteProfile(storage,migrated,raw,d);
+  assert.notEqual(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
   assert.deepEqual(readAthleteProfile(storage,d),migrated);
+  assert.deepEqual(loadOrMigrateAthleteProfile(storage,d),migrated);
+  assert.equal(storage.writes,1);
+});
+
+
+test('failed global migration retains original bytes and does not invent a gap repair',()=>{
+  const bad=[{name:'Z1',percentMin:0,percentMax:55,color:'#94a3b8'},
+    {name:'Z2',percentMin:60,percentMax:100,color:'#22c55e'}];
+  const p=migrateLegacyAthleteProfile({hrZoneDefinitions:bad},defaults);
+  const raw=JSON.stringify(p);
+  const storage=memoryStorage({[ATHLETE_PROFILE_STORAGE_KEY]:raw});
+  assert.throws(()=>loadOrMigrateAthleteProfile(storage,defaults),/preceding upper boundary/);
+  assert.equal(storage.writes,0);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
 });
