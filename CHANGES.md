@@ -107,3 +107,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Enforced date/range consistency for zone-history mutations across effective transitions. Corrected uniquely linked neighbouring dates and compatible upper boundaries without allocating business versions; reject incompatible edits/deletions and preserve existing unaffected history. Recorded V34 acceptance and historical consistency defect.
 
 - Owner-authorised simplification: global power and HR zone ranges, independent zone editor, unbounded terminal HR zone, physiological Parameter History only, schema-3 migration with archived legacy zone history and current-policy receipt invalidation. Removed obsolete dated-zone mutation code and adapted regression definitions.
+
+- Added explicit terminal-range classification and historical global-zone refresh regression definitions; focused migration and receipt tests 7/7 pass in agent scratch qualification. Full application and owner-local acceptance pending.
