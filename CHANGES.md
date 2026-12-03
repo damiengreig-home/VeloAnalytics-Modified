@@ -99,3 +99,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Refined configuration history into parameter, power and HR tables with trailing Edit actions on every row, explicit baseline dates/version 0 and editable canonical baseline fallbacks. Added correction, invalidation and archive regression definitions.
 
 - Derived continuous athlete/zone version boundaries, baseline end dates and final open intervals; added confirmed dated version deletion, predecessor/baseline reconciliation and persistent version allocation high-water marks. Simplified configuration history headings and displayed version 0 for fallback inputs. Added regression coverage.
+
+- Resequenced retained parameter versions following deletion and introduced independent numbered-zone histories with schema-2 profile migration, date-specific composition, selected correction/deletion, derived shared upper boundaries and independent version numbering. Added migration, persistence, projection and receipt regression definitions; recorded owner acceptance and revised V30 requirement.
