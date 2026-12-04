@@ -40,5 +40,6 @@
 | 2026-12-04 | Allocate VA-UI-024 for Athlete Performance shared date range and Activity catalogue pane | Owner requested new package definition only; separate feature branch after assignment | Proposed |
 | 2026-12-04 | VA-ATH-004: remove row-level zone Edit controls, align three table columns, use orange group editor labels and order Athlete Summary before configuration and history | Owner confirmed V74a–g and V78–81; presentation-only refinement | Authorised |
 | 2026-12-04 | VA-ATH-004: tabular zone editors and independent Metric Analysis smoothing; general smoothing 1–60 | Owner confirmed V82–V85 and requested UI refinement; independent chart preference defaults Raw and is persisted/exported separately, existing smoothing algorithm retained | Authorised |
+| 2026-12-04 | VA-ATH-004: revised runtime 7e17ad803ece071cf483ad43314131988f59cf72 passed 138 regression cases, lint, build and owner V86–V92 | Owner-local complete console receipt and browser confirmation; final review and package acceptance separate | Implemented |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
