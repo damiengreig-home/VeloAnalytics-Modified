@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
+import { emptyAthleteProfile, putProfileRecord, withFallbackActivityTimeZone } from '../src/lib/athleteProfile.ts';
 import { migrateLegacyAthleteProfile } from '../src/lib/athleteProfileStorage.ts';
 import {
   snapshotForActivity, snapshotForReferenceDate, calculationSettings, profileReferenceDate, profileInputsMatch,
@@ -183,4 +183,25 @@ test('global zone changes invalidate historical and unknown-date receipts but pr
   assert.ok(after.every(s=>s.inputs.hrZoneDefinitions.value[0].percentMax===65));
   assert.ok(after.every((s,i)=>!profileInputsMatch(before[i],s)));
   assert.deepEqual(next.records,p.records);
+});
+
+test('explicit fallback qualifies UTC-only activity dates without changing the current profile or source-local evidence', () => {
+  let profile = putProfileRecord(migrateLegacyAthleteProfile({ cp: 210 }, defaults), cp('dated', '2025-07-01', null, 280));
+  const utcOnly = { basis: 'fit_session', instant: '2025-06-30T16:30:00.000Z' };
+  const unknown = snapshotForActivity(profile, utcOnly, defaults);
+  const sourceLocal = snapshotForActivity(profile, manualDate('2025-06-30'), defaults);
+  const current = snapshotForReferenceDate(profile, '2025-07-01', defaults);
+  assert.equal(unknown.date.date, null);
+  assert.equal(unknown.inputs.cp.value, 210);
+  profile = withFallbackActivityTimeZone(profile, 'Australia/Perth', null);
+  const resolved = snapshotForActivity(profile, utcOnly, defaults);
+  assert.deepEqual(resolved.date, { date: '2025-07-01', provenance: 'fallback_timezone', timeZone: 'Australia/Perth' });
+  assert.equal(resolved.inputs.cp.value, 280);
+  assert.ok(!profileInputsMatch(unknown, resolved));
+  assert.ok(profileInputsMatch(sourceLocal, snapshotForActivity(profile, manualDate('2025-06-30'), defaults)));
+  assert.ok(profileInputsMatch(current, snapshotForReferenceDate(profile, '2025-07-01', defaults)));
+  assert.equal(snapshotForActivity(profile, undefined, defaults).date.date, null);
+  profile = withFallbackActivityTimeZone(profile, '', 'Australia/Perth');
+  assert.ok(profileInputsMatch(unknown, snapshotForActivity(profile, utcOnly, defaults)));
+  assert.ok(!profileInputsMatch(resolved, snapshotForActivity(profile, utcOnly, defaults)));
 });

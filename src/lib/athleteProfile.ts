@@ -88,6 +88,20 @@ export function emptyAthleteProfile(): AthleteProfile {
   return { schemaVersion: 1, records: [], fallbacks: {}, fallbackTimeZone: null };
 }
 
+/** Explicit activity-date fallback, independent of today's Athlete reference date. */
+export function withFallbackActivityTimeZone(
+  profile: AthleteProfile, input: string, expected: string | null,
+): AthleteProfile {
+  if (profile.fallbackTimeZone !== expected) {
+    throw new Error('Activity timezone changed. Reopen Settings before saving.');
+  }
+  const fallbackTimeZone = input.trim() || null;
+  if (fallbackTimeZone !== null && !isProfileTimeZone(fallbackTimeZone)) {
+    throw new Error('Enter a valid IANA timezone, or leave blank to clear the fallback.');
+  }
+  return validateAthleteProfile({ ...profile, fallbackTimeZone });
+}
+
 /** Validate the whole document before accepting it; do not silently repair corrupt history. */
 export function validateAthleteProfile(input: unknown): AthleteProfile {
   if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2 && input.schemaVersion !== 3) || !Array.isArray(input.records) ||

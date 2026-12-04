@@ -228,3 +228,18 @@ test('Athlete current parameters always use the current reference date without i
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.match(settings, /const referenceDate = profileReferenceDate\(\);/);
 });
+
+test('general Settings owns the explicit activity timezone and writes through canonical profile persistence', () => {
+  const modal = read('src/components/modals/SettingsModal.tsx');
+  const app = read('src/App.tsx');
+  const hook = read('src/hooks/useCanonicalAthleteSettings.ts');
+  const general = modal.slice(modal.indexOf("activeTab === 'general'"), modal.indexOf("activeTab === 'zones'"));
+  assert.match(general, /id="fallback-activity-timezone"/);
+  assert.match(general, /Saved timezone: \{fallbackActivityTimeZone/);
+  assert.match(modal, /onSaveFallbackActivityTimeZone\(activityTimeZoneDraft, fallbackActivityTimeZone\)/);
+  assert.match(app, /fallbackActivityTimeZone=\{settings\.athleteProfile\.fallbackTimeZone\}/);
+  assert.match(app, /onSaveFallbackActivityTimeZone=\{settings\.saveFallbackActivityTimeZone\}/);
+  assert.match(hook, /const current = requireCurrentProfile\(\);/);
+  assert.match(hook, /commitAthleteProfile\(withFallbackActivityTimeZone\(current, value, expected\)\)/);
+  assert.doesNotMatch(read('src/components/pages/AthleteProfileEditor.tsx'), /Fallback activity timezone|Inspect profile as of/);
+});

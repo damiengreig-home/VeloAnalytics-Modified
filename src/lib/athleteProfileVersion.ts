@@ -47,7 +47,7 @@ export interface ProfileEditPlan {
   to: string;
 }
 
-/** Entry point fixes the operation; the reference/inspection date only
+/** Entry point fixes the operation; the reference date only
  * supplies a suggested start, never changes a new version into a correction.
  */
 export function prepareProfileEdit(
@@ -106,7 +106,7 @@ export function applyProfileEdit(
       if (!continuousKinds.includes(candidate.kind)) return putProfileRecord(current, candidate);
       const first = current.records.find(r => r.kind === candidate.kind);
       if (first && candidate.from >= first.from) {
-        throw new Error('A dated version already exists on that date. Inspect that date and create a new version from its effective record.');
+        throw new Error('A dated version already exists on that date. Choose an earlier start for this new version, or correct the existing version in Parameter History.');
       }
       return putProfileRecord(current, { ...candidate, to: first?.from ?? null });
     }

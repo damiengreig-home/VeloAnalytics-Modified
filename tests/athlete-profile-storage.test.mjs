@@ -4,7 +4,7 @@ import {
   ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, migrateLegacyAthleteProfile,
   profileFromConfigBundle, readAthleteProfile, writeAthleteProfile,
 } from '../src/lib/athleteProfileStorage.ts';
-import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
+import { emptyAthleteProfile, putProfileRecord, withFallbackActivityTimeZone } from '../src/lib/athleteProfile.ts';
 import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
 
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
@@ -266,4 +266,37 @@ test('failed global migration retains original bytes and does not invent a gap r
   assert.throws(()=>loadOrMigrateAthleteProfile(storage,defaults),/preceding upper boundary/);
   assert.equal(storage.writes,0);
   assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY),raw);
+});
+
+test('explicit fallback activity timezone persists and round-trips without changing physiological or zone history', () => {
+  const storage = memoryStorage({ veloanalytics_history: 'opaque-history' });
+  const initial = loadOrMigrateAthleteProfile(storage, defaults);
+  const dated = putProfileRecord(initial, {
+    id: 'timezone-cp', revision: 1, kind: 'cp', from: '2025-07-01', to: null,
+    value: 280, provenance: 'configured',
+  });
+  const before = writeAthleteProfile(storage, dated, storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), defaults);
+  const candidate = withFallbackActivityTimeZone(before, ' Australia/Perth ', null);
+  assert.deepEqual(candidate, { ...before, fallbackTimeZone: 'Australia/Perth' });
+  assert.equal(before.fallbackTimeZone, null);
+  const saved = writeAthleteProfile(storage, candidate, storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), defaults);
+  assert.deepEqual(loadOrMigrateAthleteProfile(storage, defaults), saved);
+  assert.deepEqual(profileFromConfigBundle({ schemaVersion: 2, athleteProfile: saved }, defaults), saved);
+  assert.equal(storage.getItem('veloanalytics_history'), 'opaque-history');
+  const cleared = withFallbackActivityTimeZone(saved, '  ', 'Australia/Perth');
+  assert.deepEqual(cleared, before);
+  assert.deepEqual(writeAthleteProfile(storage, cleared, storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), defaults), before);
+});
+
+test('invalid or stale activity timezone edits cannot replace the canonical profile', () => {
+  const storage = memoryStorage();
+  const profile = loadOrMigrateAthleteProfile(storage, defaults);
+  const original = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  const writes = storage.writes;
+  for (const invalid of ['Not/AZone', '+08:00']) {
+    assert.throws(() => withFallbackActivityTimeZone(profile, invalid, null), /valid IANA timezone/);
+  }
+  assert.throws(() => withFallbackActivityTimeZone(profile, 'UTC', 'Australia/Perth'), /changed/);
+  assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), original);
+  assert.equal(storage.writes, writes);
 });

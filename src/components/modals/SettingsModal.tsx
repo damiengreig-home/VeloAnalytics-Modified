@@ -34,6 +34,8 @@ import { GarminSettings } from '../../services/garmin/types';
 interface SettingsModalProps {
   showSettings: boolean;
   onOpenAthlete: () => void;
+  fallbackActivityTimeZone: string | null;
+  onSaveFallbackActivityTimeZone: (value: string, expected: string | null) => void;
   setShowSettings: (show: boolean) => void;
   autoUpdateCP: boolean;
   setAutoUpdateCP: (auto: boolean) => void;
@@ -79,6 +81,8 @@ type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance';
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   showSettings,
   onOpenAthlete,
+  fallbackActivityTimeZone,
+  onSaveFallbackActivityTimeZone,
   setShowSettings,
   autoUpdateCP,
   setAutoUpdateCP,
@@ -110,6 +114,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   setPmcIncludedSports,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'general');
+  const [activityTimeZoneDraft, setActivityTimeZoneDraft] = useState(fallbackActivityTimeZone ?? '');
+  const [activityTimeZoneError, setActivityTimeZoneError] = useState('');
+
+  useEffect(() => {
+    if (showSettings) {
+      setActivityTimeZoneDraft(fallbackActivityTimeZone ?? '');
+      setActivityTimeZoneError('');
+    }
+  }, [showSettings, fallbackActivityTimeZone]);
+
+  function saveActivityTimeZone() {
+    try {
+      onSaveFallbackActivityTimeZone(activityTimeZoneDraft, fallbackActivityTimeZone);
+      setActivityTimeZoneError('');
+    } catch {
+      setActivityTimeZoneError('Timezone could not be saved. Enter a valid IANA timezone or leave blank; if the problem persists, refresh before retrying.');
+    }
+  }
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [isExportingZip, setIsExportingZip] = useState(false);
   const [zipExportNotice, setZipExportNotice] = useState<string | null>(null);
@@ -274,6 +296,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <option value="kg">kg</option><option value="lbs">lbs</option>
                     </select>
                   </label>
+                  <div className="space-y-2 sm:col-span-2">
+                    <label htmlFor="fallback-activity-timezone" className="text-sm font-bold">Fallback activity timezone</label>
+                    <div className="flex flex-wrap gap-2">
+                      <input id="fallback-activity-timezone" name="fallbackActivityTimeZone"
+                        type="text" value={activityTimeZoneDraft} placeholder="e.g. Australia/Perth"
+                        autoComplete="off" spellCheck={false}
+                        aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
+                        onChange={e => { setActivityTimeZoneDraft(e.target.value); setActivityTimeZoneError(''); }}
+                        className="min-w-0 flex-1 rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm" />
+                      <button type="button" onClick={saveActivityTimeZone}
+                        disabled={(activityTimeZoneDraft.trim() || null) === fallbackActivityTimeZone}
+                        className="rounded-lg border border-app-border px-4 py-2 text-sm font-bold disabled:opacity-50">Save</button>
+                    </div>
+                    <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Leave blank to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
+                    <p id="fallback-activity-timezone-status" className="text-xs text-app-muted">Saved timezone: {fallbackActivityTimeZone ?? 'Not configured'}</p>
+                    {activityTimeZoneError && <p role="alert" className="text-xs text-red-500">{activityTimeZoneError}</p>}
+                  </div>
                   <div className="space-y-2 sm:col-span-2">
                     <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Virtual Power Physics</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-app-bg/30 border border-app-border rounded-3xl p-5">

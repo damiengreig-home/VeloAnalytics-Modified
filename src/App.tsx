@@ -1134,6 +1134,8 @@ export default function App() {
       <SettingsModal 
         showSettings={showSettings}
         onOpenAthlete={() => { setShowSettings(false); selectPage('athlete'); }}
+        fallbackActivityTimeZone={settings.athleteProfile.fallbackTimeZone}
+        onSaveFallbackActivityTimeZone={settings.saveFallbackActivityTimeZone}
         setShowSettings={setShowSettings}
         autoUpdateCP={settings.autoUpdateCP}
         setAutoUpdateCP={settings.setAutoUpdateCP}
