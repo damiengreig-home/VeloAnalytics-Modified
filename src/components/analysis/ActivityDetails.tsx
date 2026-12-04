@@ -19,12 +19,24 @@ interface ActivityDetailsProps {
   setEditedName: (name: string) => void;
   updateActivityName: (id: string, newName: string) => void;
   currentActivityId: string | null;
+  equipmentName?: string;
   estimatedCp: number | null;
   userWeight: number | null;
   weightUnit: 'kg' | 'lbs';
   exportOriginal: () => void;
   exportGPX: () => void;
   exportFullCSV: () => void;
+}
+
+function numeric(value: number | null | undefined, unit = '', decimals = 0): string {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(decimals) + (unit ? ' ' + unit : '') : '—';
+}
+
+function MetadataGroup({title,entries}: {title:string; entries:[string,string][]}) {
+  return <section className="rounded-xl border border-app-border p-4 min-w-0">
+    <h4 className="text-sm font-semibold mb-2">{title}</h4>
+    <dl className="text-xs">{entries.map(([label,value]) => <div key={label} className="flex justify-between gap-3 py-2 border-b border-app-border/40 last:border-0"><dt className="text-app-muted">{label}</dt><dd className="text-right font-medium break-words tabular-nums">{value}</dd></div>)}</dl>
+  </section>;
 }
 
 export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
@@ -37,6 +49,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
   setEditedName,
   updateActivityName,
   currentActivityId,
+  equipmentName,
   estimatedCp,
   userWeight,
   weightUnit,
@@ -120,6 +133,8 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
         : `${Math.round(summary.strengthSummary.totalVolumeKg).toLocaleString()} KG`)
     : null;
 
+  const weightKg = userWeight ? (weightUnit === 'lbs' ? userWeight * 0.45359237 : userWeight) : 0;
+
   return (
     <div className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
       <SectionHeader 
@@ -146,13 +161,13 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
             transition={{ duration: 0.3 }}
             className="overflow-hidden"
           >
-            <div className="space-y-4">
-              <div className="flex justify-between items-center py-3 border-b border-app-border/50">
+            <div className="space-y-5">
+              <div className="flex justify-between items-center gap-3 pb-3 border-b border-app-border/50">
                 <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Activity Name</span>
                 {isEditingName ? (
                   <div className="flex items-center gap-2">
                     <input 
-                      type="text" 
+                      type="text" aria-label="Activity name"
                       value={editedName}
                       onChange={(e) => setEditedName(e.target.value)}
                       onKeyDown={(e) => {
@@ -175,13 +190,13 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
                         }
                         setIsEditingName(false);
                       }}
-                      className="p-1 hover:bg-orange-500/10 rounded text-orange-500"
+                      type="button" aria-label="Save activity name" className="p-1 hover:bg-orange-500/10 rounded text-orange-500"
                     >
                       <Check className="w-3 h-3" />
                     </button>
                     <button 
                       onClick={() => setIsEditingName(false)}
-                      className="p-1 hover:bg-red-500/10 rounded text-red-500"
+                      type="button" aria-label="Cancel activity name edit" className="p-1 hover:bg-red-500/10 rounded text-red-500"
                     >
                       <XCircle className="w-3 h-3" />
                     </button>
@@ -202,167 +217,59 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
                   </div>
                 )}
               </div>
-
-              <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Sport / Discipline</span>
-                <span className={cn("text-xs font-bold uppercase tracking-wider", sportMeta.textClass)}>
-                  {sportMeta.label}{subSportLabel && subSportLabel.toLowerCase() !== sportMeta.label.toLowerCase() ? ` • ${subSportLabel}` : ''}
-                </span>
+              <div className="grid grid-cols-2 gap-4">
+                <MetadataGroup title="Activity information" entries={[
+                  ['Activity date', summary.profileSnapshot?.date.date ?? 'Unresolved'],
+                  ['Recorded start (UTC)', Number.isFinite(new Date(summary.startTime).getTime()) ? new Date(summary.startTime).toISOString().replace('T', ' ').slice(0,19) : 'Unavailable'],
+                  ['Discipline', sportMeta.label + (subSportLabel && subSportLabel.toLowerCase() !== sportMeta.label.toLowerCase() ? ' · ' + subSportLabel : '')],
+                  ['Source', summary.source ? humanizeEnumLabel(summary.source) : 'Unknown'],
+                  ['Equipment', equipmentName ?? 'Not assigned'],
+                ]} />
+                <MetadataGroup title="Timing and distance" entries={[
+                  ['Duration', formatNumericalDuration(summary.duration)],
+                  ['Distance', numeric(summary.distance / 1000, 'km', 2)],
+                  ['Elevation gain', numeric(summary.totalAscent, 'm')],
+                  ['Average temperature', numeric(summary.avgTemperature, '°C', 1)],
+                ]} />
               </div>
-
-              <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Start Time</span>
-                <span className="text-xs font-medium tabular-nums">{format(summary.startTime, 'h:mm:ss a')}</span>
+              <div className="rounded-xl border border-app-border overflow-hidden">
+                <h4 className="font-semibold text-sm px-4 py-3">Performance statistics</h4>
+                <table aria-label="Activity performance statistics" className="w-full text-xs table-fixed">
+                  <thead className="bg-app-bg text-app-muted"><tr>{['Metric','Average','Maximum','Minimum','Additional measure'].map((label,index) => <th key={label} scope="col" className={'px-3 py-3 font-semibold ' + (index === 0 || index === 4 ? 'text-left' : 'text-right')}>{label}</th>)}</tr></thead>
+                  <tbody>
+                    {[
+                      ...(hasPower ? [{ label:'Power (W)', color:METRIC_COLORS.power.hex, avg:numeric(summary.avgPower), max:numeric(summary.maxPower), extra:'xPower: ' + numeric(summary.xPower,'W') }] : []),
+                      ...(hasPower && weightKg > 0 ? [{ label:'Power (W/kg)', color:METRIC_COLORS.power.hex, avg:numeric(summary.avgPower === undefined ? undefined : summary.avgPower / weightKg,'',1), max:numeric(summary.maxPower === undefined ? undefined : summary.maxPower / weightKg,'',1), extra:'—' }] : []),
+                      { label:'Heart rate (bpm)', color:METRIC_COLORS.heartRate.hex, avg:numeric(summary.avgHeartRate), max:numeric(summary.maxHeartRate), extra:'—' },
+                      ...(!isStrength ? [
+                        { label:isSwimming || isRowing ? 'Stroke rate (spm)' : 'Cadence (' + (isCycling ? 'rpm' : 'spm') + ')', color:METRIC_COLORS.cadence.hex, avg:numeric(summary.avgCadence), max:numeric(summary.maxCadence), extra:'—' },
+                        { label:'Speed (km/h)', color:METRIC_COLORS.speed.hex, avg:numeric(summary.avgSpeed,'',1), max:numeric(summary.maxSpeed,'',1), extra:'—' },
+                        { label:'Elevation (m)', color:METRIC_COLORS.altitude.hex, avg:'—',max:'—',extra:'Ascent: ' + numeric(summary.totalAscent,'m') },
+                      ] : []),
+                    ].map(row => <tr key={row.label} className="border-t border-app-border/50"><th scope="row" className="px-3 py-3 text-left font-medium"><span className="inline-block w-2 h-2 rounded-full mr-2" style={{backgroundColor:row.color}} />{row.label}</th><td className="px-3 py-3 text-right tabular-nums">{row.avg}</td><td className="px-3 py-3 text-right tabular-nums">{row.max}</td><td className="px-3 py-3 text-right text-app-muted">—</td><td className="px-3 py-3 text-app-muted">{row.extra}</td></tr>)}
+                  </tbody>
+                </table>
+                <p className="text-xs text-app-muted px-4 py-3 border-t border-app-border">— indicates an unavailable or unqualified summary measure. Minimum statistics are not currently retained in activity summaries.</p>
               </div>
-
-              <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Duration</span>
-                <span className="text-xs font-medium tabular-nums">{formatNumericalDuration(summary.duration)}</span>
-              </div>
-
-              {(!isStrength && (isCycling || summary.distance > 0)) && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Distance</span>
-                  <span className="text-xs font-medium tabular-nums">
-                    {isSwimming && summary.distance < 2000
-                      ? `${Math.round(summary.distance)} M`
-                      : `${(summary.distance / 1000).toFixed(2)} KM`}
-                  </span>
-                </div>
-              )}
-
-              {summary.strengthSummary && (
-                <>
-                  <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                    <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Volume Tonnage</span>
-                    <span className="text-xs font-bold tabular-nums" style={{ color: METRIC_COLORS.strengthTonnage.hex }}>{tonnageDisplay}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                    <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Active Sets / Total Reps</span>
-                    <span className="text-xs font-medium tabular-nums">
-                      {summary.strengthSummary.activeSets} SETS / {summary.strengthSummary.totalReps} REPS
-                    </span>
-                  </div>
-                </>
-              )}
-
-              {summary.swimSummary?.avgSwolf && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Average SWOLF</span>
-                  <span className="text-xs font-medium tabular-nums">{summary.swimSummary.avgSwolf}</span>
-                </div>
-              )}
-
-              {hasPower && (
-                <>
-                  <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                    <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Avg/Max Power</span>
-                    <span className="text-xs font-medium tabular-nums">{Math.round(summary.avgPower || 0)} / {Math.round(summary.maxPower || 0)} W</span>
-                  </div>
-                  {userWeight && (
-                    <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                      <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Avg/Max W/KG</span>
-                      <div className="flex gap-2">
-                        <span className="text-xs font-medium tabular-nums">
-                          {(() => {
-                            const weightKg = weightUnit === 'lbs' ? userWeight * 0.453592 : userWeight;
-                            return ((summary.avgPower || 0) / weightKg).toFixed(1);
-                          })()} / {(() => {
-                            const weightKg = weightUnit === 'lbs' ? userWeight * 0.453592 : userWeight;
-                            return ((summary.maxPower || 0) / weightKg).toFixed(1);
-                          })()} W/KG
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                    <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">xPower</span>
-                    <span className="text-xs font-medium tabular-nums">{Math.round(summary.xPower || 0)} W</span>
-                  </div>
-                  {isCycling && estimatedCp && (
-                    <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                      <span className="text-[10px] uppercase tracking-widest font-bold text-orange-500/60 uppercase">ESTIMATED CP (ECP)</span>
-                      <span className="text-xs font-bold text-orange-500 tabular-nums">
-                        {estimatedCp} W
-                      </span>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {!isStrength && (isCycling || (summary.avgCadence || 0) > 0) && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">
-                    {isSwimming || isRowing ? 'Avg/Max Stroke Rate' : 'Avg/Max Cadence'}
-                  </span>
-                  <span className="text-xs font-medium tabular-nums">
-                    {Math.round(summary.avgCadence || 0)} / {Math.round(summary.maxCadence || 0)} {isCycling ? 'RPM' : 'SPM'}
-                  </span>
-                </div>
-              )}
-
-              {!isStrength && (isSwimming || sportCategory === 'running' || sportCategory === 'hiking' || sportCategory === 'skiing' || isRowing) && summary.avgPaceSecPerKm && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">
-                    {isSwimming ? 'Avg Swim Pace' : isRowing ? 'Avg 500M Split' : 'Avg / Best Pace'}
-                  </span>
-                  <span className="text-xs font-medium tabular-nums">
-                    {isSwimming
-                      ? `${formatPace(summary.swimSummary?.avgPaceSecPer100m || summary.avgPaceSecPerKm / 10)} MIN/100M`
-                      : isRowing
-                        ? `${formatPace(summary.avgPaceSecPerKm / 2)} MIN/500M`
-                        : `${formatPace(summary.avgPaceSecPerKm)}${summary.bestPaceSecPerKm ? ` / ${formatPace(summary.bestPaceSecPerKm)}` : ''} MIN/KM`}
-                  </span>
-                </div>
-              )}
-
-              {!isStrength && (isCycling || (summary.avgSpeed || 0) > 0) && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Avg/Max Speed</span>
-                  <span className="text-xs font-medium tabular-nums">{(summary.avgSpeed || 0).toFixed(1)} / {(summary.maxSpeed || 0).toFixed(1)} KM/H</span>
-                </div>
-              )}
-
-              {(isCycling || (summary.avgHeartRate || 0) > 0) && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Avg/Max Heart Rate</span>
-                  <span className="text-xs font-medium tabular-nums">{Math.round(summary.avgHeartRate || 0)} / {Math.round(summary.maxHeartRate || 0)} BPM</span>
-                </div>
-              )}
-
-              {!isStrength && !isSwimming && (isCycling || (summary.totalAscent || 0) > 0) && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Elevation Gain</span>
-                  <span className="text-xs font-medium tabular-nums">
-                    {Math.round(summary.totalAscent || 0)} M
-                  </span>
-                </div>
-              )}
-
-              {hasPower && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Total Work</span>
-                  <span className="text-xs font-medium tabular-nums">{Math.round(summary.work || 0)} KJ</span>
-                </div>
-              )}
-
-              {summary.rpe && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Session RPE</span>
-                  <span className="text-xs font-medium tabular-nums">{summary.rpe} / 10</span>
-                </div>
-              )}
-
-              {(summary.calories || 0) > 0 && (
-                <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">Calories</span>
-                  <span className="text-xs font-medium tabular-nums">{Math.round(summary.calories || 0)} KCAL</span>
-                </div>
-              )}
-
-              <div className="flex justify-between items-center py-3 border-b border-app-border/50">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-app-muted">{stressTitle}</span>
-                <span className="text-xs font-medium tabular-nums">{Math.round(summary.bikeScore || 0)} PTS</span>
+              <div className="grid grid-cols-2 gap-4">
+                <MetadataGroup title="Training load and energy" entries={[
+                  [stressTitle, numeric(summary.bikeScore,'pts')],
+                  ['Relative intensity',numeric(summary.relativeIntensity,'',2)],
+                  ['Total work',numeric(summary.work,'kJ')],
+                  ['Calories',numeric(summary.calories,'kcal')],
+                  ['Session RPE',numeric(summary.rpe,'/ 10')],
+                  ['Aerobic decoupling',numeric(summary.aerobicDecoupling,'%',1)],
+                  ...(summary.strengthSummary ? [['Volume tonnage',tonnageDisplay ?? '—'],['Active sets',numeric(summary.strengthSummary.activeSets)],['Total reps',numeric(summary.strengthSummary.totalReps)]] as [string,string][] : []),
+                  ...(summary.swimSummary?.avgSwolf !== undefined ? [['Average SWOLF',numeric(summary.swimSummary.avgSwolf)]] as [string,string][] : []),
+                  ...(summary.avgPaceSecPerKm ? [['Average pace', isSwimming ? formatPace(summary.swimSummary?.avgPaceSecPer100m || summary.avgPaceSecPerKm / 10) + ' /100 m' : isRowing ? formatPace(summary.avgPaceSecPerKm / 2) + ' /500 m' : formatPace(summary.avgPaceSecPerKm) + ' /km']] as [string,string][] : []),
+                ]} />
+                <MetadataGroup title="Applied athlete configuration" entries={[
+                  ['Effective date', summary.profileSnapshot?.date.date ?? 'Unresolved'],
+                  ['Reference CP', numeric(summary.profileSnapshot?.inputs.cp.value,'W')],
+                  ['Activity estimate', numeric(estimatedCp,'W')],
+                  ['Body mass', numeric(userWeight,weightUnit,1)],
+                  ['Power origin', summary.powerProcessing?.origin ?? 'Unattributed'],
+                ]} />
               </div>
             </div>
 

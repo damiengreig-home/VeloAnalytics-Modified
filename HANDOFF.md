@@ -26,3 +26,5 @@ Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Candidat
 Desktop feedback: user reports eight unresolved dates and seven legacy refresh blocks; deleted/reloaded locally. Do not request further deletion. Catalogue and Custom controls revised; date diagnostics added, source repair remains unresolved. Activity Details concepts require owner approval. Restore Velo Coach without Apple/Siri subject to provider/security review. Exact-head runtime validation pending.
 
 Latest UI candidate 62b82fd1e24d0054553a8a832190107925749c59 plus documentation reconciliation: one chart, distinct unit axes, CP labels and tests added. VA-UI-025 allocated as proposed separate restoration package; no provider or Apple/Siri enabled. Retain draft PR #7; do not treat unresolved-date diagnostics as repaired source evidence.
+
+D8–D10 confirmed. Details scorecard and original FIT recovery candidate committed; exact-head runtime and data preservation acceptance pending. VA-UI-025 authorised separately after VA-UI-024. No AI or Apple/Siri integration enabled. Keep PR #7 Draft.

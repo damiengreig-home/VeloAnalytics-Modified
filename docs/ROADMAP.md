@@ -23,7 +23,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
-| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Proposed |
+| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Authorised |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023, 024, 025 | Proposed |
 
 ---

@@ -67,3 +67,5 @@ Proposed presets: all time, trailing 7/28/90/365 days, week/month/year to date, 
 - Agree cadence zone thresholds, PMC trend method and period comparison semantics.
 - Licence gate: application title, About notice, distributed binary identity, retained attribution and CHANGES entry before executable release. Documentation-only baseline does not satisfy runtime identity.
 - Future route planning, training plans/workouts/recommendations, Wahoo DTL/4DP, expanded science and classifications are separate packages; never claim proprietary metric equivalence without evidence.
+
+VA-UI-024 approved Details scorecard: existing summary metrics in average/maximum/minimum/additional-measure matrix, unknown statistics shown as unavailable; grouped metadata and retained exports. Original FIT recovery uses native parse and existing processor plus guarded derivative transaction, retains catalogue identity and original bytes, requires resolved local date. No implicit browser timezone or filename attribution.

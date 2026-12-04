@@ -47,3 +47,4 @@ Approval of documentation does not authorise application implementation, binary 
 
 | 2026-12-04 | VA-UI-024 desktop feedback: single catalogue collapser, shared overlaid metrics, opposing CP labels, conditional Custom period | Owner requested changes; source candidate committed, runtime validation pending. Activity Details concepts awaiting approval. | Authorised |
 | 2026-12-04 | Allocate VA-UI-025: restore Velo Coach without Apple or Siri | Owner requested restoration; separate package boundary is engineering recommendation due to retired provider/voice paths and external data disclosure. Provider choices and implementation qualification remain open. | Proposed |
+| 2026-12-04 | VA-UI-024 D8 C with A metadata; D9 identity-preserving original-source recovery; D10 separate VA-UI-025 restoration | Owner confirmed all recommendations. Original-source recovery limited to stored FIT, no fabricated local dates or automatic provider transmission. | Authorised |
