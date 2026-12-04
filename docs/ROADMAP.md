@@ -23,12 +23,13 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
-| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | In progress |
-| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023, 024, 025 | Proposed |
+| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Implemented |
+| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Proposed |
+| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–026 | Proposed |
 
 ---
 
-VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
+VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-026 is newly allocated for targeted native dependency maintenance. Owner-approved VA-UI-025 browser-only disposition does not permit native build or release before VA-SEC-026 acceptance. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
 
 ## Future delivery
 
