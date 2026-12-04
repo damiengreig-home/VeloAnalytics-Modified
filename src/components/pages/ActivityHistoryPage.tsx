@@ -52,7 +52,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
       {!hasHistory && (
         <div className="bg-app-card border border-app-border rounded-3xl p-6">
           <h3 className="font-bold">No dated cycling activities in this period</h3>
-          <p className="text-sm text-app-muted mt-2">Import an activity or use Quick Log to begin. Historical analytics do not require a selected activity.</p>
+          <p className="text-sm text-app-muted mt-2">Select a different period or import an activity. Performance requires attributable cycling activity dates, not a selected activity.</p>
           <button type="button" onClick={p.onUpload} className="mt-4 px-4 py-2.5 rounded-full bg-orange-500 text-black font-bold">Upload activities</button>
         </div>
       )}
@@ -94,7 +94,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
         ) : p.performance.pmc.length > 0 ? <PmcAnalysis {...p.pmc} /> : (
           <div className="bg-app-card border border-app-border rounded-3xl p-6">
             <h3 className="font-bold">PMC Analysis</h3>
-            <p className="text-sm text-app-muted mt-2">No activity history is available for PMC.</p>
+            <p className="text-sm text-app-muted mt-2">No qualified PMC points are available in this period.</p>
           </div>
         )}
       </div>

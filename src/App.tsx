@@ -512,14 +512,40 @@ export default function App() {
     }
   }, []);
 
-  const removeFromHistory = async (id: string) => {
-    await baseRemoveFromHistory(id);
-    setSelectedHistoryIds(prev => prev.filter(selectedId => selectedId !== id));
+  const clearRemovedSelection = (ids: string[]) => {
+    setSelectedHistoryIds(prev => prev.filter(id => !ids.includes(id)));
+    if (!currentActivityId || !ids.includes(currentActivityId)) return;
+    cancelPendingLoad();
+    setCurrentActivityId(null);
+    setSummary(null);
+    setData([]);
+    setOriginalFile(null);
+    setEstimatedCp(null);
+    setCpWPrime(null);
+    setActivePoint(null);
+    setIsPointLocked(false);
+    setIsEditingName(false);
   };
-  
+
+  const removeFromHistory = async (id: string) => {
+    if (isLoadingActivity || isQueueActive || isRecalculatingProfiles) {
+      window.alert('Finish activity loading, import or recalculation before removing activities.');
+      return;
+    }
+    if (!window.confirm('Delete this recorded activity?')) return;
+    await baseRemoveFromHistory(id);
+    clearRemovedSelection([id]);
+  };
+
   const removeMultipleFromHistory = async (ids: string[]) => {
+    if (!ids.length) return;
+    if (isLoadingActivity || isQueueActive || isRecalculatingProfiles) {
+      window.alert('Finish activity loading, import or recalculation before removing activities.');
+      return;
+    }
+    if (!window.confirm('Delete ' + ids.length + ' recorded activities?')) return;
     await baseRemoveMultipleFromHistory(ids);
-    setSelectedHistoryIds([]);
+    clearRemovedSelection(ids);
   };
 
   const updateActivityName = (id: string, newName: string) => {
@@ -1077,7 +1103,7 @@ export default function App() {
               {loadAnalyticsBlocked && ' Historical load analytics are withheld until affected activities are refreshed.'}
             </div>
             <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef}
-              onDelete={currentActivityId && !isLoadingActivity ? () => { if (window.confirm('Delete this recorded activity?')) { const id = currentActivityId; void removeFromHistory(id); setCurrentActivityId(null); setSummary(null); setData([]); setOriginalFile(null); setEstimatedCp(null); setCpWPrime(null); setActivePoint(null); setIsPointLocked(false); } } : undefined}
+              onDelete={currentActivityId && !isLoadingActivity && !isQueueActive && !isRecalculatingProfiles ? () => void removeFromHistory(currentActivityId) : undefined}
               showMetrics={showMetrics} showDynamics={showDynamics} showMap={showMap} showPower={showPower} showLaps={showLaps}
               overview={{ summary, data, currentPMC, history, userWeight: activitySettings.userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}

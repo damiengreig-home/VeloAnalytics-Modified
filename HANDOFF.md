@@ -21,4 +21,4 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 authorised, deskt
 
 ## Next authorised action
 
-Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Complete shared date and cycling qualification, refine desktop layout, review Activity tabs and chart focus, full regression and owner-local browser evidence. Initial changes unqualified. No release or merge authority. Direct container Git failed DNS; Bun unavailable. Repository connector writes available.
+Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Candidate desktop UI and shared date/cycling scope committed; source review and governance reconciliation performed. Complete exact-head regression, TypeScript lint, build, browser qualification and any necessary corrections, particularly period boundaries, PMC predecessors, identity, empty and blocked states, catalogue scroll/collapse and chart focus. Candidate remains unqualified; keep PR draft. No release or merge authority. Direct container Git failed DNS; Bun unavailable. Repository connector writes available.

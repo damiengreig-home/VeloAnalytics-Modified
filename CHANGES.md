@@ -122,5 +122,7 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 ### VA-UI-024 (in progress)
 
-- Retain legacy route and introduce Performance label; relocate activity catalogue and provide cycling subtype filters. Remaining UI and shared-period analytics pending; no qualification claimed.
+- Retain legacy route and introduce Performance label; relocate activity catalogue and provide cycling subtype filters. No qualification claimed.
 - Group retained activity panels into the approved five tabs, put map on Overview, compact existing metric cards, expose edit and confirmed delete actions, and add Performance chart grid/expanded view. Runtime validation pending.
+
+- Add shared inclusive cycling Performance scope, qualified date membership and coverage, period best curves and scoped comparisons, independent load/volume buckets, PMC carry-in and explicit summary dates. Preserve selected Activity benchmarks and current PMC. Update Help and guard catalogue/header deletion against concurrent work. Add focused regression fixtures; all candidate runtime gates remain unrun.

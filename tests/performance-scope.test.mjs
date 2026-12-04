@@ -26,3 +26,17 @@ test('period best excludes stale and out-of-range activities; buckets use scoped
   assert.deepEqual(performanceBuckets(scoped, period, 'monthly', '2026-12-04').map(({label,bikeScore,distance})=>({label,bikeScore,distance})), [{label:'2026-01',bikeScore:50,distance:10000},{label:'2026-02',bikeScore:70,distance:10000}]);
   assert.equal(performanceBuckets([], period, 'weekly','2026-12-04').length,0);
 });
+
+test('source-local date precedence, fallback timezone and all-time coverage', () => {
+  const rows = [
+    ride('local','2026-02-02',{ profileStartEvidence:{ basis:'fit_session', instant:'2026-02-01T17:00:00Z', localDate:'2026-02-02' } }),
+    ride('utc',null,{ profileStartEvidence:{ basis:'fit_session', instant:'2026-02-01T17:00:00Z' } }),
+    ride('unknown',null),
+  ];
+  const withZone = performancePopulation(rows, 'Australia/Perth', null);
+  assert.deepEqual(withZone.dated.map(row=>row.date), ['2026-02-02','2026-02-02']);
+  assert.equal(withZone.unknownDates, 1);
+  const noZone = performancePopulation(rows, null, null);
+  assert.equal(noZone.scoped.length, 1);
+  assert.equal(noZone.unknownDates, 2);
+});
