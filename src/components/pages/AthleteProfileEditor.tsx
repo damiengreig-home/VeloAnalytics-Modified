@@ -1,0 +1,301 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { isProfileDate } from '../../lib/athleteProfile';
+import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
+import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
+import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
+import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
+import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
+import { prepareProfileEdit, applyProfileEdit, deleteProfileVersion } from '../../lib/athleteProfileVersion';
+import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
+
+const parameterKinds = ['cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR', 'cpMode'] as const satisfies readonly ProfileKind[];
+const labels: Record<(typeof parameterKinds)[number], [string, string]> = {
+  cp: ['Reference critical power', 'W'],
+  manualCP: ['Manual CP override', 'W'],
+  manualWPrime: ["Manual W' capacity", 'J'],
+  bodyMassKg: ['Body mass', 'kg'],
+  maxHR: ['Maximum heart rate', 'BPM'],
+  restingHR: ['Resting heart rate', 'BPM'],
+  cpMode: ['W’ analysis mode', ''],
+};
+const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
+const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
+const editLinkClass = 'text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2';
+type EditableKind = keyof typeof labels;
+const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
+
+type Draft = (ProfileEditPlan |
+  { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string }) & {
+  kind: EditableKind;
+  numberValue: string;
+  mode: 'manual' | 'estimated';
+}
+function makeDraft(kind: EditableKind, from: string, value: unknown, intent: ProfileEditIntent, record?: ProfileRecord): Draft {
+  return {
+    ...prepareProfileEdit(intent, from, record),
+    kind,
+    numberValue: typeof value === 'number' ? String(value) : '',
+    mode: value === 'manual' ? 'manual' : 'estimated',
+  };
+}
+
+function displayValue(kind: EditableKind, value: unknown): React.ReactNode {
+  if (value === null || value === undefined) return 'Unknown';
+  return String(value) + (labels[kind][1] ? ' ' + labels[kind][1] : '');
+}
+
+export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, onSaveProfile }: {
+  profile: AthleteProfile;
+  defaults: LegacyProfileDefaults;
+  onEditRecord: (request: HistoryEditRequest) => void;
+  onSaveProfile: (candidate: AthleteProfile) => void;
+}) {
+  const [deleteError, setDeleteError] = useState('');
+  const visibleRecords = profile.records.filter(record => isEditable(record.kind));
+  const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
+  const { parameterRows } = configurationHistoryRows(visibleRecords, labels, baseline);
+  function removeVersion(record: ProfileRecord) {
+    setDeleteError('');
+    const subject = labels[record.kind as EditableKind][0];
+    if (!window.confirm('Delete ' + subject + ' version ' + record.version + ' (' + record.from +
+      ' to ' + (record.to ?? 'Open') + ')? ' +
+      'The preceding version or baseline will cover the removed interval. Affected activity calculations may require refresh.')) return;
+    try { onSaveProfile(deleteProfileVersion(profile, record.id, record.revision)); }
+    catch (err) { setDeleteError(err instanceof Error ? err.message : 'Unable to delete version'); }
+  }
+  const editAction = (record: ProfileRecord | null, kind: ProfileKind, description: string) => (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+    <button type="button" className={editLinkClass}
+      aria-label={'Edit ' + description + ' from ' + (record?.from ?? BASELINE_START) + ', version ' + (record?.version ?? BASELINE_VERSION)}
+      onClick={() => onEditRecord(record ? { recordId: record.id } : { baselineKind: kind })}>Edit</button>
+      {record && <> / <button type="button" className={editLinkClass} aria-label={'Delete ' + description + ' version ' + record.version} onClick={() => removeVersion(record)}>Delete</button></>}
+    </span>
+  );
+  return (
+    <div className="space-y-5">
+      <p className="text-xs text-app-muted">Each parameter version ends at the next start date (exclusive); only the latest is open. Edit corrects a version without incrementing it. Delete reconnects the preceding interval and resequences versions. Baseline version 0 is editable but cannot be deleted.</p>
+      {deleteError && <p role="alert" className="text-sm text-red-500">{deleteError}</p>}
+      <div className="overflow-x-auto rounded-xl border border-app-border">
+        <table aria-label="Parameter History" className="w-full text-left text-sm">
+          <thead className="bg-app-bg/50 text-xs text-app-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2">Parameter</th>
+              <th scope="col" className="px-3 py-2">Value</th>
+              <th scope="col" className="px-3 py-2">Version</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">Start date</th>
+              <th scope="col" className="px-3 py-2 whitespace-nowrap">End date</th>
+              <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
+            </tr>
+          </thead>
+          <tbody>
+            {parameterRows.length === 0 ? (
+              <tr><td colSpan={6} className="px-3 py-3 text-app-muted">No dated parameter records configured.</td></tr>
+            ) : parameterRows.map(({ record, kind, parameter, unit, value }) => (
+              <tr key={record?.id ?? "baseline-" + kind} className="border-t border-app-border align-top">
+                <th scope="row" className="px-3 py-2 font-medium">
+                  {parameter}
+                </th>
+                <td className="px-3 py-2">
+                  {value == null ? 'Unknown' : String(value) + (unit ? ' ' + unit : '')}
+                  {record?.sourceActivityId && <div className="text-xs text-app-muted">Source activity: {record.sourceActivityId}</div>}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{record?.version ?? BASELINE_VERSION}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{record?.from ?? BASELINE_START}</td>
+                <td className="px-3 py-2 whitespace-nowrap tabular-nums">{(record ? record.to : baselineEnd(visibleRecords, kind)) ?? 'Open'}</td>
+                <td className="px-3 py-2 text-right">{editAction(record, kind, parameter)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  );
+}
+
+export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave, historyEditRequest, onHistoryEditConsumed }: {
+  profile: AthleteProfile;
+  defaults: LegacyProfileDefaults;
+  referenceDate: string;
+  onSave: (candidate: AthleteProfile) => void;
+  historyEditRequest: HistoryEditRequest | null;
+  onHistoryEditConsumed: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const effective = snapshotForReferenceDate(profile, referenceDate, defaults);
+  const editorForm = useRef<HTMLFormElement>(null);
+  const recordError = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error && recordError.current) recordError.current.focus();
+  }, [error]);
+
+  // A historical edit uses its own interval without changing today's table.
+  useEffect(() => {
+    if (!historyEditRequest) return;
+    if ('baselineKind' in historyEditRequest) {
+      const kind = historyEditRequest.baselineKind;
+      if (isEditable(kind)) {
+        const input = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
+        setError('');
+        setNotice('');
+        setDraft({ ...makeDraft(kind, BASELINE_START, input.value, 'new'),
+          id: null, revision: 0, operation: 'baseline', from: BASELINE_START, to: baselineEnd(profile.records, kind) ?? '',
+          expectedKey: baselineEditKey(profile, kind) });
+      }
+    } else {
+      const record = profile.records.find(r => r.id === historyEditRequest.recordId);
+      if (record && isEditable(record.kind)) {
+        setError('');
+        setNotice('');
+        setDraft(makeDraft(record.kind, record.from, record.value, 'correct', record));
+      }
+    }
+    onHistoryEditConsumed();
+  }, [historyEditRequest, profile, defaults, onHistoryEditConsumed]);
+
+  useEffect(() => {
+    if (!draft || !editorForm.current) return;
+    const target = editorForm.current.querySelector<HTMLElement>(draft.operation === 'baseline'
+      ? '[name="profileValue"], [name="profileCpMode"]' : '[name="effectiveFrom"]');
+    editorForm.current.scrollIntoView({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [draft?.kind, draft?.id, draft?.operation]);
+
+  function save(candidate: AthleteProfile) {
+    onSave(candidate);
+    setError('');
+    setNotice('Configuration saved. Affected activity calculations are checked against the new configuration.');
+  }
+
+  function begin(kind: EditableKind, record?: ProfileRecord) {
+    setError('');
+    setNotice('');
+    const next = makeDraft(kind, referenceDate,
+      record?.value ?? effective.inputs[kind].value, 'new', record);
+    setDraft(record ? next : { ...next, to: baselineEnd(profile.records, kind) ?? '' });
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!draft) return;
+    setError('');
+    try {
+      if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
+        ? 'Choose a new effective-from date on or after the existing version start.'
+        : 'Enter a valid effective-from date.');
+      if (draft.operation === 'version' && draft.to && draft.to <= draft.from) {
+        throw new Error('New effective start must be earlier than the next version.');
+      }
+      const optionalBaseline = draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind);
+      if (draft.kind !== 'cpMode' &&
+        !(optionalBaseline && !draft.numberValue.trim()) &&
+        (!draft.numberValue.trim() || !Number.isFinite(Number(draft.numberValue)) || Number(draft.numberValue) <= 0)) {
+        throw new Error(labels[draft.kind][0] + ': enter a positive numeric value.');
+      }
+      const value = draft.kind === 'cpMode'
+        ? draft.mode : (draft.numberValue.trim() ? Number(draft.numberValue) : null);
+      if (draft.operation === 'baseline') {
+        save(correctProfileBaseline(profile, draft.kind, value, draft.expectedKey, defaults));
+        setDraft(null);
+        return;
+      }
+      const isVersion = draft.operation === 'version';
+      const candidate = {
+        id: isVersion ? crypto.randomUUID() : draft.id ?? crypto.randomUUID(),
+        revision: isVersion ? 1 : draft.revision + 1,
+        kind: draft.kind,
+        from: draft.from,
+        to: draft.to || null,
+        value,
+        provenance: 'configured',
+      } as ProfileRecord;
+      save(applyProfileEdit(profile, draft, candidate));
+      setDraft(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save athlete record');
+    }
+  }
+
+  return (
+    <div className="space-y-5 pt-3">
+      {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
+      <h3 className="font-bold">Effective parameters</h3>
+      <div className="overflow-x-auto rounded-xl border border-app-border">
+        <table aria-label="Effective parameters" className="w-full text-left text-sm">
+          <thead className="bg-app-bg/50 text-xs text-app-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2">Parameter</th>
+              <th scope="col" className="px-3 py-2">Value</th>
+              <th scope="col" className="px-3 py-2">Version</th>
+              <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
+            </tr>
+          </thead>
+          <tbody>
+            {parameterKinds.map(kind => {
+              const input = effective.inputs[kind];
+              const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
+              return (
+                <tr key={kind} className="border-t border-app-border">
+                  <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
+                  <td className="px-3 py-2">
+                    <div>{displayValue(kind, input.value)}</div>
+                    {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
+                  </td>
+                  <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : BASELINE_VERSION}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button type="button" className={editLinkClass} aria-label={'Create new dated ' + labels[kind][0]}
+                      onClick={() => begin(kind, record)}>Edit</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
+        <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
+        <p className="text-xs text-app-muted">
+          {draft.operation === 'baseline'
+            ? 'Corrects the fallback value only, retaining version 0 and derived baseline dates. Dated versions take precedence. Blank optional values remain unknown.'
+            : draft.operation === 'correct'
+            ? 'Parameter History: correction updates the selected record without changing its version number. It does not create a new effective version.'
+            : draft.operation === 'version'
+              ? 'Choose an effective date on or after the existing start, within the selected interval. Saving retains the previous value, closes its interval on that date and creates the next version. A same-day change retains the previous version with identical start and end dates.'
+              : 'Saving creates a dated record with the next version number for this parameter.'}
+        </p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="text-sm">Effective from (inclusive)
+            <input required name="effectiveFrom" type="date" readOnly={draft.operation === 'baseline'} className={fieldClass} value={draft.from}
+              onChange={e => setDraft({ ...draft, from: e.target.value })} />
+          </label>
+          <label className="text-sm">Effective to (derived; blank = open)
+            <input name="effectiveTo" type="date" readOnly className={fieldClass} value={draft.to}
+              aria-describedby="profile-end-help" />
+          </label>
+          <p id="profile-end-help" className="text-xs text-app-muted sm:col-span-2">End dates are determined by the next version. The final version is open.</p>
+        </div>
+        {draft.kind === 'cpMode' ? (
+          <label className="text-sm">Analysis mode
+            <select name="profileCpMode" className={fieldClass} value={draft.mode}
+              onChange={e => setDraft({ ...draft, mode: e.target.value === 'manual' ? 'manual' : 'estimated' })}>
+              <option value="manual">Manual</option><option value="estimated">Estimated</option>
+            </select>
+          </label>
+        ) : (
+          <label className="text-sm">{labels[draft.kind][0]} ({labels[draft.kind][1]})
+            <input required={!(draft.operation === 'baseline' && ['manualCP', 'manualWPrime', 'bodyMassKg'].includes(draft.kind))} name="profileValue" className={fieldClass} type="number" step="any"
+              value={draft.numberValue} onChange={e => setDraft({ ...draft, numberValue: e.target.value })} />
+          </label>
+        )}
+        {error && <p ref={recordError} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Record not saved: {error}</p>}
+        <div className="flex gap-2">
+          <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>{draft.operation === 'correct' || draft.operation === 'baseline' ? 'Save correction' : 'Save new version'}</button>
+          <button type="button" className={buttonClass} onClick={() => { setDraft(null); setError(''); }}>Cancel</button>
+        </div>
+      </form>}
+    </div>
+  );
+}

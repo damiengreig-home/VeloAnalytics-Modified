@@ -1,4 +1,6 @@
-import { CyclingDataPoint } from '../types';
+import { csvActivityStart } from './activityStartEvidence.ts';
+import type { ActivityStartEvidence } from './activityStartEvidence.ts';
+import type { CyclingDataPoint } from '../types.ts';
 
 /**
  * Normalizes circular degree angle into [0, 360)
@@ -301,7 +303,8 @@ function parseFitToolKeyValueCsv(
   lines: string[],
   headers: string[],
   delimiter: string,
-  baseDate: Date
+  baseDate: Date,
+  captureStart?: (evidence: ActivityStartEvidence) => void,
 ): CyclingDataPoint[] {
   const typeIdx = headers.indexOf('type');
   const msgIdx = headers.indexOf('message');
@@ -330,6 +333,7 @@ function parseFitToolKeyValueCsv(
 
     const tsField = fields.timestamp;
     const timestamp = parseCsvTimestamp(tsField?.val, 'timestamp', points.length, baseMs);
+    if (points.length === 0) captureStart?.(csvActivityStart(tsField?.val, true));
 
     const power = parseCsvNum(fields.power?.val);
     const baseCad = parseCsvNum(fields.cadence?.val ?? fields.cadence256?.val);
@@ -422,7 +426,9 @@ function parseFitToolKeyValueCsv(
  * timestamp, heart_rate, cadence, distance, power, left_right_balance, left_pco, right_pco,
  * left_power_phase, left_power_phase_peak, right_power_phase, right_power_phase_peak, enhanced_speed, enhanced_altitude, enhanced_respiration_rate, stamina
  */
-export function parseCyclingCsv(csvText: string, baseDate = new Date()): CyclingDataPoint[] {
+export function parseCyclingCsv(
+  csvText: string, baseDate = new Date(), captureStart?: (evidence: ActivityStartEvidence) => void,
+): CyclingDataPoint[] {
   const cleaned = csvText.replace(/^\uFEFF/, '');
   const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
   if (lines.length < 2) return [];
@@ -437,7 +443,7 @@ export function parseCyclingCsv(csvText: string, baseDate = new Date()): Cycling
     lowerHeaders.includes('message') &&
     (lowerHeaders.includes('field 1') || lowerHeaders.includes('field_1'))
   ) {
-    return parseFitToolKeyValueCsv(lines, lowerHeaders, delimiter, baseDate);
+    return parseFitToolKeyValueCsv(lines, lowerHeaders, delimiter, baseDate, captureStart);
   }
 
   // 2. Flat Columnar CSV (Golden Cheetah / FIT SDK flat / VeloAnalytics export / Garmin)
@@ -532,6 +538,7 @@ export function parseCyclingCsv(csvText: string, baseDate = new Date()): Cycling
       i - 1,
       startTimeMs
     );
+    if (points.length === 0) captureStart?.(csvActivityStart(secsIdx !== -1 ? rawCols[secsIdx] : undefined));
 
     const power = parseNum(wattsIdx);
     const baseCad = parseNum(cadIdx);

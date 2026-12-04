@@ -1,4 +1,5 @@
-import {StrictMode} from 'react';
+import {Component, StrictMode, type ReactNode} from 'react';
+import {AthleteProfileStartupError} from './hooks/useCanonicalAthleteSettings';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -29,8 +30,24 @@ console.error = function (...args: any[]) {
   }));
 };
 
+class ProfileStartupBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(error: unknown) {
+    if (!(error instanceof AthleteProfileStartupError)) throw error;
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return <main role="alert" style={{padding: 24}}>
+      <h1>Athlete profile could not be opened</h1>
+      <p>Local configuration failed validation or migration. No automatic reset has been performed. Preserve the local storage and activity data before investigating or restoring a verified backup.</p>
+      <button type="button" onClick={() => window.location.reload()}>Retry</button>
+    </main>;
+    return this.props.children;
+  }
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ProfileStartupBoundary><App /></ProfileStartupBoundary>
   </StrictMode>,
 );

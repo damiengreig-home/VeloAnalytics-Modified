@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { planCanonicalConfigRestore, persistConfigRestore } from '../lib/configurationRestore';
+import { useCanonicalAthleteSettings } from './useCanonicalAthleteSettings';
+import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
 import {
-  ZoneDefinition,
   RidingPosition,
   SurfaceType,
   Equipment,
@@ -8,7 +10,6 @@ import {
   SleepMetric,
   HRVMetric,
   PmcIncludedSports,
-  MultisportThresholds,
   StrengthTemplate,
 } from '../types';
 import {
@@ -30,9 +31,7 @@ import {
 import { downloadActivityFit } from '../services/garmin/garminActivities';
 import { 
   getGarminApiKey, 
-  setGarminApiKey, 
-  getGarminSettings, 
-  saveGarminSettings 
+  getGarminSettings
 } from '../services/garmin/garminAuth';
 import {
   CLOUD_SENIOR_COACH_PROMPT,
@@ -176,39 +175,22 @@ function normalizeAiSettings(parsed: any): AISettings {
   return merged;
 }
 
-export function useSharedSettings() {
-  const [cp, setCP] = useState(() => {
-    const saved = localStorage.getItem('veloanalytics_cp');
-    const parsed = saved ? parseInt(saved) : 250;
-    // Migration: If the value is the old default 125, update it to 250
-    if (parsed === 125) return 250;
-    return isNaN(parsed) ? 250 : parsed;
-  });
+export const PROFILE_DEFAULTS: LegacyProfileDefaults = {
+  cp: 250, maxHR: 190, cpMode: 'estimated',
+  powerZoneDefinitions: DEFAULT_POWER_ZONES, hrZoneDefinitions: DEFAULT_HR_ZONES,
+  ...DEFAULT_MULTISPORT_THRESHOLDS,
+};
 
+export function useSharedSettings() {
   const [autoUpdateCP, setAutoUpdateCP] = useState(() => {
     const saved = localStorage.getItem('veloanalytics_autoupdate_cp');
     return saved ? saved === 'true' : true;
   });
-
-  const [manualCP, setManualCP] = useState<number | null>(() => {
-    const saved = localStorage.getItem('veloanalytics_manual_cp');
-    return saved ? parseInt(saved) : null;
-  });
-
-  const [manualWPrime, setManualWPrime] = useState<number | null>(() => {
-    const saved = localStorage.getItem('veloanalytics_manual_wprime');
-    return saved ? parseInt(saved) : null;
-  });
-
-  const [userWeight, setUserWeight] = useState<number | null>(() => {
-    const saved = localStorage.getItem('veloanalytics_user_weight');
-    return saved ? parseFloat(saved) : null;
-  });
-
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>(() => {
     const saved = localStorage.getItem('veloanalytics_weight_unit');
-    return (saved === 'kg' || saved === 'lbs') ? saved : 'kg';
+    return saved === 'lbs' ? 'lbs' : 'kg';
   });
+  const canonical = useCanonicalAthleteSettings(PROFILE_DEFAULTS, weightUnit);
 
   const [enableVirtualPower, setEnableVirtualPower] = useState<boolean>(() => {
     const saved = localStorage.getItem('veloanalytics_virtual_power');
@@ -244,12 +226,6 @@ export function useSharedSettings() {
 
   const activeBike = equipment.find(e => e.id === activeBikeId) || equipment.find(e => e.isDefault) || equipment[0];
 
-  const [maxHR, setMaxHR] = useState(() => {
-    const saved = localStorage.getItem('veloanalytics_max_hr');
-    const parsed = saved ? parseInt(saved) : 190;
-    return isNaN(parsed) || parsed <= 0 ? 190 : parsed;
-  });
-
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('veloanalytics_theme');
     if (saved === 'light' || saved === 'dark') return saved;
@@ -258,28 +234,13 @@ export function useSharedSettings() {
 
   const [smoothingWindow, setSmoothingWindow] = useState<number>(() => {
     const saved = localStorage.getItem('veloanalytics_smoothing');
-    return saved ? parseInt(saved) : 1;
+    const value = Number(saved);
+    return Number.isInteger(value) && value >= 1 && value <= 60 ? value : 1;
   });
 
-  const [cpMode, setCpMode] = useState<'manual' | 'estimated'>(() => {
-    const saved = localStorage.getItem('veloanalytics_cp_mode');
-    return (saved === 'manual' || saved === 'estimated') ? saved : 'estimated';
-  });
-
-  const [powerZoneDefinitions, setPowerZoneDefinitions] = useState<ZoneDefinition[]>(() => {
-    const saved = localStorage.getItem('veloanalytics_power_zones');
-    return saved ? JSON.parse(saved) : DEFAULT_POWER_ZONES;
-  });
-
-  const [hrZoneDefinitions, setHrZoneDefinitions] = useState<ZoneDefinition[]>(() => {
-    const saved = localStorage.getItem('veloanalytics_hr_zones');
-    try {
-      const parsed = saved ? JSON.parse(saved) : null;
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch (e) {
-      console.error('Failed to parse HR zones:', e);
-    }
-    return DEFAULT_HR_ZONES;
+  const [metricSmoothingWindow, setMetricSmoothingWindow] = useState<number>(() => {
+    const value = Number(localStorage.getItem('veloanalytics_metric_smoothing'));
+    return [1, 3, 10, 30, 60].includes(value) ? value : 1;
   });
 
   const [sleepHistory, setSleepHistory] = useState<SleepMetric[]>(() => {
@@ -324,18 +285,6 @@ export function useSharedSettings() {
     }
   });
 
-  const [multisportThresholds, setMultisportThresholds] = useState<MultisportThresholds>(() => {
-    const saved = localStorage.getItem('veloanalytics_multisport_thresholds');
-    try {
-      const parsed = saved ? JSON.parse(saved) : null;
-      return parsed && typeof parsed === 'object'
-        ? { ...DEFAULT_MULTISPORT_THRESHOLDS, ...parsed }
-        : DEFAULT_MULTISPORT_THRESHOLDS;
-    } catch {
-      return DEFAULT_MULTISPORT_THRESHOLDS;
-    }
-  });
-
   const [strengthTemplates, setStrengthTemplates] = useState<StrengthTemplate[]>(() => {
     const saved = localStorage.getItem('veloanalytics_strength_templates');
     try {
@@ -353,28 +302,21 @@ export function useSharedSettings() {
   const buildConfigPayload = () => ({
     application: 'VeloAnalytics',
     version: '2.0.1',
-    schemaVersion: 1,
+    schemaVersion: 2,
+    athleteProfile: canonical.requireCurrentProfile(),
     exportedAt: new Date().toISOString(),
-    cp,
     autoUpdateCP,
-    manualCP,
-    manualWPrime,
-    userWeight,
     weightUnit,
     enableVirtualPower,
     equipment,
     activeBikeId,
-    maxHR,
     theme,
     smoothingWindow,
-    cpMode,
-    powerZoneDefinitions,
-    hrZoneDefinitions,
+    metricSmoothingWindow,
     aiSettings,
     sleepHistory,
     hrvHistory,
     pmcIncludedSports,
-    multisportThresholds,
     strengthTemplates,
     garminApiKey: getGarminApiKey(),
     garminSettings: getGarminSettings()
@@ -598,80 +540,35 @@ export function useSharedSettings() {
    */
   const importSettings = (json: string) => {
     try {
-      const config = JSON.parse(json);
-      
-      if (config.cp !== undefined) setCP(config.cp);
-      if (config.autoUpdateCP !== undefined) setAutoUpdateCP(config.autoUpdateCP);
-      if (config.manualCP !== undefined) setManualCP(config.manualCP);
-      if (config.manualWPrime !== undefined) setManualWPrime(config.manualWPrime);
-      if (config.userWeight !== undefined) setUserWeight(config.userWeight);
-      if (config.weightUnit !== undefined) setWeightUnit(config.weightUnit);
-      if (config.enableVirtualPower !== undefined) setEnableVirtualPower(config.enableVirtualPower);
-      if (config.equipment !== undefined) setEquipment(config.equipment);
-      if (config.activeBikeId !== undefined) setActiveBikeId(config.activeBikeId);
-      if (config.maxHR !== undefined) setMaxHR(config.maxHR);
-      if (config.theme !== undefined) setTheme(config.theme);
-      if (config.smoothingWindow !== undefined) setSmoothingWindow(config.smoothingWindow);
-      if (config.cpMode !== undefined) setCpMode(config.cpMode);
-      if (config.powerZoneDefinitions !== undefined) setPowerZoneDefinitions(config.powerZoneDefinitions);
-      if (config.hrZoneDefinitions !== undefined) setHrZoneDefinitions(config.hrZoneDefinitions);
-      if (config.aiSettings !== undefined) setAiSettings(normalizeAiSettings(config.aiSettings));
-      if (config.sleepHistory !== undefined) setSleepHistory(config.sleepHistory);
-      if (config.hrvHistory !== undefined) setHrvHistory(config.hrvHistory);
-      if (config.pmcIncludedSports !== undefined) setPmcIncludedSports({ ...DEFAULT_PMC_INCLUDED_SPORTS, ...config.pmcIncludedSports });
-      if (config.multisportThresholds !== undefined) setMultisportThresholds({ ...DEFAULT_MULTISPORT_THRESHOLDS, ...config.multisportThresholds });
-      if (config.strengthTemplates !== undefined) setStrengthTemplates(config.strengthTemplates);
-      
-      // Restore Garmin Connect API Key and sync preferences
-      if (config.garminApiKey !== undefined) {
-        setGarminApiKey(config.garminApiKey);
-      }
-      if (config.garminSettings !== undefined) {
-        saveGarminSettings(config.garminSettings);
-      }
-      
-      // Full data restoration (if provided in Full Vault Archive)
-      if (config.history) localStorage.setItem('veloanalytics_history', JSON.stringify(config.history));
-      if (config.metrics) localStorage.setItem('veloanalytics_metrics_snapshots', JSON.stringify(config.metrics));
-      
-      // Reload page to ensure all hooks/states across the app pick up the new localStorage contents
-      window.location.reload();
-      return true;
-    } catch (e) {
-      console.error('Import failed:', e);
+      const entries = planCanonicalConfigRestore(
+        JSON.parse(json), canonical.requireCurrentProfile(), PROFILE_DEFAULTS, weightUnit,
+        { ...getGarminSettings() }, getGarminApiKey(),
+        normalizeAiSettings, DEFAULT_PMC_INCLUDED_SPORTS,
+      );
+      persistConfigRestore(localStorage, entries);
+    } catch {
+      // Imported content can include secrets. Do not print it or parser errors.
+      console.error('Configuration restore failed. Reload was not initiated; verify local settings.');
       return false;
     }
+
+    // All touched localStorage values have been synchronously read back.
+    window.location.reload();
+    return true;
   };
 
   // Sync to localStorage
-  useEffect(() => { localStorage.setItem('veloanalytics_cp', cp.toString()); }, [cp]);
   useEffect(() => { localStorage.setItem('veloanalytics_autoupdate_cp', autoUpdateCP.toString()); }, [autoUpdateCP]);
-  useEffect(() => {
-    if (manualCP !== null) localStorage.setItem('veloanalytics_manual_cp', manualCP.toString());
-    else localStorage.removeItem('veloanalytics_manual_cp');
-  }, [manualCP]);
-  useEffect(() => {
-    if (manualWPrime !== null) localStorage.setItem('veloanalytics_manual_wprime', manualWPrime.toString());
-    else localStorage.removeItem('veloanalytics_manual_wprime');
-  }, [manualWPrime]);
-  useEffect(() => {
-    if (userWeight !== null) localStorage.setItem('veloanalytics_user_weight', userWeight.toString());
-    else localStorage.removeItem('veloanalytics_user_weight');
-  }, [userWeight]);
   useEffect(() => { localStorage.setItem('veloanalytics_weight_unit', weightUnit); }, [weightUnit]);
   useEffect(() => { localStorage.setItem('veloanalytics_virtual_power', enableVirtualPower.toString()); }, [enableVirtualPower]);
   useEffect(() => { localStorage.setItem('veloanalytics_equipment', JSON.stringify(equipment)); }, [equipment]);
   useEffect(() => { localStorage.setItem('veloanalytics_active_bike_id', activeBikeId); }, [activeBikeId]);
-  useEffect(() => { localStorage.setItem('veloanalytics_max_hr', maxHR.toString()); }, [maxHR]);
   useEffect(() => { localStorage.setItem('veloanalytics_smoothing', smoothingWindow.toString()); }, [smoothingWindow]);
-  useEffect(() => { localStorage.setItem('veloanalytics_cp_mode', cpMode); }, [cpMode]);
-  useEffect(() => { localStorage.setItem('veloanalytics_power_zones', JSON.stringify(powerZoneDefinitions)); }, [powerZoneDefinitions]);
-  useEffect(() => { localStorage.setItem('veloanalytics_hr_zones', JSON.stringify(hrZoneDefinitions)); }, [hrZoneDefinitions]);
+  useEffect(() => { localStorage.setItem('veloanalytics_metric_smoothing', metricSmoothingWindow.toString()); }, [metricSmoothingWindow]);
   useEffect(() => { localStorage.setItem('veloanalytics_ai_settings', JSON.stringify(aiSettings)); }, [aiSettings]);
   useEffect(() => { localStorage.setItem('veloanalytics_sleep_history', JSON.stringify(sleepHistory)); }, [sleepHistory]);
   useEffect(() => { localStorage.setItem('veloanalytics_hrv_history', JSON.stringify(hrvHistory)); }, [hrvHistory]);
   useEffect(() => { localStorage.setItem('veloanalytics_pmc_included_sports', JSON.stringify(pmcIncludedSports)); }, [pmcIncludedSports]);
-  useEffect(() => { localStorage.setItem('veloanalytics_multisport_thresholds', JSON.stringify(multisportThresholds)); }, [multisportThresholds]);
   useEffect(() => { localStorage.setItem('veloanalytics_strength_templates', JSON.stringify(strengthTemplates)); }, [strengthTemplates]);
   
   useEffect(() => {
@@ -730,11 +627,8 @@ export function useSharedSettings() {
   const surfaceType = activeBike?.surfaceType || 'road';
 
   return {
-    cp, setCP,
+    ...canonical,
     autoUpdateCP, setAutoUpdateCP,
-    manualCP, setManualCP,
-    manualWPrime, setManualWPrime,
-    userWeight, setUserWeight,
     weightUnit, setWeightUnit,
     equipment, setEquipment, addBike, updateBike, removeBike,
     activeBikeId, setActiveBikeId,
@@ -743,16 +637,12 @@ export function useSharedSettings() {
     ridingPosition, // compatibility
     surfaceType, // compatibility
     enableVirtualPower, setEnableVirtualPower,
-    maxHR, setMaxHR,
     theme, setTheme, toggleTheme,
     smoothingWindow, setSmoothingWindow,
-    cpMode, setCpMode,
-    powerZoneDefinitions, setPowerZoneDefinitions,
-    hrZoneDefinitions, setHrZoneDefinitions,
+    metricSmoothingWindow, setMetricSmoothingWindow,
     sleepHistory, setSleepHistory,
     hrvHistory, setHrvHistory,
     pmcIncludedSports, setPmcIncludedSports,
-    multisportThresholds, setMultisportThresholds,
     strengthTemplates, setStrengthTemplates,
     aiSettings, updateAiSettings,
     exportSettings, exportFitArchiveZip, exportFullArchive, importSettings

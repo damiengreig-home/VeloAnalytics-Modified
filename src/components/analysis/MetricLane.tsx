@@ -12,7 +12,7 @@ import {
   ReferenceArea 
 } from 'recharts';
 import { cn } from '../../lib/utils';
-import { getZonesFromDefinitions, DEFAULT_FALLBACK_CP } from '../../services/metrics';
+import { getZonesFromDefinitions } from '../../services/metrics';
 import { formatPace } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
@@ -36,6 +36,7 @@ interface MetricLaneProps {
   powerZoneDefinitions?: any;
   hrZoneDefinitions?: any;
   maxHR?: number;
+  cpLineLabel?: string;
   showCP?: boolean;
   showECP?: boolean;
 }
@@ -57,6 +58,7 @@ export const MetricLane = React.memo(({
   powerZoneDefinitions,
   hrZoneDefinitions,
   maxHR,
+  cpLineLabel = 'Reference CP',
   showCP = true,
   showECP = true
 }: MetricLaneProps) => {
@@ -483,20 +485,20 @@ export const MetricLane = React.memo(({
               {/* CP Reference Lines for Power lane */}
               {metric === 'power' && (
                 <>
-                  {showECP && (estimatedCp || DEFAULT_FALLBACK_CP) && (
+                  {showECP && typeof estimatedCp === 'number' && estimatedCp > 0 && (
                     <ReferenceLineAny 
                       yAxisId="power" 
-                      y={estimatedCp || DEFAULT_FALLBACK_CP} 
+                      y={estimatedCp} label="Activity estimate" 
                       stroke="var(--app-muted)" 
                       strokeDasharray="4 4" 
                       strokeOpacity={0.5}
                       strokeWidth={1.5}
                     />
                   )}
-                  {showCP && (
+                  {showCP && typeof cp === 'number' && cp > 0 && (
                     <ReferenceLineAny 
                       yAxisId="power" 
-                      y={(manualCP && manualCP > 0) ? manualCP : (estimatedCp || DEFAULT_FALLBACK_CP)} 
+                      y={cp} label={cpLineLabel} 
                       stroke="var(--app-muted)" 
                       strokeDasharray="4 4" 
                       strokeOpacity={0.5}

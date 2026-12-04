@@ -1,3 +1,4 @@
+import { unknownActivityStart } from '../lib/activityStartEvidence';
 import { useState, useRef, useEffect, useCallback } from 'react';
 // @ts-ignore - Vite specific import for worker bundling
 import FitParserWorker from '../workers/fitParser.worker?worker';
@@ -298,31 +299,16 @@ export const useFileUploader = (
       ? batchWorkers.batchCalculateWPrimeBalance
       : workerCalculateWPrimeBalance;
 
-    const latestRestingHR =
-      Array.isArray(settings.sleepHistory) && settings.sleepHistory.length > 0
-        ? [...settings.sleepHistory]
-            .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))
-            .find((s: any) => s.restingHeartRate > 30)?.restingHeartRate
-        : undefined;
-
     const fileMeta = sourceFile as any;
+    const sourceStart = fileMeta?.profileStartEvidence;
+    const profileStartEvidence = sourceStart && sourceStart.basis !== 'unknown' ? sourceStart : sportMeta?.profileStartEvidence ?? unknownActivityStart();
     const ctx: ProcessingContext = {
-      cp: settings.cp,
-      maxHR: settings.maxHR,
-      restingHR: latestRestingHR ?? settings.multisportThresholds?.restingHR ?? 55,
-      thresholdRunPaceSecPerKm: settings.multisportThresholds?.thresholdRunPaceSecPerKm,
-      criticalSwimSpeedSecPer100m: settings.multisportThresholds?.criticalSwimSpeedSecPer100m,
-      manualCP: settings.manualCP,
-      manualWPrime: settings.manualWPrime,
-      cpMode: settings.cpMode,
-      userWeight: settings.userWeight,
-      weightUnit: settings.weightUnit,
+      ...settings.resolveActivitySettings(profileStartEvidence),
+      profileStartEvidence,
       bikeWeight: settings.bikeWeight,
       enableVirtualPower: settings.enableVirtualPower,
       ridingPosition: settings.ridingPosition,
       surfaceType: settings.surfaceType,
-      powerZoneDefinitions: settings.powerZoneDefinitions,
-      hrZoneDefinitions: settings.hrZoneDefinitions,
       sportCategory: fileMeta?.garminSportCategory || sportMeta?.sportCategory,
       subSport: fileMeta?.garminSubSport || sportMeta?.subSport,
       source: fileMeta?.garminActivityId ? 'garmin' : 'fit',
@@ -435,7 +421,9 @@ export const useFileUploader = (
         if (isCsv) {
           const text = await readFileAsText(file);
           if (!isBatch) setUploadQueue(prev => prev.map(item => item.id === id ? { ...item, progress: 40 } : item));
-          points = parseCyclingCsv(text);
+          points = parseCyclingCsv(text, new Date(), evidence => {
+            sportMeta = { profileStartEvidence: evidence };
+          });
           if (points.length === 0) {
             throw new Error("No valid data records found in .csv file.");
           }
@@ -474,7 +462,7 @@ export const useFileUploader = (
           setSummary(summary);
           setData(points);
           setCpWPrime(cpWPrimeResult);
-          setEstimatedCp(cpWPrimeResult?.cp ? Math.round(cpWPrimeResult.cp) : null);
+          setEstimatedCp(summary.powerModel?.estimated.cp ?? null);
           setIsEditingName(false);
           setEditedName('');
           setOriginalFile(file);

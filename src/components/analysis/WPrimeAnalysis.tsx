@@ -5,39 +5,34 @@ import { SectionHeader, ExportAction } from '../ui/SectionHeader';
 import { MetricLane } from './MetricLane';
 import { cn } from '../../lib/utils';
 import { CyclingDataPoint } from '../../types';
+import type { PowerModelEvidence } from '../../lib/powerModelEvidence';
 import { exportComponentAsImage } from '../../lib/chartExport';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
 interface WPrimeAnalysisProps {
   isWPrimeExpanded: boolean;
   setIsWPrimeExpanded: (expanded: boolean) => void;
-  cpWPrime: { cp: number; wPrime: number } | null;
-  manualCP: number | null;
-  manualWPrime: number | null;
+  powerModel?: PowerModelEvidence;
   smoothedData: CyclingDataPoint[];
   activePoint: number | null;
   setActivePoint: (index: number | null) => void;
   isPointLocked: boolean;
   setIsPointLocked: (locked: boolean) => void;
-  cp: number;
   cpMode: 'manual' | 'estimated';
-  setCpMode: (mode: 'manual' | 'estimated') => void;
+  onEditProfile: () => void;
 }
 
 export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
   isWPrimeExpanded,
   setIsWPrimeExpanded,
-  cpWPrime,
-  manualCP,
-  manualWPrime,
+  powerModel,
   smoothedData,
   activePoint,
   setActivePoint,
   isPointLocked,
   setIsPointLocked,
-  cp,
   cpMode,
-  setCpMode
+  onEditProfile
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartAreaRef = useRef<HTMLDivElement>(null);
@@ -116,11 +111,10 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
                   isLast={false}
                   syncId="activityAnalysis"
                   height={160}
-                  estimatedCp={cpWPrime?.cp}
-                  cp={cp}
-                  manualCP={manualCP}
-                  showCP={cpMode === 'manual'}
-                  showECP={cpMode === 'estimated'}
+                  cp={powerModel?.applied.cp}
+                  cpLineLabel="Applied CP"
+                  showCP={!!powerModel}
+                  showECP={false}
                 />
                 {/* W' Balance Lane */}
                 <MetricLane 
@@ -153,30 +147,8 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
 
               <div className="flex items-center justify-center gap-3 py-3 border-t border-app-border/30 bg-app-card/10 export-ignore">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">Analysis Mode</span>
-                <div className="flex bg-app-bg/50 p-1 rounded-full border border-app-border">
-                  <button 
-                    onClick={() => setCpMode('manual')}
-                    className={cn(
-                      "px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all",
-                      cpMode === 'manual' 
-                        ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                        : "text-app-muted hover:text-app-text"
-                    )}
-                  >
-                    Active CP
-                  </button>
-                  <button 
-                    onClick={() => setCpMode('estimated')}
-                    className={cn(
-                      "px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all",
-                      cpMode === 'estimated' 
-                        ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                        : "text-app-muted hover:text-app-text"
-                    )}
-                  >
-                    Estimated CP
-                  </button>
-                </div>
+                <span className="text-xs font-bold">{cpMode === 'manual' ? 'Manual' : 'Estimated'}</span>
+                <button type="button" onClick={onEditProfile} className="rounded-full border border-app-border px-3 py-2 text-xs font-bold">Manage profile</button>
               </div>
 
               {/* CP & W' Analysis */}
@@ -191,25 +163,27 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] tracking-widest text-app-muted/60 font-medium uppercase">
-                      {cpMode === 'estimated' ? 'Estimated CP' : 'Active CP'}
+                      Applied CP
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="text-3xl font-light tracking-tighter text-app-text">
-                        {Math.round(cpMode === 'estimated' ? (cpWPrime?.cp || 0) : (manualCP ?? cpWPrime?.cp ?? 0))}
+                        {powerModel ? Math.round(powerModel.applied.cp) : 'Unknown'}
                       </span>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">W</span>
                     </div>
+                    <span className="text-xs text-app-muted">{powerModel?.applied.cpSource.replaceAll("_", " ") ?? "Unavailable"}</span>
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] tracking-widest text-app-muted/60 font-medium uppercase">
-                      {cpMode === 'estimated' ? "Estimated W'" : "Active W'"}
+                      Applied W'
                     </span>
                     <div className="flex items-baseline gap-2">
                       <span className="text-3xl font-light tracking-tighter text-app-text">
-                        {Math.round((cpMode === 'estimated' ? (cpWPrime?.wPrime || 0) : (manualWPrime ?? cpWPrime?.wPrime ?? 0)) / 1000)}
+                        {powerModel ? (powerModel.applied.wPrime / 1000).toFixed(2) : 'Unknown'}
                       </span>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">KJ</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">kJ</span>
                     </div>
+                    <span className="text-xs text-app-muted">{powerModel?.applied.wPrimeSource.replaceAll("_", " ") ?? "Unavailable"}</span>
                   </div>
                 </div>
               </div>

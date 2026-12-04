@@ -62,3 +62,60 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Corrected the equipment selector regression's JSX extraction after a false-negative owner-local result (24/25). Application source unchanged; executable qualification remains outstanding.
 
 - Recorded final owner-local 25/25 regression, lint, build and preservation PASS and completed targeted browser confirmation. Scoped web qualification complete; owner package acceptance and merge pending.
+
+### VA-ATH-004 effective-dated athlete configurations and summary
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Reconciled VA-UI-003 owner acceptance and integration; recorded VA-ATH-004 D1–D8 owner authority.
+- Added isolated typed temporal profile validation, effective-date resolution, explicit fallback provenance, record revision checks, input-key comparison and synthetic behavioural tests. Application integration and qualified execution remain outstanding.
+
+- Added standalone legacy profile migration, single-key persistence and versioned profile-bundle validation with synthetic tests; no application wiring or existing settings changes. First resolver increment passed seven isolated behavioural tests on a non-qualified agent runtime.
+
+- Replaced setter-before-reload v1 settings restore with validated, synchronous and verified persistence plus compensating rollback; retained legacy zone and metric snapshot shapes. Version-2 restore and full qualification remain outstanding.
+- Added source-attributable activity-start metadata through FIT, CSV, Garmin, manual logging and history; ambiguous/synthetic display timestamps cannot establish an effective date. No change to existing calculation inputs, source telemetry timestamps or activity identity. Added synthetic regression definitions; executable qualification pending.
+
+- Integrated canonical athlete settings and dated Athlete editor, v2 archive export/restore and v1 undated fallback merge; retained legacy source keys and explicitly attributed compatibility mappings.
+- Applied activity-specific profile snapshots, estimate/manual/default W' receipts, targeted historical refresh and stale-result withholding; retained original files and activity identity. Reconciled chart/reference labels, history scope, startup/persistence failures and Help; added boundary, archive and refresh regression definitions. Exact-revision executable qualification and owner acceptance remain outstanding.
+
+- Recorded 65/65 owner-local regression passes and corrected two TypeScript narrowing defects identified by lint. Corrected candidate qualification remains outstanding.
+
+- Applied owner-requested Athlete parameter and current-zone tables, contextual dated zone editing and UI-only removal of run pace and swim speed thresholds; preserved multisport data and calculations. Added focused source regression coverage.
+
+- Implemented owner-requested linked lower zone boundary editing, read-only upper thresholds, contiguous zone insertion/removal and actionable record validation messages beside Save. Added four behavioural regression cases; qualification outstanding.
+
+- Separated Configuration history into its own initially collapsed Athlete panel with global expansion integration and shared exact-record editing. Recorded owner zone adjacency acceptance and outstanding qualification gates.
+
+- Replaced configuration history cards with separately sorted Parameter History and Zone History tables, retaining exact-record editing and effective intervals. Recorded owner confirmation of panel controls and zone persistence.
+
+- Added explicit atomic Type 2 effective version transitions for athlete parameters and complete zone sets, distinct from same-interval corrections. History preserves superseded effective values and date boundaries; added transition and UI contract regressions.
+
+- Distinguished stable per-kind SCD business versions from technical write revisions, retained version on correction/closure and allocated new versions only for new intervals. Updated tables and regression definitions for legacy storage, zone sets and calculation receipt compatibility.
+
+- Enforced owner-directed SCD operation by originating section: history correction only, Athlete configuration and current zones new effective version only. Removed operation selector; same-day version creation fails without replacing the original record. Added focused behavioural tests and save guards.
+
+- Accepted same-day new effective versions, retaining empty superseded intervals without resolving them for activities; tightened overlap validation and history tie ordering. Refined Athlete Edit labels, separate training zone tables and undated baseline history rows. Added tests for same-day versions, cache identity, persistence and table layout.
+
+- Refined configuration history into parameter, power and HR tables with trailing Edit actions on every row, explicit baseline dates/version 0 and editable canonical baseline fallbacks. Added correction, invalidation and archive regression definitions.
+
+- Derived continuous athlete/zone version boundaries, baseline end dates and final open intervals; added confirmed dated version deletion, predecessor/baseline reconciliation and persistent version allocation high-water marks. Simplified configuration history headings and displayed version 0 for fallback inputs. Added regression coverage.
+
+- Resequenced retained parameter versions following deletion and introduced independent numbered-zone histories with schema-2 profile migration, date-specific composition, selected correction/deletion, derived shared upper boundaries and independent version numbering. Added migration, persistence, projection and receipt regression definitions; recorded owner acceptance and revised V30 requirement.
+
+- Corrected V34: version creation compares complete effective zone ranges, producing separate dated records for both sides of an edited shared threshold. Added one-time migration of missing adjoining range histories and updated regression cases; preserved accepted independent deletion and resequencing semantics.
+
+- Enforced date/range consistency for zone-history mutations across effective transitions. Corrected uniquely linked neighbouring dates and compatible upper boundaries without allocating business versions; reject incompatible edits/deletions and preserve existing unaffected history. Recorded V34 acceptance and historical consistency defect.
+
+- Owner-authorised simplification: global power and HR zone ranges, independent zone editor, unbounded terminal HR zone, physiological Parameter History only, schema-3 migration with archived legacy zone history and current-policy receipt invalidation. Removed obsolete dated-zone mutation code and adapted regression definitions.
+
+- Added explicit terminal-range classification and historical global-zone refresh regression definitions; focused migration and receipt tests 7/7 pass in agent scratch qualification. Full application and owner-local acceptance pending.
+
+- Corrected native Node TypeScript import resolution in the analytical consumer dependency chain after owner-local 117 passing cases and one module-load failure; full consumer tests and build qualification pending.
+- Simplified Athlete Configuration to today's local effective parameters; removed inspection and timezone input controls without changing historical version editing or existing activity attribution.
+- Relocated explicit fallback activity timezone to general Settings; current Athlete parameters remain based on today's device-local date, with source-attributed activity resolution unchanged.
+- Replaced fallback activity timezone free text with a runtime IANA picklist, explicit UTC and unset, preserving valid saved aliases.
+- Renamed timezone control Local Timezone and consolidated its persistence into Save Settings.
+- Moved global zone configuration into Settings > Zones and retained equipment management solely in Settings > Equipment; Athlete retains physiological parameters, history and summary.
+- Consolidated power and HR zone editing into one Settings save, added guarded bulk recalculation for stale activity caches, and defined VA-UI-024 follow-on navigation scope.
+- Simplified zone tables to three aligned columns and orange group-level edit toggles; ordered Athlete Summary before configuration and history.
+- Converted zone editors to tables and separated persisted Metric Analysis smoothing from general chart smoothing (1–60); retained existing smoothing algorithm.

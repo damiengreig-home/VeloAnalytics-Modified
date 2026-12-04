@@ -1,3 +1,5 @@
+import { fitActivityStart } from './activityStartEvidence';
+import type { ActivityStartEvidence } from './activityStartEvidence';
 import {
   CyclingDataPoint,
   SportCategory,
@@ -15,6 +17,7 @@ import {
 } from '../services/sportUtils';
 
 export interface FitSportMeta {
+  profileStartEvidence?: ActivityStartEvidence;
   sportCategory?: SportCategory;
   subSport?: string;
   sessionCalories?: number;
@@ -442,6 +445,7 @@ export function normalizeFitData(
   }
 
   const sportMeta: FitSportMeta = {
+    profileStartEvidence: fitActivityStart(session?.start_time, fitData?.records?.[0]?.timestamp),
     sportCategory,
     subSport,
     sessionCalories: typeof session?.total_calories === 'number' && session.total_calories > 0 ? session.total_calories : undefined,

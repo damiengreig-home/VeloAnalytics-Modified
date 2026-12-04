@@ -14,7 +14,8 @@ Alternatives: minimal conditional rendering would retain App.tsx coupling; full 
 
 | Page | Modules and behaviour |
 | --- | --- |
-| Athlete | Effective-dated physiological configuration, power/HR/cadence zones, equipment references and activity summary |
+| Athlete | Effective-dated physiological configuration, parameter history and activity summary |
+| Settings | Application configuration, global power/HR zone editor (cadence zones remain planned), equipment management and local timezone |
 | Activity | Overview; Metric Analysis; Cycling Dynamics Timeline; Cycling Dynamics; Map; Details; W' Balance; Power Curve; Training Zones; Lap Breakdown |
 | Activity History | Period-scoped Activity Overview, Power Curve, Training Zones, PMC, Training Load Summary, Volume Trends and selectable Activity History catalogue |
 
@@ -33,7 +34,7 @@ Remove Siri, Intelligence (including settings and drawer), Sleep Trends, Recover
 | Telemetry availability | Per metric measured count, coverage, provenance and unavailable reason; zero valid; no blanket activity exclusion |
 | Chart composition | Accept selected series, axis assignments, shared domain and cursor; preserve compatible units, labels and colours |
 | Duration curve | Compute exact qualifying contiguous duration statistic with coverage and source interval; use timestamps or verified 1-second grain; cache by activity/version/metric/policy |
-| Zone analysis | Resolve dated zone definitions, calculate seconds by zone and timeline; keep unknown separate from valid zero |
+| Zone analysis | Apply global power/HR percentage policy to each activity's effective physiological thresholds; planned duration/timeline and cadence work keeps unknown separate from valid zero |
 | History aggregation | Resolve date interval and bucket grain; aggregate eligible activities; compare matching previous period |
 | PMC | Compute full-history load state before filtering display; optional labelled descriptive trend, not a forecast |
 
@@ -49,7 +50,7 @@ PCO and rider position each have independent persisted visibility settings: Auto
 
 Power Curve defaults to power; add metric selector for eligible continuous measures (power, HR, cadence, speed initially proposed). Compute best mean over integer-second durations, not interpolation of existing curve points. Bound to valid contiguous duration, do not span activities or pauses; define coverage and missing policy explicitly before implementation, preserving legitimate zero. Historical curve is the maximum qualifying per-activity result per duration; retain winning source interval. No maximum/minimum interpretation for categorical or non-comparable data. Dense exact calculation may be quadratic; profile worker execution, cancellation, cache invalidation and memory for long rides before selecting optimisation or maximum duration. Do not present approximation as exact.
 
-Training Zones retain distribution and add time-axis zone bands for power, HR and cadence. Cadence thresholds are configurable, not assumed physiological equivalents to power zones. Show unknown coverage and effective profile version. History zone times sum each activity using its own effective definitions; when incompatible versions are mixed, label or split rather than silently conflate.
+Training Zones retain distribution and add time-axis zone bands for power, HR and cadence. Cadence thresholds are configurable, not assumed physiological equivalents to power zones. Show unknown coverage and effective profile version. Under the accepted VA-ATH-004 schema-3 policy, historical power/HR classifications use the current global percentage ranges and each activity's effective physiological thresholds. Changing global ranges invalidates affected receipts. Future historical zone duration aggregation must reconcile qualified results; cadence and exact duration semantics remain proposed.
 
 ---
 

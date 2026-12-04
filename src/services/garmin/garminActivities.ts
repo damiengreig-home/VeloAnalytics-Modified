@@ -1,3 +1,4 @@
+import { garminActivityStart } from '../../lib/activityStartEvidence';
 import { unzipSync } from 'fflate';
 import { garminGet, garminDownloadBinary, GarminApiError } from './garminClient';
 import { getGarminSettings, saveGarminSettings } from './garminAuth';
@@ -182,6 +183,7 @@ export function createFitFileFromGarmin(
     lastModified: Number.isFinite(timeMs) ? timeMs : Date.now()
   });
   (file as any).garminActivityId = activity.activityId;
+  (file as any).profileStartEvidence = garminActivityStart(activity.startTimeLocal, activity.startTimeGMT);
   (file as any).garminName = activity.activityName;
   (file as any).garminSportCategory = classified.sportCategory;
   (file as any).garminSubSport = classified.subSport;

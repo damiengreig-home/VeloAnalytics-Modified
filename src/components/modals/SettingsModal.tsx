@@ -7,6 +7,9 @@ import {
   Radio, Loader2, Database
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { activityTimeZoneOptions } from '../../lib/athleteProfile';
+import type { AthleteProfile } from '../../lib/athleteProfile';
+import { TrainingZoneConfiguration } from './TrainingZoneConfiguration';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
 import { 
@@ -33,19 +36,15 @@ import { GarminSettings } from '../../services/garmin/types';
 
 interface SettingsModalProps {
   showSettings: boolean;
+  onOpenAthlete: () => void;
+  athleteProfile: AthleteProfile;
+  powerZones: ZoneDefinition[];
+  hrZones: ZoneDefinition[];
+  onSaveProfileSettingsDraft: (opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[], timezone: string) => void;
+  fallbackActivityTimeZone: string | null;
   setShowSettings: (show: boolean) => void;
-  cp: number;
-  setCP: (cp: number) => void;
   autoUpdateCP: boolean;
   setAutoUpdateCP: (auto: boolean) => void;
-  maxHR: number;
-  setMaxHR: (hr: number) => void;
-  manualCP: number | null;
-  setManualCP: (cp: number | null) => void;
-  manualWPrime: number | null;
-  setManualWPrime: (w: number | null) => void;
-  userWeight: number | null;
-  setUserWeight: (w: number | null) => void;
   weightUnit: 'kg' | 'lbs';
   setWeightUnit: (u: 'kg' | 'lbs') => void;
   
@@ -59,11 +58,6 @@ interface SettingsModalProps {
   
   enableVirtualPower: boolean;
   setEnableVirtualPower: (e: boolean) => void;
-  cpWPrime: any;
-  powerZoneDefinitions: ZoneDefinition[];
-  setPowerZoneDefinitions: (zones: ZoneDefinition[]) => void;
-  hrZoneDefinitions: ZoneDefinition[];
-  setHrZoneDefinitions: (zones: ZoneDefinition[]) => void;
   smoothingWindow: number;
   setSmoothingWindow: (n: number) => void;
   history: HistoricalActivity[];
@@ -86,27 +80,21 @@ interface SettingsModalProps {
   // Multisport & PMC Inclusion Props
   pmcIncludedSports?: PmcIncludedSports;
   setPmcIncludedSports?: React.Dispatch<React.SetStateAction<PmcIncludedSports>>;
-  multisportThresholds?: MultisportThresholds;
-  setMultisportThresholds?: React.Dispatch<React.SetStateAction<MultisportThresholds>>;
 }
 
 type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance';
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   showSettings,
+  onOpenAthlete,
+  athleteProfile,
+  powerZones,
+  hrZones,
+  onSaveProfileSettingsDraft,
+  fallbackActivityTimeZone,
   setShowSettings,
-  cp,
-  setCP,
   autoUpdateCP,
   setAutoUpdateCP,
-  maxHR,
-  setMaxHR,
-  manualCP,
-  setManualCP,
-  manualWPrime,
-  setManualWPrime,
-  userWeight,
-  setUserWeight,
   weightUnit,
   setWeightUnit,
   equipment,
@@ -117,11 +105,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   setActiveBikeId,
   enableVirtualPower,
   setEnableVirtualPower,
-  cpWPrime,
-  powerZoneDefinitions,
-  setPowerZoneDefinitions,
-  hrZoneDefinitions,
-  setHrZoneDefinitions,
   smoothingWindow,
   setSmoothingWindow,
   history,
@@ -138,10 +121,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab,
   pmcIncludedSports = DEFAULT_PMC_INCLUDED_SPORTS,
   setPmcIncludedSports,
-  multisportThresholds = DEFAULT_MULTISPORT_THRESHOLDS,
-  setMultisportThresholds
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'general');
+  const [activityTimeZoneDraft, setActivityTimeZoneDraft] = useState(fallbackActivityTimeZone ?? '');
+  const [openedProfile, setOpenedProfile] = useState(athleteProfile);
+  const [powerDraft, setPowerDraft] = useState(() => structuredClone(powerZones));
+  const [hrDraft, setHrDraft] = useState(() => structuredClone(hrZones));
+  const [profileSaveError, setProfileSaveError] = useState('');
+  const timeZoneOptions = React.useMemo(() => activityTimeZoneOptions(fallbackActivityTimeZone), [fallbackActivityTimeZone]);
+
+  useEffect(() => {
+    if (showSettings) {
+      setActivityTimeZoneDraft(fallbackActivityTimeZone ?? '');
+      setOpenedProfile(athleteProfile);
+      setPowerDraft(structuredClone(powerZones));
+      setHrDraft(structuredClone(hrZones));
+      setProfileSaveError('');
+    }
+    // Capture the edit baseline on open, not on each profile render.
+  }, [showSettings]);
+
+  function handleSaveSettings() {
+    try {
+      onSaveProfileSettingsDraft(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft);
+      setProfileSaveError('');
+      setShowSettings(false);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Configuration could not be saved.';
+      setProfileSaveError(message);
+      if (/^(Power zones|Heart rate zones):/.test(message)) setActiveTab('zones');
+      else setActiveTab('general');
+    }
+  }
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [isExportingZip, setIsExportingZip] = useState(false);
   const [zipExportNotice, setZipExportNotice] = useState<string | null>(null);
@@ -292,113 +303,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-8"
               >
-                {/* Thresholds */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                  <div className="space-y-2">
-                    <label htmlFor="settings-cp" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Critical Power (CP)</label>
-                    <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors">
-                      <Zap className="w-4 h-4 text-orange-500" />
-                      <input id="settings-cp" name="cp" 
-                        type="number" 
-                        value={cp || ''} 
-                        placeholder="250"
-                        onChange={(e) => setCP(parseInt(e.target.value) || 0)}
-                        className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                      />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">W</span>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1 ml-1">
-                      <button 
-                        onClick={() => setAutoUpdateCP(!autoUpdateCP)}
-                        className={cn(
-                          "w-8 h-4 rounded-full transition-all relative",
-                          autoUpdateCP ? "bg-orange-500" : "bg-app-border"
-                        )}
-                      >
-                        <div className={cn(
-                          "absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all",
-                          autoUpdateCP ? "left-4.5" : "left-0.5"
-                        )} />
-                      </button>
-                      <span className="text-[10px] text-app-muted font-bold uppercase tracking-wider">Auto-update CP</span>
-                    </div>
+                  <div className="sm:col-span-2 space-y-3">
+                    <p className="text-sm text-app-muted">Effective-dated physiological parameters are managed on the Athlete page. Training zones and equipment are managed in Settings.</p>
+                    <button type="button" onClick={onOpenAthlete} className="rounded-full border border-app-border px-4 py-2 font-bold text-orange-500">Manage athlete profile</button>
                   </div>
-
-                  <div className="space-y-2">
-                    <label htmlFor="settings-max-hr" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Max Heart Rate</label>
-                    <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-red-500/50 transition-colors">
-                      <Activity className="w-4 h-4 text-red-500" />
-                      <input id="settings-max-hr" name="maxHR" 
-                        type="number" 
-                        value={maxHR} 
-                        onChange={(e) => setMaxHR(parseInt(e.target.value) || 0)}
-                        className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                      />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">BPM</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label htmlFor="settings-manual-cp" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual CP Override</label>
-                    <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-orange-500/50 transition-colors opacity-80 focus-within:opacity-100">
-                      <Zap className="w-4 h-4 text-orange-500/50" />
-                      <input id="settings-manual-cp" name="manualCP" 
-                        type="number" 
-                        placeholder={cpWPrime?.cp ? Math.round(cpWPrime.cp || 0).toString() : "Estimated"}
-                        value={manualCP ?? ''} 
-                        onChange={(e) => setManualCP(e.target.value ? parseInt(e.target.value) : null)}
-                        className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                      />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">W</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label htmlFor="settings-manual-wprime" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Manual W' Override</label>
-                    <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full px-5 py-3 focus-within:border-purple-500/50 transition-colors opacity-80 focus-within:opacity-100">
-                      <Zap className="w-4 h-4 text-purple-500/50" />
-                      <input id="settings-manual-wprime" name="manualWPrime" 
-                        type="number" 
-                        placeholder={cpWPrime?.wPrime ? Math.round(cpWPrime.wPrime || 0).toString() : "Estimated"}
-                        value={manualWPrime ?? ''} 
-                        onChange={(e) => setManualWPrime(e.target.value ? parseInt(e.target.value) : null)}
-                        className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                      />
-                      <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">J</span>
-                    </div>
-                  </div>
-
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={autoUpdateCP} onChange={e => setAutoUpdateCP(e.target.checked)} />
+                    Auto-update CP preference (does not overwrite configured profile records)
+                  </label>
+                  <label className="text-sm">Weight display unit
+                    <select name="weightUnit" value={weightUnit} onChange={e => setWeightUnit(e.target.value === 'lbs' ? 'lbs' : 'kg')} className="ml-2 bg-app-bg border border-app-border rounded-lg p-2">
+                      <option value="kg">kg</option><option value="lbs">lbs</option>
+                    </select>
+                  </label>
                   <div className="space-y-2 sm:col-span-2">
-                    <label htmlFor="settings-weight" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Body Weight</label>
-                    <div className="flex items-center gap-3 bg-app-bg/50 border border-app-border rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-blue-500/50 transition-colors">
-                      <User className="w-4 h-4 text-blue-500" />
-                      <input id="settings-weight" name="userWeight" 
-                        type="number"
-                        step="0.1"
-                        placeholder="Weight"
-                        value={userWeight ?? ''} 
-                        onChange={(e) => setUserWeight(e.target.value ? parseFloat(e.target.value) : null)}
-                        className="bg-transparent w-full text-sm font-bold focus:outline-none"
-                      />
-                      <div className="flex bg-app-bg/50 p-1 rounded-full border border-app-border shrink-0">
-                        {(['kg', 'lbs'] as const).map((u) => (
-                          <button
-                            key={u}
-                            onClick={() => setWeightUnit(u)}
-                            className={cn(
-                              "px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest rounded-full transition-all",
-                              weightUnit === u 
-                                ? "bg-orange-500 text-black shadow-md shadow-orange-500/20" 
-                                : "text-app-muted hover:text-app-text"
-                            )}
-                          >
-                            {u}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                    <label htmlFor="fallback-activity-timezone" className="text-sm font-bold">Local Timezone</label>
+                    <select id="fallback-activity-timezone" name="fallbackActivityTimeZone"
+                      value={activityTimeZoneDraft}
+                      aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
+                      onChange={e => setActivityTimeZoneDraft(e.target.value)}
+                      className="w-full rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm">
+                      <option value="">Not configured</option>
+                      {timeZoneOptions.map(zone => <option key={zone} value={zone}>{zone}</option>)}
+                    </select>
+                    <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Select Not configured to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
+                    <p id="fallback-activity-timezone-status" className="text-xs text-app-muted">Saved timezone: {fallbackActivityTimeZone ?? 'Not configured'}</p>
+                    {typeof Intl.supportedValuesOf !== 'function' && <p role="status" className="text-xs text-app-muted">This runtime cannot enumerate IANA timezones. Only UTC and the existing saved timezone are available; update your browser or webview for the full list.</p>}
                   </div>
-
                   <div className="space-y-2 sm:col-span-2">
                     <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Virtual Power Physics</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-app-bg/30 border border-app-border rounded-3xl p-5">
@@ -430,104 +362,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <input id="settings-smoothing" name="smoothingWindow" 
                         type="range"
                         min="1"
-                        max="30"
+                        max="60"
                         value={smoothingWindow}
-                        onChange={(e) => setSmoothingWindow(parseInt(e.target.value))}
+                        onChange={(e) => setSmoothingWindow(Number(e.target.value))}
                         className="flex-1 accent-orange-500 h-1.5 bg-app-border rounded-full appearance-none cursor-pointer"
                       />
                       <span className="w-8 text-[10px] font-bold text-app-text text-right">{smoothingWindow}s</span>
                     </div>
+                    <p className="text-xs text-app-muted">General chart smoothing. Metric Analysis has its own independent smoothing controls.</p>
                   </div>
-
-                  {/* Multisport Thresholds */}
-                  {setMultisportThresholds && (
-                    <div className="space-y-3 sm:col-span-2 pt-2 border-t border-app-border">
-                      <div>
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Multisport Physiological Thresholds</label>
-                        <p className="text-[10px] text-app-muted ml-1 mt-0.5">Used for Banister HRR stress (HRSS), PaceLoad, and run/swim pace zones.</p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="space-y-1.5">
-                          <label htmlFor="settings-resting-hr" className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Resting HR</label>
-                          <div className="flex items-center gap-2 bg-app-bg/50 border border-app-border rounded-full px-4 py-2.5 focus-within:border-red-500/50 transition-colors">
-                            <input id="settings-resting-hr" name="restingHR"
-                              type="number"
-                              min={30}
-                              max={110}
-                              value={multisportThresholds.restingHR || ''}
-                              onChange={(e) => setMultisportThresholds(prev => ({ ...prev, restingHR: parseInt(e.target.value) || 55 }))}
-                              className="bg-transparent w-full text-sm font-bold tabular-nums focus:outline-none"
-                            />
-                            <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold">BPM</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Threshold Run Pace</label>
-                          <div className="flex items-center gap-1.5 bg-app-bg/50 border border-app-border rounded-full px-4 py-2.5 focus-within:border-cyan-500/50 transition-colors">
-                            <input
-                              type="number"
-                              min={2}
-                              max={15}
-                              value={Math.floor((multisportThresholds.thresholdRunPaceSecPerKm || 270) / 60)}
-                              onChange={(e) => {
-                                const mins = Math.max(2, Math.min(15, parseInt(e.target.value) || 0));
-                                const secs = (multisportThresholds.thresholdRunPaceSecPerKm || 270) % 60;
-                                setMultisportThresholds(prev => ({ ...prev, thresholdRunPaceSecPerKm: mins * 60 + secs }));
-                              }}
-                              className="bg-transparent w-10 text-sm font-bold text-center tabular-nums focus:outline-none"
-                            />
-                            <span className="text-app-muted font-bold">:</span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={59}
-                              value={String((multisportThresholds.thresholdRunPaceSecPerKm || 270) % 60).padStart(2, '0')}
-                              onChange={(e) => {
-                                const mins = Math.floor((multisportThresholds.thresholdRunPaceSecPerKm || 270) / 60);
-                                const secs = Math.max(0, Math.min(59, parseInt(e.target.value) || 0));
-                                setMultisportThresholds(prev => ({ ...prev, thresholdRunPaceSecPerKm: mins * 60 + secs }));
-                              }}
-                              className="bg-transparent w-10 text-sm font-bold text-center tabular-nums focus:outline-none"
-                            />
-                            <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-auto">MIN/KM</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Critical Swim Speed</label>
-                          <div className="flex items-center gap-1.5 bg-app-bg/50 border border-app-border rounded-full px-4 py-2.5 focus-within:border-sky-400/50 transition-colors">
-                            <input
-                              type="number"
-                              min={0}
-                              max={10}
-                              value={Math.floor((multisportThresholds.criticalSwimSpeedSecPer100m || 110) / 60)}
-                              onChange={(e) => {
-                                const mins = Math.max(0, Math.min(10, parseInt(e.target.value) || 0));
-                                const secs = (multisportThresholds.criticalSwimSpeedSecPer100m || 110) % 60;
-                                setMultisportThresholds(prev => ({ ...prev, criticalSwimSpeedSecPer100m: mins * 60 + secs }));
-                              }}
-                              className="bg-transparent w-10 text-sm font-bold text-center tabular-nums focus:outline-none"
-                            />
-                            <span className="text-app-muted font-bold">:</span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={59}
-                              value={String((multisportThresholds.criticalSwimSpeedSecPer100m || 110) % 60).padStart(2, '0')}
-                              onChange={(e) => {
-                                const mins = Math.floor((multisportThresholds.criticalSwimSpeedSecPer100m || 110) / 60);
-                                const secs = Math.max(0, Math.min(59, parseInt(e.target.value) || 0));
-                                setMultisportThresholds(prev => ({ ...prev, criticalSwimSpeedSecPer100m: mins * 60 + secs }));
-                              }}
-                              className="bg-transparent w-10 text-sm font-bold text-center tabular-nums focus:outline-none"
-                            />
-                            <span className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-auto">MIN/100M</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Per-Sport PMC Inclusion */}
                   {setPmcIncludedSports && (
@@ -647,105 +490,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-12"
               >
-                {/* Power Zones */}
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between border-b border-app-border pb-2 px-2">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-app-muted">Power Zones</h3>
-                    <span className="text-[9px] text-app-muted font-mono uppercase font-bold tracking-widest">Calculated Range</span>
-                  </div>
-                  <div className="space-y-3">
-                    {powerZoneDefinitions.map((z, i) => (
-                      <div key={z.name} className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl bg-app-card/30 border border-app-border/30 hover:border-app-border/60 transition-colors">
-                        <div className="flex items-center gap-4 flex-1">
-                          <div className="w-4 h-4 rounded-full shrink-0 shadow-sm" style={{ backgroundColor: z.color }} />
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-[10px] text-app-text font-bold uppercase tracking-wider">{z.name}</span>
-                            <span className="text-[9px] text-app-muted font-bold uppercase tracking-tighter opacity-60">Z{i + 1}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-4">
-                          <div className="flex items-center gap-2 bg-app-bg/50 p-1 rounded-full border border-app-border px-3 h-9">
-                            <input id={`settings-power-zone-${i}-min`} name={`settings-power-zone-${i}-min`} aria-label={`Power zone ${i+1} minimum percentage`} 
-                              type="number" 
-                              value={z.percentMin} 
-                              onChange={(e) => {
-                                const newZones = [...powerZoneDefinitions];
-                                newZones[i].percentMin = parseInt(e.target.value) || 0;
-                                setPowerZoneDefinitions(newZones);
-                              }}
-                              className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
-                            />
-                            <span className="text-app-muted font-bold text-[10px]">% —</span>
-                            <input id={`settings-power-zone-${i}-max`} name={`settings-power-zone-${i}-max`} aria-label={`Power zone ${i+1} maximum percentage`} 
-                              type="number" 
-                              value={z.percentMax} 
-                              onChange={(e) => {
-                                const newZones = [...powerZoneDefinitions];
-                                newZones[i].percentMax = parseInt(e.target.value) || 0;
-                                setPowerZoneDefinitions(newZones);
-                              }}
-                              className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
-                            />
-                            <span className="text-[10px] text-app-muted font-bold">%</span>
-                          </div>
-                          <div className="text-xs text-app-text w-24 text-right font-mono font-bold tracking-tight shrink-0">
-                            {Math.round((z.percentMin / 100) * (cp || 250))} – {z.percentMax >= 999 ? '∞' : Math.round((z.percentMax / 100) * (cp || 250))} <span className="text-[9px] uppercase">W</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* HR Zones */}
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between border-b border-app-border pb-2 px-2">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-app-muted">Heart Rate Zones</h3>
-                    <span className="text-[9px] text-app-muted font-mono uppercase font-bold tracking-widest">Calculated Range</span>
-                  </div>
-                  <div className="space-y-3">
-                    {hrZoneDefinitions.map((z, i) => (
-                      <div key={z.name} className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl bg-app-card/30 border border-app-border/30 hover:border-app-border/60 transition-colors">
-                        <div className="flex items-center gap-4 flex-1">
-                          <div className="w-4 h-4 rounded-full shrink-0 shadow-sm" style={{ backgroundColor: z.color }} />
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-[10px] text-app-text font-bold uppercase tracking-wider">{z.name}</span>
-                            <span className="text-[9px] text-app-muted font-bold uppercase tracking-tighter opacity-60">Z{i + 1}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-4">
-                          <div className="flex items-center gap-2 bg-app-bg/50 p-1 rounded-full border border-app-border px-3 h-9">
-                            <input id={`settings-hr-zone-${i}-min`} name={`settings-hr-zone-${i}-min`} aria-label={`Heart rate zone ${i+1} minimum percentage`} 
-                              type="number" 
-                              value={z.percentMin} 
-                              onChange={(e) => {
-                                const newZones = [...hrZoneDefinitions];
-                                newZones[i].percentMin = parseInt(e.target.value) || 0;
-                                setHrZoneDefinitions(newZones);
-                              }}
-                              className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
-                            />
-                            <span className="text-app-muted font-bold text-[10px]">% —</span>
-                            <input id={`settings-hr-zone-${i}-max`} name={`settings-hr-zone-${i}-max`} aria-label={`Heart rate zone ${i+1} maximum percentage`} 
-                              type="number" 
-                              value={z.percentMax} 
-                              onChange={(e) => {
-                                const newZones = [...hrZoneDefinitions];
-                                newZones[i].percentMax = parseInt(e.target.value) || 0;
-                                setHrZoneDefinitions(newZones);
-                              }}
-                              className="bg-transparent w-10 text-xs text-center font-bold focus:outline-none"
-                            />
-                            <span className="text-[10px] text-app-muted font-bold">%</span>
-                          </div>
-                          <div className="text-xs text-app-text w-24 text-right font-mono font-bold tracking-tight shrink-0">
-                            {Math.round((z.percentMin / 100) * (maxHR || 190))} – {z.percentMax >= 999 ? '∞' : Math.round((z.percentMax / 100) * (maxHR || 190))} <span className="text-[9px] uppercase">BPM</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                {showSettings && <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerDraft} hrZones={hrDraft} setPowerZones={setPowerDraft} setHrZones={setHrDraft} />}
               </motion.div>
             )}
 
@@ -1516,7 +1261,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           )}
                         >
                           {importStatus === 'success' ? 'Settings Imported!' :
-                           importStatus === 'error' ? 'Invalid File Format' :
+                           importStatus === 'error' ? 'Restore failed; verify local settings' :
                            'Select Config File'}
                         </button>
                       </div>
@@ -1542,8 +1287,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </ScrollableBody>
         
         <div className="p-6 sm:p-8 border-t border-app-border/50 bg-app-card/30 backdrop-blur-md">
+          {profileSaveError && <p role="alert" className="mb-3 text-sm text-red-500">Settings not saved: {profileSaveError}</p>}
           <button 
-            onClick={() => setShowSettings(false)}
+            type="button"
+            onClick={handleSaveSettings}
             className="w-full bg-orange-500 hover:bg-orange-600 text-black px-8 py-3.5 sm:py-4 rounded-full font-bold transition-all shadow-xl shadow-orange-500/20 active:scale-[0.98] uppercase tracking-widest text-[11px] sm:text-xs"
           >
             Save Settings

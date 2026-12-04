@@ -1,4 +1,4 @@
-import {
+import type {
   CyclingDataPoint,
   MultisportThresholds,
   PmcIncludedSports,
@@ -9,7 +9,7 @@ import {
   StrengthTemplate,
   SwimSummary,
   ZoneDistribution,
-} from '../types';
+} from '../types.ts';
 
 export interface SportMeta {
   id: SportCategory;
