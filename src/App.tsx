@@ -470,6 +470,7 @@ export default function App() {
   };
 
   const handleLoadFromHistory = useCallback(async (id: string): Promise<boolean> => {
+    if (isRecalculatingProfiles) return false;
     const request = ++selectionRequestRef.current;
     const pauseForLoad = isProcessingBatch && !isBatchPaused;
     if (pauseForLoad) {
@@ -504,7 +505,7 @@ export default function App() {
         }
       }
     }
-  }, [loadFromHistory, isProcessingBatch, isBatchPaused, pauseBatch, resumeBatch, setUserLockedView, onForegroundActivityActivated]);
+  }, [isRecalculatingProfiles, loadFromHistory, isProcessingBatch, isBatchPaused, pauseBatch, resumeBatch, setUserLockedView, onForegroundActivityActivated]);
 
   const throttledSetActivePoint = useCallback((index: number | null) => {
     const now = Date.now();

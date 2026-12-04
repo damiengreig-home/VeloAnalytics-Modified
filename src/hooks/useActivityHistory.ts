@@ -275,7 +275,14 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     const now = new Date();
     const data: any[] = [];
     
-    if (trainingLoadRange === 'weekly') {
+    if (trainingLoadRange === 'daily') {
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        const date = formatLocalDate(d);
+        data.push(summarizeLoadBucket(date, scoped.filter(h => h.date === date)));
+      }
+    } else if (trainingLoadRange === 'weekly') {
       for (let i = 11; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - (i * 7));

@@ -16,8 +16,8 @@ Alternatives: minimal conditional rendering would retain App.tsx coupling; full 
 | --- | --- |
 | Athlete | Effective-dated physiological configuration, parameter history and activity summary |
 | Settings | Application configuration, global power/HR zone editor (cadence zones remain planned), equipment management and local timezone |
-| Activity | Approved desktop target: collapsible catalogue; Overview (map), Details (laps), Metric Analysis (retained curve and zones), Cycling Dynamics, W' Balance |
-| Performance | Approved desktop target: cycling-only shared period; existing Power Curve, PMC, Training Load Summary and Volume Trends grid with chart expansion |
+| Activity | Desktop: collapsible catalogue with guarded Refresh All; Overview (map), Details (laps), Metric Analysis (retained curve, zones and W' Balance series), Cycling Dynamics. Dedicated W' Balance tab hidden. |
+| Performance | Cycling-only shared period; Power Curve, PMC, Daily Training Dose & Intensity and Volume Trends grid, equal initial chart heights (400 px) and in-pane focus controls (560 px focused). |
 
 Shared shell owns navigation, upload/sync, theme and application settings; selected activity state is independent of history filters. Selection in catalogue opens Activity; preserve selection when returning to history. History works without selected activity; Athlete works with empty library. Keep collapsibility, capsules, responsive design, exports and existing colour tokens. Activity Details groups identity/source, equipment, timing, physiological parameters, performance and exports.
 
@@ -68,4 +68,6 @@ Proposed presets: all time, trailing 7/28/90/365 days, week/month/year to date, 
 - Licence gate: application title, About notice, distributed binary identity, retained attribution and CHANGES entry before executable release. Documentation-only baseline does not satisfy runtime identity.
 - Future route planning, training plans/workouts/recommendations, Wahoo DTL/4DP, expanded science and classifications are separate packages; never claim proprietary metric equivalence without evidence.
 
-VA-UI-024 approved Details scorecard: existing summary metrics in average/maximum/minimum/additional-measure matrix, unknown statistics shown as unavailable; grouped metadata and retained exports. Original FIT recovery uses native parse and existing processor plus guarded derivative transaction, retains catalogue identity and original bytes, requires resolved local date. No implicit browser timezone or filename attribution.
+VA-UI-024 approved Details scorecard: Metric/Min/Avg/Max matrix; minimum from finite unsmoothed processed samples (zero HR excluded; legitimate zero power/cadence/speed retained), existing summary averages and maxima retained; xPower remains a separately labelled weighted-power aggregate, unknown statistics unavailable; grouped metadata and retained exports. Original FIT recovery uses native parse and existing processor plus guarded derivative transaction, retains catalogue identity and original bytes, requires resolved local date. No implicit browser timezone or filename attribution.
+
+Desktop refinements: source time rendered HH:mm:ss in explicitly configured Local Timezone when attributable source instant exists, otherwise unavailable. Ascent belongs to Timing and distance. No StdDev column added pending separate analytical requirement. Training Dose & Intensity retains weekly (default), monthly and yearly grain and adds daily. Sum load; aggregate RI by positive activity score (or weight 1 for valid RI with zero score), matching existing PMC daily convention. Missing RI unavailable; no change to PMC recurrence or xPower scientific calculation.
