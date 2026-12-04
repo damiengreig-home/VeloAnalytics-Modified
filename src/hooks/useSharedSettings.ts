@@ -234,7 +234,13 @@ export function useSharedSettings() {
 
   const [smoothingWindow, setSmoothingWindow] = useState<number>(() => {
     const saved = localStorage.getItem('veloanalytics_smoothing');
-    return saved ? parseInt(saved) : 1;
+    const value = Number(saved);
+    return Number.isInteger(value) && value >= 1 && value <= 60 ? value : 1;
+  });
+
+  const [metricSmoothingWindow, setMetricSmoothingWindow] = useState<number>(() => {
+    const value = Number(localStorage.getItem('veloanalytics_metric_smoothing'));
+    return [1, 3, 10, 30, 60].includes(value) ? value : 1;
   });
 
   const [sleepHistory, setSleepHistory] = useState<SleepMetric[]>(() => {
@@ -306,6 +312,7 @@ export function useSharedSettings() {
     activeBikeId,
     theme,
     smoothingWindow,
+    metricSmoothingWindow,
     aiSettings,
     sleepHistory,
     hrvHistory,
@@ -557,6 +564,7 @@ export function useSharedSettings() {
   useEffect(() => { localStorage.setItem('veloanalytics_equipment', JSON.stringify(equipment)); }, [equipment]);
   useEffect(() => { localStorage.setItem('veloanalytics_active_bike_id', activeBikeId); }, [activeBikeId]);
   useEffect(() => { localStorage.setItem('veloanalytics_smoothing', smoothingWindow.toString()); }, [smoothingWindow]);
+  useEffect(() => { localStorage.setItem('veloanalytics_metric_smoothing', metricSmoothingWindow.toString()); }, [metricSmoothingWindow]);
   useEffect(() => { localStorage.setItem('veloanalytics_ai_settings', JSON.stringify(aiSettings)); }, [aiSettings]);
   useEffect(() => { localStorage.setItem('veloanalytics_sleep_history', JSON.stringify(sleepHistory)); }, [sleepHistory]);
   useEffect(() => { localStorage.setItem('veloanalytics_hrv_history', JSON.stringify(hrvHistory)); }, [hrvHistory]);
@@ -631,6 +639,7 @@ export function useSharedSettings() {
     enableVirtualPower, setEnableVirtualPower,
     theme, setTheme, toggleTheme,
     smoothingWindow, setSmoothingWindow,
+    metricSmoothingWindow, setMetricSmoothingWindow,
     sleepHistory, setSleepHistory,
     hrvHistory, setHrvHistory,
     pmcIncludedSports, setPmcIncludedSports,

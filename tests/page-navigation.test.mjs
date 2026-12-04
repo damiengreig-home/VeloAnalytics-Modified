@@ -312,3 +312,34 @@ test('Athlete summary precedes effective configuration and parameter history', (
   const history = page.indexOf('<SettingPanel title="Parameter History"');
   assert.ok(summary >= 0 && configuration > summary && history > configuration);
 });
+
+test('zone editors use compact accessible tables and retain staged add and delete actions', () => {
+  const editor = read('src/components/pages/TrainingZoneEditor.tsx');
+  const table = editor.match(/<table\b[\s\S]*?<\/table>/)?.[0];
+  assert.ok(table);
+  assert.deepEqual([...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]),
+    ['Zone Name', 'Lower Boundary', 'Upper Boundary', 'Colour']);
+  assert.match(table, /<th scope="col" aria-label="Actions"[^>]*\/>/);
+  assert.match(table, /aria-label=\{'Delete zone ' \+ \(position \+ 1\)\}/);
+  assert.match(table, /className="[^"]*text-orange-500[^"]*"[\s\S]*?removeZone\(zones, position\)\)\}>Delete<\/button>/);
+  assert.match(table, /disabled=\{zones.length <= 1\}/);
+  assert.match(table, /readOnly=\{position === 0\}/);
+  assert.match(table, /<input readOnly aria-label=\{'Zone ' \+ \(position \+ 1\) \+ ' upper boundary/);
+  assert.match(editor, /appendZone\(zones, kind\)\)\}>Add zone<\/button>/);
+  assert.doesNotMatch(editor, /Remove zone|Save zone configuration/);
+});
+
+test('Metric Analysis smoothing is isolated from general chart smoothing and persisted independently', () => {
+  const app = read('src/App.tsx');
+  const settings = read('src/hooks/useSharedSettings.ts');
+  const modal = read('src/components/modals/SettingsModal.tsx');
+  assert.match(app, /const smoothedData = useDataSmoothing\(data, smoothingWindow\)/);
+  assert.match(app, /const metricSmoothedData = useDataSmoothing\(data, metricSmoothingWindow\)/);
+  assert.match(app, /metrics=\{\{[^\n]*smoothingWindow: metricSmoothingWindow, setSmoothingWindow: setMetricSmoothingWindow, smoothedData: metricSmoothedData/);
+  assert.match(app, /wPrime=\{\{[^\n]*\bsmoothedData,/);
+  assert.match(app, /smoothingWindow=\{smoothingWindow\}\s*setSmoothingWindow=\{settings\.setSmoothingWindow\}/);
+  assert.match(settings, /localStorage\.setItem\('veloanalytics_smoothing', smoothingWindow\.toString\(\)\)/);
+  assert.match(settings, /localStorage\.setItem\('veloanalytics_metric_smoothing', metricSmoothingWindow\.toString\(\)\)/);
+  assert.match(settings, /smoothingWindow,\s*metricSmoothingWindow,\s*aiSettings,/);
+  assert.match(modal, /id="settings-smoothing"[\s\S]*?min="1"\s*max="60"\s*value=\{smoothingWindow\}/);
+});

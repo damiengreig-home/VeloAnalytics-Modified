@@ -362,13 +362,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <input id="settings-smoothing" name="smoothingWindow" 
                         type="range"
                         min="1"
-                        max="30"
+                        max="60"
                         value={smoothingWindow}
-                        onChange={(e) => setSmoothingWindow(parseInt(e.target.value))}
+                        onChange={(e) => setSmoothingWindow(Number(e.target.value))}
                         className="flex-1 accent-orange-500 h-1.5 bg-app-border rounded-full appearance-none cursor-pointer"
                       />
                       <span className="w-8 text-[10px] font-bold text-app-text text-right">{smoothingWindow}s</span>
                     </div>
+                    <p className="text-xs text-app-muted">General chart smoothing. Metric Analysis has its own independent smoothing controls.</p>
                   </div>
 
                   {/* Per-Sport PMC Inclusion */}

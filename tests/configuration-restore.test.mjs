@@ -126,3 +126,20 @@ test('v2 profile-only export round-trips and invalid input does not mutate stora
   assert.deepEqual(JSON.parse(s.getItem(ATHLETE_PROFILE_STORAGE_KEY)), withGlobalZoneConfiguration(profile,defaults));
   assert.equal(s.getItem('unrelated'), 'preserved');
 });
+
+test('general and Metric Analysis smoothing restore independently with bounded supported values', () => {
+  const profile = withGlobalZoneConfiguration(datedProfile(), defaults, '2025-07-01');
+  const s = storage({ veloanalytics_smoothing: '3', veloanalytics_metric_smoothing: '10' });
+  const restore = input => canonicalPlan({ schemaVersion: 2, athleteProfile: profile, ...input }, profile);
+  persistConfigRestore(s, restore({ smoothingWindow: 60, metricSmoothingWindow: 30 }));
+  assert.equal(s.getItem('veloanalytics_smoothing'), '60');
+  assert.equal(s.getItem('veloanalytics_metric_smoothing'), '30');
+  persistConfigRestore(s, restore({ smoothingWindow: 17 }));
+  assert.equal(s.getItem('veloanalytics_smoothing'), '17');
+  assert.equal(s.getItem('veloanalytics_metric_smoothing'), '30');
+  persistConfigRestore(s, restore({ metricSmoothingWindow: 1 }));
+  assert.equal(s.getItem('veloanalytics_smoothing'), '17');
+  assert.equal(s.getItem('veloanalytics_metric_smoothing'), '1');
+  for (const value of [0, 61, 1.5, '60', null]) assert.throws(() => restore({ smoothingWindow: value }), /smoothingWindow/);
+  for (const value of [0, 61, 2, '30', null]) assert.throws(() => restore({ metricSmoothingWindow: value }), /metricSmoothingWindow/);
+});

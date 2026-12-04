@@ -31,6 +31,7 @@ const scalarFields = {
   maxHR: 'veloanalytics_max_hr',
   theme: 'veloanalytics_theme',
   smoothingWindow: 'veloanalytics_smoothing',
+  metricSmoothingWindow: 'veloanalytics_metric_smoothing',
   cpMode: 'veloanalytics_cp_mode',
 } as const;
 
@@ -86,7 +87,8 @@ export function planLegacyConfigRestore(
     } else if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
       invalid(field);
     }
-    if (field === 'smoothingWindow' && (!Number.isInteger(value) || Number(value) > 30)) invalid(field);
+    if (field === 'smoothingWindow' && (!Number.isInteger(value) || Number(value) > 60)) invalid(field);
+    if (field === 'metricSmoothingWindow' && ![1, 3, 10, 30, 60].includes(Number(value))) invalid(field);
     entries.set(key, String(value));
   }
   for (const [field, key] of Object.entries(arrayFields)) {

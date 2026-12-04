@@ -99,7 +99,7 @@ export default function App() {
     weightUnit,
     maxHR,
     theme, setTheme,
-    smoothingWindow, setSmoothingWindow,
+    smoothingWindow, metricSmoothingWindow, setMetricSmoothingWindow,
     cpMode,
     powerZoneDefinitions,
     hrZoneDefinitions,
@@ -188,6 +188,7 @@ export default function App() {
 
   // Custom Hooks for logic
   const smoothedData = useDataSmoothing(data, smoothingWindow);
+  const metricSmoothedData = useDataSmoothing(data, metricSmoothingWindow);
   
   const { 
     exportStatus, 
@@ -1075,7 +1076,7 @@ export default function App() {
               overview={{ summary, data, currentPMC, history, userWeight: activitySettings.userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}
               swim={{ isExpanded: isSwimExpanded, setIsExpanded: setIsSwimExpanded, summary }}
-              metrics={{ isChartExpanded, setIsChartExpanded, metricsConfig, activeMetrics: validActiveMetrics, setActiveMetrics, smoothingWindow, setSmoothingWindow, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, estimatedCp: summary.powerModel?.estimated.cp ?? null, cp: activitySettings.cp, manualCP: activitySettings.manualCP, powerZoneDefinitions: activitySettings.powerZoneDefinitions, hrZoneDefinitions: activitySettings.hrZoneDefinitions, maxHR: activitySettings.maxHR, cpMode: activitySettings.cpMode, sportCategory: summary.sportCategory }}
+              metrics={{ isChartExpanded, setIsChartExpanded, metricsConfig, activeMetrics: validActiveMetrics, setActiveMetrics, smoothingWindow: metricSmoothingWindow, setSmoothingWindow: setMetricSmoothingWindow, smoothedData: metricSmoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, estimatedCp: summary.powerModel?.estimated.cp ?? null, cp: activitySettings.cp, manualCP: activitySettings.manualCP, powerZoneDefinitions: activitySettings.powerZoneDefinitions, hrZoneDefinitions: activitySettings.hrZoneDefinitions, maxHR: activitySettings.maxHR, cpMode: activitySettings.cpMode, sportCategory: summary.sportCategory }}
               dynamicsTimeline={{ summary, data, dynamicsMetricsConfig, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, isExpanded: isCyclingDynamicsChartsExpanded, setIsExpanded: setIsCyclingDynamicsChartsExpanded }}
               dynamics={{ summary, data, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
               map={{ isMapExpanded, setIsMapExpanded, mapContainerRef, isMapMaximized, setIsMapMaximized, isFullscreen, toggleFullScreen, setActivePoint: throttledSetActivePoint, setIsPointLocked, mapProvider, setMapProvider, weather, isWeatherLoading, gpsPoints, activePoint, isPointLocked, mapType, setMapType, theme, data, showTraffic, setShowTraffic, showBicycling, setShowBicycling, showTransit, setShowTransit, googleMapRef, aiSettings: settings.aiSettings }}

@@ -45,3 +45,7 @@ V71–V73 and V75–V77 confirmed; V74 failed. Implemented two independent stage
 ### Presentation refinement checkpoint (2026-12-04 AWST)
 
 V74a–g and V78–81 owner-confirmed for `b9693755e6e6dbfb0aff197390601981ddaa2619`; screenshot shows 8/8 processed, 8 qualified, 0 blocked. Removed redundant zone row Edit actions, aligned three table columns, orange plural group toggles; moved Athlete Summary above configuration and history. Presentation only, zone draft and bulk refresh logic unchanged. Expected regression inventory 135; complete technical receipt and focused final browser checks pending. VA-UI-024 remains Proposed; final review and independent review disposition outstanding. PR remains draft.
+
+### Tabular editor and smoothing checkpoint (2026-12-04 AWST)
+
+V82–85 confirmed for `e46525d31056bf9d18a52f3427d43ecd5cec8de2`. Implemented compact tabular zone editors with orange Delete and retained Add Zone and shared save. Metric Analysis independent persisted smoothing preference (Raw default), General 1–60 with existing key and W' Balance display scope; both preferences export/restore independently. Existing smoothing algorithm unchanged. 138 expected cases, full regression/lint/build, focused acceptance and review outstanding. No fresh console receipt. PR draft; VA-UI-024 remains Proposed.
