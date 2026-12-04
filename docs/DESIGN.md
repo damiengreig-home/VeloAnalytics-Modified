@@ -14,7 +14,8 @@ Alternatives: minimal conditional rendering would retain App.tsx coupling; full 
 
 | Page | Modules and behaviour |
 | --- | --- |
-| Athlete | Effective-dated physiological configuration, power/HR/cadence zones, equipment references and activity summary |
+| Athlete | Effective-dated physiological configuration, parameter history and activity summary |
+| Settings | Application configuration, global power/HR zone editor (cadence zones remain planned), equipment management and local timezone |
 | Activity | Overview; Metric Analysis; Cycling Dynamics Timeline; Cycling Dynamics; Map; Details; W' Balance; Power Curve; Training Zones; Lap Breakdown |
 | Activity History | Period-scoped Activity Overview, Power Curve, Training Zones, PMC, Training Load Summary, Volume Trends and selectable Activity History catalogue |
 

@@ -131,8 +131,6 @@ export default function App() {
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded,
     isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded,
-    isAthleteZonesExpanded, setIsAthleteZonesExpanded,
-    isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded,
     isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded
   } = dashboardState;
 
@@ -941,9 +939,7 @@ export default function App() {
   type PanelControl = [boolean, (expanded: boolean) => void];
   const panels: PanelControl[] = page === 'athlete' ? [
     [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
-    [isAthleteZonesExpanded, setIsAthleteZonesExpanded],
     [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded],
-    [isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded],
   ] : page === 'activity' ? (summary && activityProfileCurrent ? [
     [isOverviewExpanded, setIsOverviewExpanded],
     ...(summary.sportCategory === 'strength' ? [[isStrengthExpanded, setIsStrengthExpanded] as PanelControl] : []),
@@ -1060,13 +1056,9 @@ export default function App() {
             profile={settings.athleteProfile} defaults={PROFILE_DEFAULTS} referenceDate={settings.referenceDate} onSaveProfile={settings.commitAthleteProfile}
             activityDuration={history.reduce((sum, h) => sum + (Number.isFinite(h.duration) ? h.duration : 0), 0)}
             activityDistance={history.reduce((sum, h) => sum + (Number.isFinite(h.distance) ? h.distance! : 0), 0)}
-            powerZones={powerZoneDefinitions} hrZones={hrZoneDefinitions}
-            equipment={settings.equipment} activeBikeId={settings.activeBikeId} activityCount={history.length}
+            activityCount={history.length}
             physiology={{ expanded: isAthletePhysiologyExpanded, setExpanded: setIsAthletePhysiologyExpanded }}
             configurationHistory={{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded }}
-            zones={{ expanded: isAthleteZonesExpanded, setExpanded: setIsAthleteZonesExpanded }}
-            equipmentPanel={{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded }}
-            onEdit={openSettings}
           />
         )}
         {page === 'activity' && (
@@ -1134,6 +1126,10 @@ export default function App() {
       <SettingsModal 
         showSettings={showSettings}
         onOpenAthlete={() => { setShowSettings(false); selectPage('athlete'); }}
+        athleteProfile={settings.athleteProfile}
+        powerZones={powerZoneDefinitions}
+        hrZones={hrZoneDefinitions}
+        onSaveProfile={settings.commitAthleteProfile}
         fallbackActivityTimeZone={settings.athleteProfile.fallbackTimeZone}
         onSaveFallbackActivityTimeZone={settings.saveFallbackActivityTimeZone}
         setShowSettings={setShowSettings}

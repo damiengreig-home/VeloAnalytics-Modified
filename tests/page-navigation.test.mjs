@@ -59,22 +59,24 @@ test('historical filters and comparison remain independent of the activity page'
   assert.match(read('src/components/layout/Header.tsx'), /aria-current=/);
 });
 
-test('Athlete equipment collection and panel expansion use distinct props', () => {
+test('equipment configuration is owned exclusively by Settings while activity assignment remains available', () => {
   const app = read('src/App.tsx');
   const athlete = read('src/components/pages/AthletePage.tsx');
-  assert.equal((athlete.match(/^\s*equipment:\s*Equipment\[\];$/gm) || []).length, 1);
-  assert.doesNotMatch(athlete, /^\s*equipment:\s*Panel;/m);
-  assert.match(athlete, /^\s*equipmentPanel:\s*Panel;/m);
-  assert.match(athlete, /panel=\{p\.equipmentPanel\}/);
-  assert.match(athlete, /p\.equipment\.map\(/);
-  const invocation = app.match(/<AthletePage\b[\s\S]*?\/>/);
+  const modal = read('src/components/modals/SettingsModal.tsx');
+  const dashboard = read('src/hooks/useDashboardState.ts');
+  const equipment = modal.slice(modal.indexOf("activeTab === 'equipment'"), modal.indexOf("activeTab === 'garmin'"));
+  assert.doesNotMatch(athlete, /equipmentPanel|p\.equipment|title="Equipment"/);
+  const invocation = app.match(/<AthletePage\b[\s\S]*?\/>/)?.[0];
   assert.ok(invocation);
-  assert.equal((invocation[0].match(/\bequipment\s*=/g) || []).length, 1);
-  assert.equal((invocation[0].match(/\bequipmentPanel\s*=/g) || []).length, 1);
-  assert.match(invocation[0], /equipment=\{settings\.equipment\}/);
-  assert.match(invocation[0], /equipmentPanel=\{\{ expanded: isAthleteEquipmentExpanded, setExpanded: setIsAthleteEquipmentExpanded \}\}/);
+  assert.doesNotMatch(invocation, /\bequipment=|\bequipmentPanel=|\bactiveBikeId=/);
+  assert.match(equipment, /equipment\.map\(\(bike\)/);
+  assert.match(equipment, /addBike\(/);
+  assert.match(equipment, /updateBike\(bike\.id/);
+  assert.match(equipment, /removeBike\(bike\.id\)/);
+  assert.match(equipment, /setActiveBikeId\(bike\.id\)/);
+  assert.doesNotMatch(app + dashboard, /isAthleteEquipmentExpanded|isAthleteZonesExpanded/);
 });
- 
+
 test('Activity equipment selector has a stable identity, accessible name and focus indication', () => {
   const source = read('src/components/analysis/SummaryCards.tsx');
   // The first greater-than character can belong to a JSX arrow function.
@@ -99,11 +101,12 @@ test('Manual W prime configuration uses joules consistently in the canonical edi
 });
 
 
-test('Athlete parameters and current zones use accessible tables with scoped edit actions', () => {
+test('Athlete parameters and Settings zones use accessible tables with scoped edit actions', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const athlete = read('src/components/pages/AthletePage.tsx');
   const parameterTable = editor.match(/<table aria-label="Effective parameters"[\s\S]*?<\/table>/)?.[0];
-  const zoneTable = athlete.match(/<table aria-label=\{group\.label\}[\s\S]*?<\/table>/)?.[0];
+  const zones = read('src/components/modals/TrainingZoneConfiguration.tsx');
+  const zoneTable = zones.match(/<table aria-label=\{group\.label\}[\s\S]*?<\/table>/)?.[0];
   assert.ok(parameterTable);
   assert.ok(zoneTable);
   const headers = table => [...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]);
@@ -111,13 +114,14 @@ test('Athlete parameters and current zones use accessible tables with scoped edi
   assert.deepEqual(headers(zoneTable), ['Zone number', 'Zone title', 'Zone percent range']);
   assert.match(parameterTable, /begin\(kind, record\)/);
   assert.match(zoneTable, /editZone\(group\.kind, index\)/);
-  assert.match(athlete, /setZoneEditRequest\(\{ kind, index \}\)/);
-  assert.match(athlete, /title="Training Zone Configuration"/);
-  assert.match(athlete, /label: 'Power Zone'/);
-  assert.match(athlete, /label: 'Heart Rate Zone'/);
+  assert.match(zones, /setZoneEditRequest\(\{ kind, index \}\)/);
+  assert.match(zones, /aria-label="Training Zone Configuration"/);
+  assert.match(zones, /label: 'Power Zone'/);
+  assert.match(zones, /label: 'Heart Rate Zone'/);
+  assert.doesNotMatch(athlete, /TrainingZoneEditor|Training Zone Configuration/);
   assert.match(zoneTable, /aria-label="Actions"/);
   assert.doesNotMatch(parameterTable, /input\.provenance/);
-  assert.match(athlete, /<TrainingZoneEditor\b/);
+  assert.match(zones, /<TrainingZoneEditor\b/);
   assert.doesNotMatch(editor, /thresholdRunPaceSecPerKm|criticalSwimSpeedSecPer100m/);
   assert.match(editor, /profile\.records\.filter\(record => isEditable\(record\.kind\)\)/);
   assert.match(read('src/lib/athleteProfile.ts'), /thresholdRunPaceSecPerKm/);
@@ -169,7 +173,7 @@ test('Athlete editor fixes version or correction intent by entry point, never by
   assert.doesNotMatch(editor, /name="profileChangeType"|suggestedFrom/);
   assert.match(editor, /name="effectiveTo" type="date" readOnly/);
   assert.match(editor, /draft\.operation === 'correct' \|\| draft\.operation === 'baseline' \? 'Save correction' : 'Save new version'/);
-  assert.match(page, />Edit<\/button>/);
+  assert.match(editor, />Edit<\/button>/);
 });
 
 
@@ -216,7 +220,8 @@ test('global zone editing is separate from the effective-dated parameter editor'
   assert.match(editor,/Save zone configuration/);
   assert.doesNotMatch(editor,/effectiveFrom|effectiveTo|type="date"|Version/);
   assert.doesNotMatch(parameters,/createAthleteZoneVersions|correctAthleteZoneVersion|deleteAthleteZoneVersion|zoneVersionId|zone-global/);
-  assert.match(page,/Global percentage ranges apply to every activity/);
+  assert.doesNotMatch(page,/Global percentage ranges apply to every activity/);
+  assert.match(read('src/components/modals/TrainingZoneConfiguration.tsx'),/Global percentage ranges apply to every activity/);
 });
 
 test('Athlete current parameters always use the current reference date without inspection controls', () => {
@@ -257,4 +262,27 @@ test('Local Timezone is staged until the shared Save Settings action', () => {
   assert.match(modal, /onChange=\{e => \{ setActivityTimeZoneDraft\(e\.target\.value\); setActivityTimeZoneError\(''\); \}\}/);
   assert.match(modal, /if \(showSettings\) \{\s*setActivityTimeZoneDraft\(fallbackActivityTimeZone \?\? ''\);/);
   assert.doesNotMatch(modal, /function saveActivityTimeZone\(/);
+});
+
+test('Settings Zones uses the canonical zone editor without changing Athlete panel ownership', () => {
+  const app = read('src/App.tsx');
+  const modal = read('src/components/modals/SettingsModal.tsx');
+  const zones = read('src/components/modals/TrainingZoneConfiguration.tsx');
+  const athlete = read('src/components/pages/AthletePage.tsx');
+  const section = modal.slice(modal.indexOf("activeTab === 'zones'"), modal.indexOf("activeTab === 'equipment'"));
+  assert.match(section, /<TrainingZoneConfiguration profile=\{athleteProfile\} powerZones=\{powerZones\} hrZones=\{hrZones\} onSaveProfile=\{onSaveProfile\}/);
+  assert.doesNotMatch(section, /Manage athlete zones|onOpenAthlete/);
+  assert.match(zones, /p\.onSaveProfile\(candidate\)/);
+  assert.match(zones, /retiredZoneConfiguration\.referenceDate/);
+  assert.match(zones, /zone\.percentMax >= 999 \? '∞'/);
+  const settings = app.match(/<SettingsModal\b[\s\S]*?\/>/)?.[0];
+  assert.ok(settings);
+  assert.match(settings, /athleteProfile=\{settings\.athleteProfile\}/);
+  assert.match(settings, /onSaveProfile=\{settings\.commitAthleteProfile\}/);
+  assert.match(settings, /powerZones=\{powerZoneDefinitions\}/);
+  assert.match(settings, /hrZones=\{hrZoneDefinitions\}/);
+  assert.match(athlete, /<SettingPanel title="Athlete configuration"/);
+  assert.match(athlete, /<SettingPanel title="Parameter History"/);
+  assert.match(athlete, /Athlete summary/);
+  assert.doesNotMatch(athlete, /Training Zone Configuration|title="Equipment"/);
 });

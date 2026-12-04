@@ -115,3 +115,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Relocated explicit fallback activity timezone to general Settings; current Athlete parameters remain based on today's device-local date, with source-attributed activity resolution unchanged.
 - Replaced fallback activity timezone free text with a runtime IANA picklist, explicit UTC and unset, preserving valid saved aliases.
 - Renamed timezone control Local Timezone and consolidated its persistence into Save Settings.
+- Moved global zone configuration into Settings > Zones and retained equipment management solely in Settings > Equipment; Athlete retains physiological parameters, history and summary.

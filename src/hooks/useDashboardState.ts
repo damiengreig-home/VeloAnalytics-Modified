@@ -20,8 +20,6 @@ export const useDashboardState = () => {
 
   const [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded] = useState(true);
   const [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded] = useState(false);
-  const [isAthleteZonesExpanded, setIsAthleteZonesExpanded] = useState(true);
-  const [isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded] = useState(true);
   const [isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] = useState(true);
 
   return {
@@ -43,8 +41,6 @@ export const useDashboardState = () => {
     isHistoryExpanded, setIsHistoryExpanded,
     isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded,
     isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded,
-    isAthleteZonesExpanded, setIsAthleteZonesExpanded,
-    isAthleteEquipmentExpanded, setIsAthleteEquipmentExpanded,
     isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded
   };
 };

@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { activityTimeZoneOptions } from '../../lib/athleteProfile';
+import type { AthleteProfile } from '../../lib/athleteProfile';
+import { TrainingZoneConfiguration } from './TrainingZoneConfiguration';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
 import { 
@@ -35,6 +37,10 @@ import { GarminSettings } from '../../services/garmin/types';
 interface SettingsModalProps {
   showSettings: boolean;
   onOpenAthlete: () => void;
+  athleteProfile: AthleteProfile;
+  powerZones: ZoneDefinition[];
+  hrZones: ZoneDefinition[];
+  onSaveProfile: (candidate: AthleteProfile) => void;
   fallbackActivityTimeZone: string | null;
   onSaveFallbackActivityTimeZone: (value: string, expected: string | null) => void;
   setShowSettings: (show: boolean) => void;
@@ -82,6 +88,10 @@ type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance';
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   showSettings,
   onOpenAthlete,
+  athleteProfile,
+  powerZones,
+  hrZones,
+  onSaveProfile,
   fallbackActivityTimeZone,
   onSaveFallbackActivityTimeZone,
   setShowSettings,
@@ -290,7 +300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                   <div className="sm:col-span-2 space-y-3">
-                    <p className="text-sm text-app-muted">Effective-dated physiological parameters and global training zones are managed on the Athlete page.</p>
+                    <p className="text-sm text-app-muted">Effective-dated physiological parameters are managed on the Athlete page. Training zones and equipment are managed in Settings.</p>
                     <button type="button" onClick={onOpenAthlete} className="rounded-full border border-app-border px-4 py-2 font-bold text-orange-500">Manage athlete profile</button>
                   </div>
                   <label className="flex items-center gap-2 text-sm">
@@ -475,8 +485,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-12"
               >
-                <p className="text-sm text-app-muted">Power and heart rate zone percentage ranges apply globally; each activity uses its effective CP or maximum heart rate.</p>
-                <button type="button" onClick={onOpenAthlete} className="rounded-full border border-app-border px-4 py-2 font-bold text-orange-500">Manage athlete zones</button>
+                {showSettings && <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerZones} hrZones={hrZones} onSaveProfile={onSaveProfile} />}
               </motion.div>
             )}
 

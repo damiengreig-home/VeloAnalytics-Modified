@@ -33,3 +33,7 @@ V61–V64 owner-confirmed at `72ab5b74dff12696fa004ff2fea662508075f02f`. Owner r
 ### Single Settings save checkpoint (2026-12-04 AWST)
 
 Owner requested Local Timezone label and only shared Save Settings for its persistence. Implemented draft selection, conditional canonical commit before modal close, error stays open on General. Closing discards unsaved timezone draft; unrelated settings retain existing live-update semantics. Existing timezone catalogue/resolver unchanged. 130 expected regression cases, lint/build and focused browser checks pending. Prior screenshot confirms visible picklist; V65–V68 not explicitly confirmed. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#single-settings-save-refinement-2026-12-04-awst). PR draft; no merge/readiness claim.
+
+### Configuration ownership checkpoint (2026-12-04 AWST)
+
+V65–V70 owner-confirmed. Owner requested zones and equipment configuration exclusively in Settings; extracted existing zone UI into Settings Zones, retained existing Equipment editor and removed Athlete duplicates and obsolete collapse controls. Athlete retains physiological configuration, history and summary. Settings copy/FAQ/design reconciled. Zone-specific save and equipment live persistence retained. 131 expected regression cases, lint/build, focused relocation acceptance and review closure pending; no fresh full 130-case console receipt. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#configuration-ownership-relocation-2026-12-04-awst). PR draft; no merge/readiness claim.
