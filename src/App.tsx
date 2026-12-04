@@ -12,6 +12,7 @@ import { METRIC_COLORS } from './constants/metricColors';
 import { Header } from './components/layout/Header';
 import { AboutModal } from './components/modals/AboutModal';
 import { SettingsModal } from './components/modals/SettingsModal';
+import type { CoachSessionCredentials } from './lib/coachConfiguration';
 import { GarminSyncModal } from './components/modals/GarminSyncModal';
 import { QuickLogModal } from './components/modals/QuickLogModal';
 import { getGarminSettings, saveGarminSettings } from './services/garmin/garminAuth';
@@ -62,6 +63,7 @@ L.Marker.prototype.options.icon = DefaultIcon;
 export default function App() {
   const workers = useMetricsWorker();
   const settings = useSharedSettings();
+  const [coachCredentials, setCoachCredentials] = useState<CoachSessionCredentials>({});
   
   const {
     history,
@@ -1196,6 +1198,8 @@ export default function App() {
         setHrvHistory={settings.setHrvHistory}
         aiSettings={settings.aiSettings}
         updateAiSettings={settings.updateAiSettings}
+        coachCredentials={coachCredentials}
+        setCoachCredentials={setCoachCredentials}
         exportSettings={settings.exportSettings}
         exportFitArchiveZip={settings.exportFitArchiveZip}
         exportFullArchive={() => settings.exportFullArchive(history)}

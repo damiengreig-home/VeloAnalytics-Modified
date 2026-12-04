@@ -27,7 +27,7 @@ test('retired panels do not participate in dashboard expansion or summary', () =
 
 test('retained settings and wellness CSV exports remain reachable', () => {
   const settings = read('src/components/modals/SettingsModal.tsx');
-  assert.doesNotMatch(settings, /useVoiceCoach|activeTab === 'intelligence'|activeTab === 'experimental'|useExperimentalReadiness|open-siri-modal/);
+  assert.doesNotMatch(settings, /useVoiceCoach|activeTab === 'experimental'|useExperimentalReadiness|open-siri-modal/);
   const general = settings.slice(settings.indexOf("activeTab === 'general'"), settings.indexOf("activeTab === 'zones'"));
   for (const key of ['googleMapsApiKey', 'openWeatherMapApiKey']) {
     assert.ok(general.includes('aiSettings.' + key));
@@ -37,7 +37,7 @@ test('retained settings and wellness CSV exports remain reachable', () => {
   for (const name of ['parseSleepCSV', 'parseHRVCSV', 'exportSleepToCSV', 'exportHRVToCSV', 'exportToCSV', 'Export Health CSV', 'PulseOX (%)', 'Respiration (BPM)']) {
     assert.ok(maintenance.includes(name), name);
   }
-  for (const tab of ['general', 'zones', 'equipment', 'garmin', 'maintenance']) {
+  for (const tab of ['general', 'zones', 'equipment', 'garmin', 'intelligence', 'maintenance']) {
     assert.ok(settings.includes("activeTab === '" + tab + "'"), tab);
   }
 });

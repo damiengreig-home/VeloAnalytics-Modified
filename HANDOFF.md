@@ -6,9 +6,9 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work.
+Status: in-progress.
 
-VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and owner-local qualified within the demonstrated desktop web scope; PR #7 awaits final owner review and integration. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 is active. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -26,4 +26,4 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and o
 
 ## Next authorised action
 
-Owner final review/approval and integration of PR #7. Roadmap VA-UI-024 Implemented pending package acceptance; VA-UI-025 Velo Coach restoration separately authorised after integration, with Apple/Siri excluded. No further active implementation in this child session; master coordinates subsequent session. No merge or release authority delegated. Recheck exact PR head and repository state before owner integration.
+Continue VA-UI-025 on `feature/va-ui-025-restore-velo-coach`: the configuration slice restores non-Apple provider, model and base prompt choices; session credentials are separate from legacy settings and excluded from new exports. Complete the explicit request/disclosure gate, qualified cycling context, streaming safety, dependency exposure review and regression/browser acceptance before enabling the coach. No live inference, private transmission, merge or release authority. Direct local Git access was unavailable (DNS); use connector-only edits or owner-local qualified checks. Recheck exact branch head before further changes.

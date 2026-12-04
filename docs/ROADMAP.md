@@ -12,7 +12,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-UI-002 | Decommission specified UI surfaces | 001 | Accepted |
 | VA-UI-003 | Three-page navigation and shared state | 002 | Accepted |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Accepted |
-| VA-UI-024 | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Implemented |
+| VA-UI-024 | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Accepted |
 | VA-CHT-005 | Reusable multi-metric multi-axis chart composition | 003 | Proposed |
 | VA-ACT-006 | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
 | VA-DYN-007 | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
@@ -23,7 +23,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
-| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Authorised |
+| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | In progress |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023, 024, 025 | Proposed |
 
 ---

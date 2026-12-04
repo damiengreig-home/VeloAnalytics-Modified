@@ -10,6 +10,8 @@ import { cn } from '../../lib/utils';
 import { activityTimeZoneOptions } from '../../lib/athleteProfile';
 import type { AthleteProfile } from '../../lib/athleteProfile';
 import { TrainingZoneConfiguration } from './TrainingZoneConfiguration';
+import { IntelligenceConfiguration } from './IntelligenceConfiguration';
+import type { CoachSessionCredentials } from '../../lib/coachConfiguration';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
 import { 
@@ -69,6 +71,8 @@ interface SettingsModalProps {
   // Persisted map and weather settings (existing AISettings storage contract)
   aiSettings: AISettings;
   updateAiSettings: (updates: Partial<AISettings>) => void;
+  coachCredentials: CoachSessionCredentials;
+  setCoachCredentials: (credentials: CoachSessionCredentials) => void;
 
   // Maintenance Props
   exportSettings: () => void;
@@ -82,7 +86,7 @@ interface SettingsModalProps {
   setPmcIncludedSports?: React.Dispatch<React.SetStateAction<PmcIncludedSports>>;
 }
 
-type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance';
+type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance';
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   showSettings,
@@ -114,6 +118,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   setHrvHistory,
   aiSettings,
   updateAiSettings,
+  coachCredentials,
+  setCoachCredentials,
   exportSettings,
   exportFullArchive,
   exportFitArchiveZip,
@@ -276,7 +282,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Tab Navigation - Aligned to Help Modal Capsule style */}
         <div className="px-6 sm:px-8 py-5 border-b border-app-border bg-app-card/30">
           <ScrollableCapsules className="self-start w-fit">
-            {(['general', 'zones', 'equipment', 'garmin', 'maintenance'] as const).map((tab) => (
+            {(['general', 'zones', 'equipment', 'garmin', 'intelligence', 'maintenance'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -295,6 +301,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <ScrollableBody scrollKey={activeTab} className="p-6 sm:p-8">
           <AnimatePresence mode="wait">
+            {activeTab === 'intelligence' && (
+              <motion.div key="intelligence" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <IntelligenceConfiguration settings={aiSettings} updateSettings={updateAiSettings} credentials={coachCredentials} setCredentials={setCoachCredentials} />
+              </motion.div>
+            )}
             {activeTab === 'general' && (
               <motion.div
                 key="general"

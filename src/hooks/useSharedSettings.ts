@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { redactCoachCredentials } from '../lib/coachConfiguration';
 import { planCanonicalConfigRestore, persistConfigRestore } from '../lib/configurationRestore';
 import { useCanonicalAthleteSettings } from './useCanonicalAthleteSettings';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
@@ -46,13 +47,13 @@ import {
 
 const DEFAULT_AI_SETTINGS: AISettings = {
   provider: 'gemini',
-  geminiApiKey: import.meta.env.VITE_GEMINI_API_KEY || '',
+  geminiApiKey: '',
   geminiModel: 'gemini-3.8-flash',
-  openaiApiKey: import.meta.env.VITE_OPENAI_API_KEY || '',
+  openaiApiKey: '',
   openaiModel: 'gpt-4o',
-  anthropicApiKey: import.meta.env.VITE_ANTHROPIC_API_KEY || '',
+  anthropicApiKey: '',
   anthropicModel: import.meta.env.CLAUDE_MODEL || 'claude-3-5-sonnet-20240620',
-  groqApiKey: import.meta.env.VITE_GROQ_API_KEY || '',
+  groqApiKey: '',
   groqModel: 'llama-3.3-70b-versatile',
   ollamaUrl: 'http://127.0.0.1:11434',
   ollamaModel: 'gemma3:4b',
@@ -106,10 +107,6 @@ function normalizeAiSettings(parsed: any): AISettings {
   }
 
   // Secondary fallback check: if saved value is an empty string but env has a value, use env
-  if (!parsed.geminiApiKey && DEFAULT_AI_SETTINGS.geminiApiKey) merged.geminiApiKey = DEFAULT_AI_SETTINGS.geminiApiKey;
-  if (!parsed.openaiApiKey && DEFAULT_AI_SETTINGS.openaiApiKey) merged.openaiApiKey = DEFAULT_AI_SETTINGS.openaiApiKey;
-  if (!parsed.anthropicApiKey && DEFAULT_AI_SETTINGS.anthropicApiKey) merged.anthropicApiKey = DEFAULT_AI_SETTINGS.anthropicApiKey;
-  if (!parsed.groqApiKey && DEFAULT_AI_SETTINGS.groqApiKey) merged.groqApiKey = DEFAULT_AI_SETTINGS.groqApiKey;
   if (!parsed.googleMapsApiKey && DEFAULT_AI_SETTINGS.googleMapsApiKey) merged.googleMapsApiKey = DEFAULT_AI_SETTINGS.googleMapsApiKey;
   if (!parsed.openWeatherMapApiKey && DEFAULT_AI_SETTINGS.openWeatherMapApiKey) merged.openWeatherMapApiKey = DEFAULT_AI_SETTINGS.openWeatherMapApiKey;
 
@@ -297,7 +294,7 @@ export function useSharedSettings() {
 
   /**
    * Builds the core configuration payload containing all settings, thresholds,
-   * equipment profiles, AI keys, and Garmin Connect secrets.
+   * equipment profiles and legacy integration settings. Coach credentials are omitted.
    */
   const buildConfigPayload = () => ({
     application: 'VeloAnalytics',
@@ -313,7 +310,7 @@ export function useSharedSettings() {
     theme,
     smoothingWindow,
     metricSmoothingWindow,
-    aiSettings,
+    aiSettings: redactCoachCredentials(aiSettings),
     sleepHistory,
     hrvHistory,
     pmcIncludedSports,
@@ -324,7 +321,7 @@ export function useSharedSettings() {
 
   /**
    * Export Settings (Config Bundle)
-   * Serializes user settings, API keys, and Garmin secrets into a lightweight JSON file.
+   * Serializes user settings and retained integration settings, excluding coach credentials.
    */
   const exportSettings = async () => {
     const config = {
