@@ -2,7 +2,8 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Image, Table, FileDown, Download, Info, Pencil, Check, XCircle } from 'lucide-react';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
-import { ActivitySummary } from '../../types';
+import { ActivitySummary, CyclingDataPoint } from '../../types';
+import { minimumObserved, localSourceTime } from '../../lib/activityDetailStats';
 import { formatNumericalDuration, cn } from '../../lib/utils';
 import { exportToCSV } from '../../lib/csvExport';
 import { format } from 'date-fns';
@@ -20,6 +21,8 @@ interface ActivityDetailsProps {
   updateActivityName: (id: string, newName: string) => void;
   currentActivityId: string | null;
   equipmentName?: string;
+  points: CyclingDataPoint[];
+  localTimeZone: string | null;
   estimatedCp: number | null;
   userWeight: number | null;
   weightUnit: 'kg' | 'lbs';
@@ -50,6 +53,8 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
   updateActivityName,
   currentActivityId,
   equipmentName,
+  points,
+  localTimeZone,
   estimatedCp,
   userWeight,
   weightUnit,
@@ -57,6 +62,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
   exportGPX,
   exportFullCSV
 }) => {
+  const minima = React.useMemo(() => ({ power: minimumObserved(points, 'power'), heartRate: minimumObserved(points, 'heartRate'), cadence: minimumObserved(points, 'cadence'), speed: minimumObserved(points, 'speed') }), [points]);
   if (!summary) return null;
 
   const sportCategory = summary.sportCategory || 'cycling';
@@ -220,7 +226,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
               <div className="grid grid-cols-2 gap-4">
                 <MetadataGroup title="Activity information" entries={[
                   ['Activity date', summary.profileSnapshot?.date.date ?? 'Unresolved'],
-                  ['Source start (UTC)', summary.profileStartEvidence && summary.profileStartEvidence.basis !== 'unknown' && summary.profileStartEvidence.instant ? summary.profileStartEvidence.instant : 'Unavailable'],
+                  ['Source start (local)', localSourceTime(summary.profileStartEvidence, localTimeZone)],
                   ['Discipline', sportMeta.label + (subSportLabel && subSportLabel.toLowerCase() !== sportMeta.label.toLowerCase() ? ' · ' + subSportLabel : '')],
                   ['Source', summary.source ? humanizeEnumLabel(summary.source) : 'Unknown'],
                   ['Equipment', equipmentName ?? 'Not assigned'],
@@ -228,28 +234,29 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
                 <MetadataGroup title="Timing and distance" entries={[
                   ['Duration', formatNumericalDuration(summary.duration)],
                   ['Distance', numeric(summary.distance / 1000, 'km', 2)],
-                  ['Elevation gain', numeric(summary.totalAscent, 'm')],
+                  ['Ascent', numeric(summary.totalAscent, 'm')],
                   ['Average temperature', numeric(summary.avgTemperature, '°C', 1)],
                 ]} />
               </div>
               <div className="rounded-xl border border-app-border overflow-hidden">
                 <h4 className="font-semibold text-sm px-4 py-3">Performance statistics</h4>
                 <table aria-label="Activity performance statistics" className="w-full text-xs table-fixed">
-                  <thead className="bg-app-bg text-app-muted"><tr>{['Metric','Average','Maximum','Minimum','Additional measure'].map((label,index) => <th key={label} scope="col" className={'px-3 py-3 font-semibold ' + (index === 0 || index === 4 ? 'text-left' : 'text-right')}>{label}</th>)}</tr></thead>
+                  <thead className="bg-app-bg text-app-muted"><tr>{['Metric','Min','Avg','Max'].map((label,index) => <th key={label} scope="col" className={'px-3 py-3 font-semibold ' + (index === 0 ? 'text-left' : 'text-right')}>{label}</th>)}</tr></thead>
                   <tbody>
                     {[
-                      ...(hasPower ? [{ label:'Power (W)', color:METRIC_COLORS.power.hex, avg:numeric(summary.avgPower), max:numeric(summary.maxPower), extra:'xPower: ' + numeric(summary.xPower,'W') }] : []),
-                      ...(hasPower && weightKg > 0 ? [{ label:'Power (W/kg)', color:METRIC_COLORS.power.hex, avg:numeric(summary.avgPower === undefined ? undefined : summary.avgPower / weightKg,'',1), max:numeric(summary.maxPower === undefined ? undefined : summary.maxPower / weightKg,'',1), extra:'—' }] : []),
-                      { label:'Heart rate (bpm)', color:METRIC_COLORS.heartRate.hex, avg:numeric(summary.avgHeartRate), max:numeric(summary.maxHeartRate), extra:'—' },
-                      ...(!isStrength ? [
-                        { label:isSwimming || isRowing ? 'Stroke rate (spm)' : 'Cadence (' + (isCycling ? 'rpm' : 'spm') + ')', color:METRIC_COLORS.cadence.hex, avg:numeric(summary.avgCadence), max:numeric(summary.maxCadence), extra:'—' },
-                        { label:'Speed (km/h)', color:METRIC_COLORS.speed.hex, avg:numeric(summary.avgSpeed,'',1), max:numeric(summary.maxSpeed,'',1), extra:'—' },
-                        { label:'Elevation (m)', color:METRIC_COLORS.altitude.hex, avg:'—',max:'—',extra:'Ascent: ' + numeric(summary.totalAscent,'m') },
+                      ...(hasPower ? [
+                        { label:'Power (W)', color:METRIC_COLORS.power.hex, min:numeric(minima.power), avg:numeric(summary.avgPower), max:numeric(summary.maxPower) },
+                        { label:'xPower (weighted power, W)', color:METRIC_COLORS.power.hex, min:'—', avg:numeric(summary.xPower), max:'—' },
                       ] : []),
-                    ].map(row => <tr key={row.label} className="border-t border-app-border/50"><th scope="row" className="px-3 py-3 text-left font-medium"><span className="inline-block w-2 h-2 rounded-full mr-2" style={{backgroundColor:row.color}} />{row.label}</th><td className="px-3 py-3 text-right tabular-nums">{row.avg}</td><td className="px-3 py-3 text-right tabular-nums">{row.max}</td><td className="px-3 py-3 text-right text-app-muted">—</td><td className="px-3 py-3 text-app-muted">{row.extra}</td></tr>)}
+                      ...(hasPower && weightKg > 0 ? [{ label:'Power (W/kg)', color:METRIC_COLORS.power.hex, min:numeric(minima.power === undefined ? undefined : minima.power / weightKg,'',1), avg:numeric(summary.avgPower === undefined ? undefined : summary.avgPower / weightKg,'',1), max:numeric(summary.maxPower === undefined ? undefined : summary.maxPower / weightKg,'',1) }] : []),
+                      { label:'Heart rate (bpm)', color:METRIC_COLORS.heartRate.hex, min:numeric(minima.heartRate), avg:numeric(summary.avgHeartRate), max:numeric(summary.maxHeartRate) },
+                      ...(!isStrength ? [
+                        { label:isSwimming || isRowing ? 'Stroke rate (spm)' : 'Cadence (' + (isCycling ? 'rpm' : 'spm') + ')', color:METRIC_COLORS.cadence.hex, min:numeric(minima.cadence), avg:numeric(summary.avgCadence), max:numeric(summary.maxCadence) },
+                        { label:'Speed (km/h)', color:METRIC_COLORS.speed.hex, min:numeric(minima.speed,'',1), avg:numeric(summary.avgSpeed,'',1), max:numeric(summary.maxSpeed,'',1) },
+                      ] : []),
+                    ].map(row => <tr key={row.label} className="border-t border-app-border/50"><th scope="row" className="px-3 py-3 text-left font-medium"><span className="inline-block w-2 h-2 rounded-full mr-2" style={{backgroundColor:row.color}} />{row.label}</th><td className="px-3 py-3 text-right tabular-nums">{row.min}</td><td className="px-3 py-3 text-right tabular-nums">{row.avg}</td><td className="px-3 py-3 text-right tabular-nums">{row.max}</td></tr>)}
                   </tbody>
                 </table>
-                <p className="text-xs text-app-muted px-4 py-3 border-t border-app-border">— indicates an unavailable or unqualified summary measure. Minimum statistics are not currently retained in activity summaries.</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <MetadataGroup title="Training load and energy" entries={[

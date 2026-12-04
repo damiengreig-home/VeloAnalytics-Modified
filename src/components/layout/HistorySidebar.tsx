@@ -32,6 +32,11 @@ interface HistorySidebarProps {
   setSelectedHistoryIds: (ids: string[] | ((prev: string[]) => string[])) => void;
   history: HistoricalActivity[];
   staleProfileActivityIds: ReadonlySet<string>;
+  recoveryActivityIds: ReadonlySet<string>;
+  onRefreshAll: () => void;
+  refreshDisabled: boolean;
+  isRefreshing: boolean;
+  refreshProgress: { completed:number; total:number; refreshed:number; blocked:{id:string;reason:string}[] } | null;
   sortedHistory: HistoricalActivity[];
   currentActivityId: string | null;
   searchQuery: string;
@@ -68,6 +73,7 @@ export const HistorySidebar = React.memo(({
   setSelectedHistoryIds,
   history,
   staleProfileActivityIds,
+  recoveryActivityIds, onRefreshAll, refreshDisabled, isRefreshing, refreshProgress,
   sortedHistory,
   currentActivityId,
   searchQuery,
@@ -189,6 +195,13 @@ export const HistorySidebar = React.memo(({
           }}
         />
                 
+      {(recoveryActivityIds.size > 0 || refreshProgress) && <div className="mb-3 space-y-2 text-xs">
+        {recoveryActivityIds.size > 0 && <button type="button" disabled={refreshDisabled} onClick={onRefreshAll} className="w-full rounded-lg border border-orange-500/50 px-3 py-2 text-orange-500 font-bold disabled:opacity-50">{isRefreshing ? 'Refreshing…' : 'Refresh All (' + recoveryActivityIds.size + ')'}</button>}
+        {refreshProgress && <div role="status" className="text-app-muted">
+          {refreshProgress.completed}/{refreshProgress.total} processed · {refreshProgress.refreshed} qualified · {refreshProgress.blocked.length} blocked
+          {refreshProgress.blocked.length > 0 && <details className="mt-2"><summary>Blocked activity reasons</summary><ul className="space-y-1">{refreshProgress.blocked.map(item => <li key={item.id}>{history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul></details>}
+        </div>}
+      </div>}
       <AnimatePresence>
         {isHistoryExpanded && (
           <motion.div 

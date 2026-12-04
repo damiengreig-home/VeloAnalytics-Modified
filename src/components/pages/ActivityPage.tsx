@@ -38,7 +38,7 @@ interface ActivityPageProps {
 }
 
 // Analytical inputs and callbacks originate in the persistent application shell.
-const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics', "W' Balance"] as const;
+const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics'] as const;
 type ActivityTab = typeof activityTabs[number];
 
 export function ActivityPage(p: ActivityPageProps) {
@@ -83,7 +83,6 @@ export function ActivityPage(p: ActivityPageProps) {
       {tab === 'Cycling Dynamics' && <section className="space-y-4">
         {p.showDynamics ? <><CyclingDynamicsCharts {...p.dynamicsTimeline} /><CyclingDynamicsSection {...p.dynamics} /></> : <p className="text-sm text-app-muted">Cycling dynamics unavailable for this activity.</p>}
       </section>}
-      {tab === "W' Balance" && <section>{p.showPower ? <WPrimeAnalysis {...p.wPrime} /> : <p className="text-sm text-app-muted">W' Balance unavailable for this activity.</p>}</section>}
     </div>
   );
 }
