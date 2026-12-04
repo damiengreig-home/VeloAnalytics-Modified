@@ -24,7 +24,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
 | VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Accepted |
-| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | In progress |
+| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Implemented |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–026 | Proposed |
 
 ---

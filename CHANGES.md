@@ -143,4 +143,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 ### VA-SEC-026 native dependency remediation
 
-- Replace the yanked native pin-project-lite 0.2.18 lock entry with owner-approved Cargo-generated 0.2.19. No other dependency, manifest, application code, licence, workflow or native permission changes. Owner-local candidate resolution and raw advisory evidence reviewed; existing inactive chrono maintenance warning remains subject to D7. Final qualification and owner acceptance outstanding; no native build or release authorised.
+- Replace the yanked native pin-project-lite 0.2.18 lock entry with owner-approved Cargo-generated 0.2.19. No other dependency, manifest, application code, licence, workflow or native permission changes. Owner-local candidate resolution and raw advisory evidence reviewed; existing inactive chrono maintenance warning remains subject to D7. Owner-local final qualification passed 164 regression cases, lint, web build, fresh Bun audit, locked guard and HTTP smoke; prior browser/FIT evidence retained for unchanged frontend scope. No fresh FIT runtime or native build/release qualification; owner acceptance separate.
