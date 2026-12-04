@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { performanceBuckets } from '../src/lib/performanceScope.ts';
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+test('dose sums and RI weights by stress, keeping missing intensity absent',()=>{
+  const rows=[{date:'2026-12-01',activity:{bikeScore:40,relativeIntensity:0.5}},{date:'2026-12-01',activity:{bikeScore:60,relativeIntensity:1}},{date:'2026-12-03',activity:{bikeScore:50}}];
+  const period={start:'2026-12-01',end:'2026-12-03'};
+  const daily=performanceBuckets(rows,period,'daily','2026-12-04');
+  assert.deepEqual(daily.map(x=>[x.label,x.bikeScore,x.relativeIntensity]),[['2026-12-01',100,0.8],['2026-12-02',0,undefined],['2026-12-03',50,undefined]]);
+  assert.equal(performanceBuckets(rows,period,'weekly','2026-12-04')[0].relativeIntensity,0.8);
+});
+test('performance has separate dose pane and in-header focus controls',()=>{
+  assert.doesNotMatch(read('src/components/analysis/PmcAnalysis.tsx'),/Daily Training Dose & Intensity|dataKey="relativeIntensity"/);
+  const dose=read('src/components/analysis/TrainingLoadAnalysis.tsx');assert.match(dose,/Daily Training Dose & Intensity/);assert.match(dose,/dataKey="relativeIntensity"/);assert.match(dose,/'daily','weekly','monthly','yearly'/);
+  for(const component of ['PmcAnalysis','PowerCurveAnalysis','TrainingLoadAnalysis','VolumeTrendsAnalysis']) assert.match(read('src/components/analysis/'+component+'.tsx'),/renderRight=\{panelAction\}/);
+  assert.match(read('src/components/pages/ActivityHistoryPage.tsx'),/auto-rows-fr/);
+  assert.doesNotMatch(read('src/components/pages/ActivityPage.tsx'),/tab === "W' Balance"/);
+});

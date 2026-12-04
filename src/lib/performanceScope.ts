@@ -5,7 +5,7 @@ import { isCyclingRecord } from './catalogueFilter.ts';
 
 export type PerformancePreset = 'all' | '1year' | '6months' | '3months' | '6weeks' | 'custom';
 export type PerformancePeriod = { start: string; end: string } | null;
-export type PerformanceGrain = 'weekly' | 'monthly' | 'yearly';
+export type PerformanceGrain = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type DatedActivity = { activity: HistoricalActivity; date: string };
 
 const utc = (date: string) => new Date(date + 'T00:00:00Z');
@@ -79,6 +79,7 @@ export function performanceBestCurve(rows: DatedActivity[], stale: ReadonlySet<s
 /** Start buckets on Monday, first of month or first of year; totals include only scoped rows. */
 function bucketStart(date: string, grain: PerformanceGrain): string {
   const value = utc(date);
+  if (grain === 'daily') return date;
   if (grain === 'weekly') value.setUTCDate(value.getUTCDate() - (value.getUTCDay() + 6) % 7);
   else if (grain === 'monthly') value.setUTCDate(1);
   else value.setUTCMonth(0, 1);
@@ -104,15 +105,24 @@ export function performanceBuckets(rows: DatedActivity[], period: PerformancePer
     const key = day(cursor);
     const group = grouped.get(key) ?? [];
     const score = Math.round(group.reduce((sum, a) => sum + finite(a.bikeScore), 0) * 10) / 10;
+    let weightedRI = 0, totalWeight = 0;
+    for (const a of group) {
+      const ri = Number.isFinite(a.relativeIntensity) ? a.relativeIntensity : (a.xPower && a.cp && a.cp > 0 ? Number((a.xPower/a.cp).toFixed(2)) : undefined);
+      if (typeof ri !== 'number' || !Number.isFinite(ri) || ri <= 0) continue;
+      const weight = Number.isFinite(a.bikeScore) && a.bikeScore > 0 ? a.bikeScore : 1;
+      weightedRI += ri * weight; totalWeight += weight;
+    }
     result.push({
-      label: grain === 'weekly' ? key : grain === 'monthly' ? key.slice(0, 7) : key.slice(0, 4),
+      relativeIntensity: totalWeight > 0 ? Number((weightedRI / totalWeight).toFixed(2)) : undefined,
+      label: grain === 'daily' || grain === 'weekly' ? key : grain === 'monthly' ? key.slice(0, 7) : key.slice(0, 4),
       bikeScore: score, cyclingStress: score,
       duration: group.reduce((sum, a) => sum + finite(a.duration), 0),
       work: group.reduce((sum, a) => sum + (Number.isFinite(a.work) ? a.work! : finite(a.avgPower) * finite(a.duration) / 1000), 0),
       distance: group.reduce((sum, a) => sum + finite(a.distance), 0),
       elevation: group.reduce((sum, a) => sum + finite(a.totalAscent), 0),
     });
-    if (grain === 'weekly') cursor.setUTCDate(cursor.getUTCDate() + 7);
+    if (grain === 'daily') cursor.setUTCDate(cursor.getUTCDate() + 1);
+    else if (grain === 'weekly') cursor.setUTCDate(cursor.getUTCDate() + 7);
     else if (grain === 'monthly') cursor.setUTCMonth(cursor.getUTCMonth() + 1);
     else cursor.setUTCFullYear(cursor.getUTCFullYear() + 1);
     if (cursor.getUTCFullYear() > 9999) break;

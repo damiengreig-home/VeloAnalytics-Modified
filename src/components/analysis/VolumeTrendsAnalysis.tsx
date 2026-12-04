@@ -19,6 +19,8 @@ import { ALL_SPORTS_ORDER, SPORT_CONFIG } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
 interface VolumeTrendsAnalysisProps {
+  panelAction?: React.ReactNode;
+  chartHeight?: number;
   activeMetric: MetricType;
   setActiveMetric: (metric: MetricType) => void;
   isExpanded: boolean;
@@ -49,7 +51,8 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
   data,
   pmcSportFilter = 'included',
   setPmcSportFilter,
-  availableSports = ALL_SPORTS_ORDER
+  availableSports = ALL_SPORTS_ORDER,
+  panelAction, chartHeight = 350
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   
@@ -94,6 +97,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
         isExpanded={isExpanded}
         onToggle={() => setIsExpanded(!isExpanded)}
         exportActions={exportActions}
+        renderRight={panelAction}
         infoContent={{
           title: "Volume Trends",
           description: "Analyzes your weekly and monthly activity volume. Tracks total distance, elevation gain, and time to ensure consistent training progression."
@@ -190,8 +194,8 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
               )}
 
               {/* Chart Container */}
-              <div className="h-[350px] w-full min-w-0 min-h-[350px]">
-                <ResponsiveContainer width="100%" height="100%" minWidth={100} minHeight={350}>
+              <div className="w-full min-w-0" style={{height:chartHeight}}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={100} minHeight={chartHeight}>
                   <BarChart data={data}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
                     <XAxis 

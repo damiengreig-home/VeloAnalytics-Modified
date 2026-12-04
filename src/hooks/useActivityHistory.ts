@@ -115,7 +115,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   const [pmcFocus, setPmcFocus] = useState<string | null>(null);
   const [pmcSportFilter, setPmcSportFilter] = useState<'included' | SportCategory>('included');
 
-  const [trainingLoadRange, setTrainingLoadRange] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
+  const [trainingLoadRange, setTrainingLoadRange] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly');
   const [volumeTrendsRange, setVolumeTrendsRange] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
   const [bikeScoreSummaryView, setBikeScoreSummaryView] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
 

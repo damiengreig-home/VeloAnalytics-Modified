@@ -17,6 +17,8 @@ import { exportComponentAsImage } from '../../lib/chartExport';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
 interface PowerCurveAnalysisProps {
+  panelAction?: React.ReactNode;
+  chartHeight?: number;
   isPowerCurveExpanded: boolean;
   setIsPowerCurveExpanded: (expanded: boolean) => void;
   selectedHistoryIds: string[];
@@ -39,7 +41,8 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
   rolling90DayBestCurve,
   getComparisonCurves,
   mmpCurveRef,
-  theme
+  theme,
+  panelAction, chartHeight = 400
 }) => {
   const exportActions: ExportAction[] = [
     {
@@ -63,6 +66,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
         isExpanded={isPowerCurveExpanded}
         onToggle={() => setIsPowerCurveExpanded(!isPowerCurveExpanded)}
         exportActions={exportActions}
+        renderRight={panelAction}
         infoContent={{
           title: "Power Curve",
           description: summary ? "Compares your maximum power outputs against your 90-day and all-time bests." : "Best power across qualified cycling activities in the selected period."
@@ -95,8 +99,8 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                 )}
               </div>
               
-              <div className="h-[400px] w-full min-w-0 min-h-[400px]">
-                <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={400}>
+              <div className="w-full min-w-0" style={{height:chartHeight}}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={chartHeight}>
                   <LineChart data={(() => {
                     const durations = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600];
                     const comparisons = getComparisonCurves();
