@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Image, ChartArea, BarChart3 } from 'lucide-react';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
-import { MetricLane } from './MetricLane';
+import { MetricOverlay } from './MetricOverlay';
 import { cn } from '../../lib/utils';
 import { CyclingDataPoint, SportCategory, ZoneDefinition } from '../../types';
 import { exportComponentAsImage } from '../../lib/chartExport';
@@ -95,8 +95,8 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
         title="Metric Analysis"
         description={
           sportCategory === 'cycling'
-            ? "Deep dive into your performance data with synchronized power, heart rate, and pacing charts"
-            : "Deep dive into synchronized telemetry channels including pace, heart rate, cadence, and elevation"
+            ? "Deep dive into your performance data with overlaid power, heart rate, and pacing series"
+            : "Deep dive into overlaid telemetry channels including pace, heart rate, cadence, and elevation"
         }
         isExpanded={isChartExpanded}
         onToggle={() => setIsChartExpanded(!isChartExpanded)}
@@ -176,45 +176,22 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
             </div>
 
             <div ref={chartAreaRef} className="flex flex-col border border-app-border/50 rounded-2xl overflow-hidden bg-app-bg/20">
-              {activeMetrics.map((metric, index) => (
-                <MetricLane 
-                  key={metric}
-                  metric={metric}
-                  config={metricsConfig[metric] || { label: metric.toUpperCase(), color: '#f97316', unit: '' }}
-                  data={smoothedData}
-                  activePoint={activePoint}
-                  onMouseMove={(e) => {
-                    if (!isPointLocked && e && e.activeTooltipIndex !== undefined) {
-                      setActivePoint(e.activeTooltipIndex);
-                    }
-                  }}
-                  onMouseLeave={() => {
-                    if (!isPointLocked) setActivePoint(null);
-                  }}
-                  onClick={(e) => {
-                    if (e && e.activeTooltipIndex !== undefined) {
-                      if (isPointLocked && activePoint === e.activeTooltipIndex) {
-                        setIsPointLocked(false);
-                        setActivePoint(null);
-                      } else {
-                        setIsPointLocked(true);
-                        setActivePoint(e.activeTooltipIndex);
-                      }
-                    }
-                  }}
-                  isLast={index === activeMetrics.length - 1}
-                  syncId="activity-sync"
-                  height={metric === 'riderPosition' ? 90 : 160}
-                  estimatedCp={estimatedCp}
-                  cp={cp}
-                  manualCP={manualCP}
-                  powerZoneDefinitions={powerZoneDefinitions}
-                  hrZoneDefinitions={hrZoneDefinitions}
-                  maxHR={maxHR}
-                  showCP={true}
-                  showECP={true}
-                />
-              ))}
+              <MetricOverlay
+                metrics={activeMetrics.filter(key => key in metricsConfig)}
+                config={metricsConfig}
+                data={smoothedData}
+                activePoint={activePoint}
+                onMouseMove={e => { if (!isPointLocked && e?.activeTooltipIndex !== undefined) setActivePoint(Number(e.activeTooltipIndex)); }}
+                onMouseLeave={() => { if (!isPointLocked) setActivePoint(null); }}
+                onClick={e => {
+                  if (e?.activeTooltipIndex === undefined) return;
+                  const index = Number(e.activeTooltipIndex);
+                  if (isPointLocked && activePoint === index) { setIsPointLocked(false); setActivePoint(null); }
+                  else { setIsPointLocked(true); setActivePoint(index); }
+                }}
+                cp={cp} estimatedCp={estimatedCp} maxHR={maxHR}
+                powerZoneDefinitions={powerZoneDefinitions} hrZoneDefinitions={hrZoneDefinitions}
+              />
             </div>
           </motion.div>
         )}
