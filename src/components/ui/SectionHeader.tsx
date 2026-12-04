@@ -16,6 +16,7 @@ interface SectionHeaderProps {
   description?: string;
   isExpanded: boolean;
   onToggle: () => void;
+  hideToggle?: boolean;
   exportActions?: ExportAction[];
   renderRight?: React.ReactNode;
   className?: string;
@@ -31,6 +32,7 @@ export const SectionHeader = ({
   description, 
   isExpanded, 
   onToggle, 
+  hideToggle = false,
   exportActions,
   renderRight,
   className,
@@ -137,7 +139,7 @@ export const SectionHeader = ({
             </div>
           )}
 
-          <button 
+          {!hideToggle && <button 
             onClick={onToggle}
             type="button" aria-expanded={isExpanded} aria-label={(isExpanded ? 'Collapse ' : 'Expand ') + title}
             className="px-3 py-1.5 bg-app-card border border-app-border rounded-full text-[10px] font-bold uppercase tracking-widest text-orange-500/60 hover:text-orange-500 hover:border-orange-500/30 transition-all flex items-center gap-2 group export-ignore"
@@ -153,7 +155,7 @@ export const SectionHeader = ({
                 <ChevronDown className="w-3 h-3 group-hover:translate-y-0.5 transition-transform" />
               </>
             )}
-          </button>
+          </button>}
         </div>
       </div>
 

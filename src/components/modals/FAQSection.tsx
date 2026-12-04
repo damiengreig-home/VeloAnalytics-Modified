@@ -232,7 +232,7 @@ const FAQ_DATA: FAQCategory[] = [
     items: [
       {
         question: "How do I navigate the three pages?",
-        beginnerAnswer: "Activity History is the default page for browsing, filtering and comparing recorded activities. Select an activity to open Activity for individual ride analysis. Athlete manages effective-dated physiological parameters and displays descriptive activity totals. Manage global training zones and equipment in Settings.",
+        beginnerAnswer: "Performance is the default page for cycling-only historical analysis. Choose one shared date period for the best power curve, PMC, training load and volume charts. Activity contains the searchable, collapsible catalogue and individual ride analysis tabs. Athlete manages effective-dated physiological parameters and descriptive activity totals. Manage global training zones and equipment in Settings.",
         technicalAnswer: "The three pages share application state. Athlete is the sole physiological configuration editor. Parameter versions have inclusive starts and derived exclusive ends at the next version's start. Same-day superseded versions have empty intervals. Historical corrections retain their version; confirmed deletion reconnects dates and resequences versions. Baseline version 0 remains editable. Settings > Zones owns power and heart rate zone percentages as global classification settings, with adjoining boundaries updated together and the final range open. Each activity uses its attributable historical CP and maximum heart rate to calculate absolute thresholds. Changing a global zone policy invalidates affected historical classifications. Previously dated zone configurations are retained as inactive migration evidence in configuration exports. Reopen affected activities to refresh their calculations; legacy caches without sufficient evidence or changed virtual-power mass require original-source reprocessing. PMC and load are withheld for scopes with unqualified results.",
         keywords: ["navigation", "athlete", "activity", "history", "pages"]
       },
@@ -243,14 +243,14 @@ const FAQ_DATA: FAQCategory[] = [
         keywords: ["import", "files", "fit", "uploading"]
       },
       {
-        question: "What is the Activity History search syntax?",
+        question: "What is the Activity Catalogue search syntax?",
         beginnerAnswer: "You can find specific rides instantly using prefixes! Try typing 'score:100' to see only rides with that stress score, 'watts:250' for specific power efforts, or 'time:1h' for ride length. You can also search by 'date:2026' or 'file:Lunch'.",
         technicalAnswer: "The history search engine uses strict field-mapping. Supported prefixes include: score: (BikeScore), watts: (Avg Power), time: (Duration), date: (Activity Date), file: (Original Filename), and name: (Activity Name). Combinations like 'MyWhoosh score:120' are supported using AND logic.",
         keywords: ["search", "filter", "syntax", "how to", "commands", "prefix", "format", "find", "score", "watts", "time", "date"]
       },
       {
         question: "How do I find a specific ride in my long history?",
-        beginnerAnswer: "Use the search bar in the Activity History panel! You can search generally by name, or use strict commands like 'score:90', 'watts:250', or 'time:1h' to be more precise.",
+        beginnerAnswer: "Use the search bar in the Activity Catalogue! You can search generally by name, or use strict commands like 'score:90', 'watts:250', or 'time:1h' to be more precise.",
         technicalAnswer: "The search supports a tokenized syntax. You can use prefixes like score:, bikescore:, watts:, p:, w:, date:, name:, file:, and time: to filter specific data fields without ambiguity.",
         keywords: ["search", "filter", "find", "history", "bikescore", "power", "wattage", "duration", "time", "syntax"]
       },
@@ -390,7 +390,7 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How do I log a strength or multisport workout without a .FIT file?",
-        beginnerAnswer: "Click the '+' (Quick-Log) button in the top bar or Activity History header. Pick any sport (including Strength, XC Skiing, Cycling, Running, Swimming, Rowing, Hiking, or Cross-Train), enter duration, optional distance/avg HR/RPE—or load a Strength template like Lower Body Strength—and save straight into your local calendar and PMC.",
+        beginnerAnswer: "Click the '+' (Quick-Log) button in the top bar or Activity Catalogue header. Pick any sport (including Strength, XC Skiing, Cycling, Running, Swimming, Rowing, Hiking, or Cross-Train), enter duration, optional distance/avg HR/RPE—or load a Strength template like Lower Body Strength—and save into your local catalogue. Only eligible dated cycling activities contribute to Performance.",
         technicalAnswer: "QuickLogModal creates a local ActivitySummary entry directly in IndexedDB without requiring binary FIT telemetry. It supports built-in StrengthTemplate presets (Lower Body Strength, Upper Push / Pull, Cyclist Core & Stability), automatic stressSource assignment (HRSS when Avg HR is provided vs. Foster CR-10 sRPE otherwise), and instant inclusion in PMC, Training Load, and Volume Trends.",
         keywords: ["quick log", "quick-log", "manual", "log", "plus", "template", "no fit", "gym", "strength", "xc ski"]
       },

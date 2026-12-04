@@ -26,17 +26,21 @@ import { CyclingDataPoint, WeatherData, StrengthTemplate } from './types';
 import { useMetricsWorker } from './hooks/useMetricsWorker';
 import { useSharedSettings, PROFILE_DEFAULTS } from './hooks/useSharedSettings';
 import { useActivityHistory } from './hooks/useActivityHistory';
+import { usePerformanceScope } from './hooks/usePerformanceScope';
 import { useDashboardState } from './hooks/useDashboardState';
 import { usePageNavigation } from './hooks/usePageNavigation';
 import type { AppPage } from './lib/navigation';
-import type { SportCategory } from './types';
+
 import { ActivityPage } from './components/pages/ActivityPage';
+import { HistorySidebar } from './components/layout/HistorySidebar';
+import type { CatalogueFilter } from './lib/catalogueFilter';
+import { ChevronsRight } from 'lucide-react';
 import { ActivityHistoryPage } from './components/pages/ActivityHistoryPage';
 import { AthletePage } from './components/pages/AthletePage';
 import { useDataSmoothing } from './hooks/useDataSmoothing';
 import { useExportActions } from './hooks/useExportActions';
 import { useFileUploader } from './hooks/useFileUploader';
-import { calculationSettings, profileInputsMatch } from './lib/athleteCalculationProfile';
+import { calculationSettings, profileInputsMatch, profileSemanticKey } from './lib/athleteCalculationProfile';
 
 import { ExportProgress } from './components/ui/ExportProgress';
 
@@ -44,7 +48,7 @@ import {
   calculateLapSummary, 
   getZonesFromDefinitions, 
 } from './services/metrics';
-import { ALL_SPORTS_ORDER } from './services/sportUtils';
+
 
 // Fix for Leaflet icons in React
 let DefaultIcon = L.icon({
@@ -67,15 +71,11 @@ export default function App() {
     cpWPrime, setCpWPrime,
     originalFile, setOriginalFile,
     currentActivityId, setCurrentActivityId,
-    pmcData, staleProfileActivityIds, loadAnalyticsBlocked, profileRefreshIssue,
-    pmcDateRange, setPmcDateRange,
+    staleProfileActivityIds, loadAnalyticsBlocked, profileRefreshIssue,
     pmcFocus, setPmcFocus,
-    pmcSportFilter, setPmcSportFilter,
     currentPMC,
     trainingLoadRange, setTrainingLoadRange,
     volumeTrendsRange, setVolumeTrendsRange,
-    trainingLoadData,
-    volumeTrendsData,
     allTimeBestCurve,
     rolling90DayBestCurve,
     addToHistory,
@@ -83,13 +83,15 @@ export default function App() {
     addManualActivity,
     flushHistoryBuffer,
     loadFromHistory, cancelPendingLoad,
-    recalculateAffectedActivities, profileBatchProgress, isRecalculatingProfiles,
+    recalculateAffectedActivities, recoveryActivityIds, profileBatchProgress, isRecalculatingProfiles,
     removeFromHistory: baseRemoveFromHistory,
     removeMultipleFromHistory: baseRemoveMultipleFromHistory,
     updateActivityName: baseUpdateActivityName,
     updateActivityBike,
     updateActivitySummary
   } = useActivityHistory({ workers, settings });
+  const performance = usePerformanceScope(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, trainingLoadRange, volumeTrendsRange, workers.calculatePMC);
+  const trainingLoadData = performance.load;
 
   const {
     cp,
@@ -108,7 +110,9 @@ export default function App() {
     strengthTemplates, setStrengthTemplates
   } = settings;
 
-  const activityProfileCurrent = !!summary && profileInputsMatch(summary.profileSnapshot, settings.resolveActivityProfile(summary.profileStartEvidence));
+  const selectedCatalogueIdentity = history.find(h => h.id === currentActivityId)?.profileInputIdentity;
+  const activityProfileCurrent = !!summary && profileInputsMatch(summary.profileSnapshot, settings.resolveActivityProfile(summary.profileStartEvidence)) &&
+    (!selectedCatalogueIdentity || (!!summary.profileSnapshot && profileSemanticKey(summary.profileSnapshot) === selectedCatalogueIdentity));
   const activitySettings = calculationSettings(
     activityProfileCurrent && summary?.profileSnapshot ? summary.profileSnapshot : settings.referenceSnapshot,
     PROFILE_DEFAULTS, weightUnit
@@ -157,7 +161,7 @@ export default function App() {
   const { page } = navigation;
   const [historySearch, setHistorySearch] = useState('');
   const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
-  const [historySport, setHistorySport] = useState<'all' | SportCategory>('all');
+  const [historySport, setHistorySport] = useState<CatalogueFilter>('all');
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [isLoadingActivity, setIsLoadingActivity] = useState(false);
   const [pendingScroll, setPendingScroll] = useState<'overview' | 'curve' | 'pmc' | null>(null);
@@ -462,10 +466,11 @@ export default function App() {
 
   const handleActivityHistoryClick = () => {
     dashboardState.setIsHistoryExpanded(true);
-    navigate('activity-history');
+    navigate('activity');
   };
 
   const handleLoadFromHistory = useCallback(async (id: string): Promise<boolean> => {
+    if (isRecalculatingProfiles) return false;
     const request = ++selectionRequestRef.current;
     const pauseForLoad = isProcessingBatch && !isBatchPaused;
     if (pauseForLoad) {
@@ -500,7 +505,7 @@ export default function App() {
         }
       }
     }
-  }, [loadFromHistory, isProcessingBatch, isBatchPaused, pauseBatch, resumeBatch, setUserLockedView, onForegroundActivityActivated]);
+  }, [isRecalculatingProfiles, loadFromHistory, isProcessingBatch, isBatchPaused, pauseBatch, resumeBatch, setUserLockedView, onForegroundActivityActivated]);
 
   const throttledSetActivePoint = useCallback((index: number | null) => {
     const now = Date.now();
@@ -510,14 +515,40 @@ export default function App() {
     }
   }, []);
 
-  const removeFromHistory = async (id: string) => {
-    await baseRemoveFromHistory(id);
-    setSelectedHistoryIds(prev => prev.filter(selectedId => selectedId !== id));
+  const clearRemovedSelection = (ids: string[]) => {
+    setSelectedHistoryIds(prev => prev.filter(id => !ids.includes(id)));
+    if (!currentActivityId || !ids.includes(currentActivityId)) return;
+    cancelPendingLoad();
+    setCurrentActivityId(null);
+    setSummary(null);
+    setData([]);
+    setOriginalFile(null);
+    setEstimatedCp(null);
+    setCpWPrime(null);
+    setActivePoint(null);
+    setIsPointLocked(false);
+    setIsEditingName(false);
   };
-  
+
+  const removeFromHistory = async (id: string) => {
+    if (isLoadingActivity || isQueueActive || isRecalculatingProfiles) {
+      window.alert('Finish activity loading, import or recalculation before removing activities.');
+      return;
+    }
+    if (!window.confirm('Delete this recorded activity?')) return;
+    await baseRemoveFromHistory(id);
+    clearRemovedSelection([id]);
+  };
+
   const removeMultipleFromHistory = async (ids: string[]) => {
+    if (!ids.length) return;
+    if (isLoadingActivity || isQueueActive || isRecalculatingProfiles) {
+      window.alert('Finish activity loading, import or recalculation before removing activities.');
+      return;
+    }
+    if (!window.confirm('Delete ' + ids.length + ' recorded activities?')) return;
     await baseRemoveMultipleFromHistory(ids);
-    setSelectedHistoryIds([]);
+    clearRemovedSelection(ids);
   };
 
   const updateActivityName = (id: string, newName: string) => {
@@ -826,12 +857,7 @@ export default function App() {
     setActiveMetrics(validDefaults.length > 0 ? validDefaults : availableKeys.slice(0, 2));
   }, [currentActivityId, summary?.sportCategory, hasPowerTelemetry, metricsConfig]);
 
-  const availablePmcSports = React.useMemo(() => {
-    const present = ALL_SPORTS_ORDER.filter(
-      (s) => s === pmcSportFilter || history.some((h) => (h.sportCategory || 'cycling') === s)
-    );
-    return present.length > 0 ? present : ALL_SPORTS_ORDER;
-  }, [history, pmcSportFilter]);
+
 
   const dynamicsMetricsConfig = React.useMemo(() => {
     const base: Record<string, { label: string, color: string, unit: string }> = {};
@@ -924,11 +950,11 @@ export default function App() {
   }, [history, historySortOrder]);
 
   const getComparisonCurves = useCallback(() => {
-    return history
+    return performance.population.scoped.map(row => row.activity)
       .filter(h => selectedHistoryIds.includes(h.id) && !staleProfileActivityIds.has(h.id))
       .map(h => ({ id: h.id, name: h.name, curve: h.powerCurve || h.fullSummary?.powerCurve || [] }))
       .filter(h => h.curve.length > 0);
-  }, [history, selectedHistoryIds, staleProfileActivityIds]);
+  }, [performance.population, selectedHistoryIds, staleProfileActivityIds]);
 
   const gpsPoints = React.useMemo(() => data.filter(p => p.latitude && p.longitude).map(p => [p.latitude!, p.longitude!] as [number, number]), [data]);
 
@@ -937,12 +963,14 @@ export default function App() {
   const showMap = gpsPoints.length > 0;
   const showPower = Boolean(summary && (isCyclingActivity || (summary.avgPower || 0) > 0));
   const showLaps = currentLaps.length > 0 && summary?.sportCategory !== 'strength';
-  const hasHistoryCurves = allTimeBestCurve.length > 0 || rolling90DayBestCurve.length > 0 || getComparisonCurves().length > 0;
+  const hasHistoryCurves = performance.bestCurve.length > 0 || getComparisonCurves().length > 0;
   type PanelControl = [boolean, (expanded: boolean) => void];
   const panels: PanelControl[] = page === 'athlete' ? [
     [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
     [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded],
-  ] : page === 'activity' ? (summary && activityProfileCurrent ? [
+  ] : page === 'activity' ? [
+    [dashboardState.isHistoryExpanded, dashboardState.setIsHistoryExpanded],
+    ...(summary && activityProfileCurrent ? [
     [isOverviewExpanded, setIsOverviewExpanded],
     ...(summary.sportCategory === 'strength' ? [[isStrengthExpanded, setIsStrengthExpanded] as PanelControl] : []),
     ...(summary.sportCategory === 'swimming' && summary.swimSummary ? [[isSwimExpanded, setIsSwimExpanded] as PanelControl] : []),
@@ -950,11 +978,11 @@ export default function App() {
     ...(showDynamics ? [[isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded] as PanelControl, [isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded] as PanelControl] : []),
     ...(showMap ? [[isMapExpanded, setIsMapExpanded] as PanelControl] : []),
     [isDetailsExpanded, setIsDetailsExpanded],
-    ...(showPower ? [[isWPrimeExpanded, setIsWPrimeExpanded] as PanelControl, [isPowerCurveExpanded, setIsPowerCurveExpanded] as PanelControl] : []),
+    ...(showPower ? [[isPowerCurveExpanded, setIsPowerCurveExpanded] as PanelControl] : []),
     [isZonesExpanded, setIsZonesExpanded],
     ...(showLaps ? [[isLapsExpanded, setIsLapsExpanded] as PanelControl] : []),
-  ] : []) : [
-    [dashboardState.isHistoryExpanded, dashboardState.setIsHistoryExpanded],
+  ] : []) as PanelControl[],
+  ] : [
     ...(hasHistoryCurves ? [[isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] as PanelControl] : []),
     ...(history.length ? [[isPmcExpanded, setIsPmcExpanded] as PanelControl, [isTrainingLoadExpanded, setIsTrainingLoadExpanded] as PanelControl, [isVolumeTrendsExpanded, setIsVolumeTrendsExpanded] as PanelControl] : []),
   ];
@@ -1014,7 +1042,7 @@ export default function App() {
         isGarminSyncing={isGarminSyncing}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className={cn("mx-auto px-4 sm:px-6 py-8", page === 'athlete' ? 'max-w-7xl' : 'max-w-[1800px]')}>
         <UploadView 
           showUploadView={showUploadView}
           setShowUploadView={setShowUploadView}
@@ -1049,7 +1077,7 @@ export default function App() {
         />
 
         <h2 ref={pageHeadingRef} tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight mb-6 outline-none">
-          {page === 'athlete' ? 'Athlete' : page === 'activity' ? 'Activity' : 'Activity History'}
+          {page === 'athlete' ? 'Athlete' : page === 'activity' ? 'Activity' : 'Performance'}
         </h2>
         {selectionError && <p role="alert" className="mb-4 text-sm text-red-500">{selectionError}</p>}
         {isLoadingActivity && <p role="status" className="mb-4 text-sm text-app-muted">Loading activity…</p>}
@@ -1064,14 +1092,21 @@ export default function App() {
           />
         )}
         {page === 'activity' && (
-          summary && activityProfileCurrent ? (
+          <div className={cn("grid items-start gap-4", dashboardState.isHistoryExpanded ? "grid-cols-[minmax(320px,25%)_minmax(0,1fr)]" : "grid-cols-[48px_minmax(0,1fr)]")}>
+            <aside aria-label="Activity catalogue" className="sticky top-36 min-w-0 space-y-2">
+              {!dashboardState.isHistoryExpanded && <button type="button" aria-label="Expand Activity Catalogue" aria-expanded={false} onClick={() => dashboardState.setIsHistoryExpanded(true)} className="w-12 h-10 rounded-xl border border-app-border text-orange-500 flex items-center justify-center focus-visible:outline focus-visible:outline-orange-500"><ChevronsRight className="w-5 h-5" /></button>}
+              {dashboardState.isHistoryExpanded && <HistorySidebar {...{ recoveryActivityIds, onRefreshAll: () => void recalculateAffectedActivities(), refreshDisabled: isQueueActive || isLoadingActivity || isRecalculatingProfiles, isRefreshing: isRecalculatingProfiles, refreshProgress: profileBatchProgress, staleProfileActivityIds, isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }} />}
+            </aside>
+            <div className="min-w-0 space-y-4">
+          {summary && activityProfileCurrent ? (
             <>
             <div role="status" className="mb-4 text-sm text-app-muted">
               Applied athlete profile: {summary.profileSnapshot?.date.date ?? 'Unknown activity date; undated fallbacks only'}.
               Reference CP: {activitySettings.cp} W ({summary.profileSnapshot?.inputs.cp.provenance}).
               {loadAnalyticsBlocked && ' Historical load analytics are withheld until affected activities are refreshed.'}
             </div>
-            <ActivityPage overviewRef={overviewRef}
+            <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef}
+              onDelete={currentActivityId && !isLoadingActivity && !isQueueActive && !isRecalculatingProfiles ? () => void removeFromHistory(currentActivityId) : undefined}
               showMetrics={showMetrics} showDynamics={showDynamics} showMap={showMap} showPower={showPower} showLaps={showLaps}
               overview={{ summary, data, currentPMC, history, userWeight: activitySettings.userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}
@@ -1080,7 +1115,7 @@ export default function App() {
               dynamicsTimeline={{ summary, data, dynamicsMetricsConfig, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, isExpanded: isCyclingDynamicsChartsExpanded, setIsExpanded: setIsCyclingDynamicsChartsExpanded }}
               dynamics={{ summary, data, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
               map={{ isMapExpanded, setIsMapExpanded, mapContainerRef, isMapMaximized, setIsMapMaximized, isFullscreen, toggleFullScreen, setActivePoint: throttledSetActivePoint, setIsPointLocked, mapProvider, setMapProvider, weather, isWeatherLoading, gpsPoints, activePoint, isPointLocked, mapType, setMapType, theme, data, showTraffic, setShowTraffic, showBicycling, setShowBicycling, showTransit, setShowTransit, googleMapRef, aiSettings: settings.aiSettings }}
-              details={{ isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp: summary.powerModel?.estimated.cp ?? null, userWeight: activitySettings.userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
+              details={{ points: data, localTimeZone: settings.athleteProfile.fallbackTimeZone, equipmentName: settings.equipment.find(bike => bike.id === history.find(h => h.id === currentActivityId)?.bikeId)?.name, isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp: summary.powerModel?.estimated.cp ?? null, userWeight: activitySettings.userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
               wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, powerModel: summary.powerModel, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cpMode: activitySettings.cpMode, onEditProfile: () => selectPage('athlete') }}
               curve={{ isPowerCurveExpanded, setIsPowerCurveExpanded, setSelectedHistoryIds, summary, allTimeBestCurve, rolling90DayBestCurve, mmpCurveRef, theme, selectedHistoryIds: [], getComparisonCurves: () => [] }}
               zones={{ isZonesExpanded, setIsZonesExpanded, summary }}
@@ -1095,31 +1130,35 @@ export default function App() {
                 {currentActivityId && <button type="button" disabled={isLoadingActivity} className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => void handleLoadFromHistory(currentActivityId)}>Refresh calculations</button>}
                 {originalFile && <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => void exportOriginal()}>Export original</button>}
                 <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => selectPage('athlete')}>Athlete profile</button>
-                <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={handleActivityHistoryClick}>Activity History</button>
+                <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={handleActivityHistoryClick}>Activity Catalogue</button>
               </div>
             </div>
           ) : (
             <div className="bg-app-card border border-app-border rounded-3xl p-6 sm:p-8">
               <h3 className="font-bold">No activity selected</h3>
-              <p className="text-sm text-app-muted mt-2">Select a recorded activity from Activity History, or import or log an activity.</p>
+              <p className="text-sm text-app-muted mt-2">Select a recorded activity from the Activity Catalogue, or import or log an activity.</p>
               <div className="flex flex-wrap gap-3 mt-4">
-                <button type="button" className="rounded-full bg-orange-500 text-black px-4 py-2.5 font-bold" onClick={handleActivityHistoryClick}>Activity History</button>
+                <button type="button" className="rounded-full bg-orange-500 text-black px-4 py-2.5 font-bold" onClick={handleActivityHistoryClick}>Activity Catalogue</button>
                 <button type="button" className="rounded-full border border-app-border px-4 py-2.5 font-bold" onClick={() => setShowUploadView(true)}>Upload</button>
                 <button type="button" className="rounded-full border border-app-border px-4 py-2.5 font-bold" onClick={() => setShowQuickLogModal(true)}>Quick Log</button>
               </div>
             </div>
-          )
+          )}
+            </div>
+          </div>
         )}
         {page === 'activity-history' && (
           <ActivityHistoryPage
-              staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={loadAnalyticsBlocked}
+              staleProfileCount={recoveryActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
+              performance={performance}
+              onOpenTimezone={() => openSettings('general')}
               onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}
               isRecalculating={isRecalculatingProfiles} recalculationDisabled={isQueueActive || isLoadingActivity}
-              pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC, pmcData, pmcFocus, setPmcFocus, pmcDateRange, setPmcDateRange, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              catalogue={{ staleProfileActivityIds, isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }}
-              curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve, rolling90DayBestCurve, getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
+              pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC: performance.summary, pmcData: performance.pmc, pmcFocus, setPmcFocus }}
+              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats }}
+              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, pmcSportFilter: 'cycling' }}
+              history={history}
+              curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve: performance.bestCurve, rolling90DayBestCurve: [], getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
             hasPowerCurves={hasHistoryCurves}
             onUpload={() => setShowUploadView(true)}

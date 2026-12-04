@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveNavigation, navigationSearch } from '../src/lib/navigation.ts';
+import { resolveNavigation, navigationSearch, PAGES } from '../src/lib/navigation.ts';
 
 test('navigation defaults to history and recognises each valid page', () => {
   assert.deepEqual(resolveNavigation(''), { page: 'activity-history', openPmc: false });
@@ -37,7 +37,9 @@ test('page composition keeps the activity lifecycle in the application shell', (
     assert.match(app, new RegExp('<' + page + '\\b'));
   }
   const history = read('src/components/pages/ActivityHistoryPage.tsx');
-  for (const panel of ['HistorySidebar', 'PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'PowerCurveAnalysis']) {
+  assert.match(app, /<HistorySidebar\b/);
+  assert.doesNotMatch(history, /<HistorySidebar\b/);
+  for (const panel of ['PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'PowerCurveAnalysis']) {
     assert.match(history, new RegExp('<' + panel + '\\b'));
   }
   assert.match(app, /summary: null/);
@@ -299,9 +301,9 @@ test('Activity History recalculation uses the guarded cache refresh without chan
   const batch = hook.slice(hook.indexOf('const recalculateAffectedActivities'), hook.indexOf('const removeFromHistory'));
   assert.match(page, /onClick=\{p\.onRecalculate\}[\s\S]*?>Recalculate<\/button>/);
   assert.match(app, /onRecalculate=\{\(\) => void recalculateAffectedActivities\(\)\}/);
-  assert.match(batch, /refreshProfileBatch\(\[\.\.\.staleProfileActivityIds\]/);
+  assert.match(batch, /refreshProfileBatch\(\[\.\.\.recoveryActivityIds\]/);
   assert.match(batch, /commitActivityProfileRefresh\(id,/);
-  assert.match(batch, /profileInputsMatch\(target, settings\.resolveActivityProfile/);
+  assert.match(batch, /profileInputsMatch\(refreshed\.summary\.profileSnapshot, settings\.resolveActivityProfile/);
   assert.doesNotMatch(batch, /setCurrentActivityId\(|loadFromHistory\(|saveActivityData\(/);
 });
 
@@ -342,4 +344,10 @@ test('Metric Analysis smoothing is isolated from general chart smoothing and per
   assert.match(settings, /localStorage\.setItem\('veloanalytics_metric_smoothing', metricSmoothingWindow\.toString\(\)\)/);
   assert.match(settings, /smoothingWindow,\s*metricSmoothingWindow,\s*aiSettings,/);
   assert.match(modal, /id="settings-smoothing"[\s\S]*?min="1"\s*max="60"\s*value=\{smoothingWindow\}/);
+});
+
+
+test('Performance uses the approved visible labels without changing legacy route', () => {
+  assert.deepEqual(PAGES.map(page => page.label), ['Athlete', 'Activity', 'Performance']);
+  assert.equal(resolveNavigation('?page=activity-history').page, 'activity-history');
 });

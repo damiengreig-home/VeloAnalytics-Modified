@@ -62,3 +62,15 @@ test('malformed or unrecognised archive evidence cannot supply an effective date
   ]) assert.equal(resolveEvidenceDate(value, 'Australia/Perth').date, null);
   assert.equal(garminActivityStart(undefined, '2025-07-01T00:30:00+08:00').basis, 'unknown');
 });
+
+
+test('native FIT numeric date_time uses FIT epoch, never import time', () => {
+  const raw = 1000000000;
+  const e = fitActivityStart(raw, undefined);
+  assert.equal(e.instant, new Date((raw + 631065600) * 1000).toISOString());
+  assert.equal(fitActivityStart(0xffffffff, undefined).basis, 'unknown');
+  assert.equal(fitActivityStart(1.5, undefined).basis, 'unknown');
+  assert.equal(fitActivityStart(0x0fffffff, undefined).basis, 'unknown');
+  assert.equal(csvActivityStart('3600', true).basis, 'unknown');
+  assert.equal(resolveEvidenceDate(e, null).date, null);
+});

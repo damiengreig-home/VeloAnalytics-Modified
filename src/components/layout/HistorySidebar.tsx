@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  History, 
+  History, ChevronsLeft, 
   Check, 
   TrendingUp, 
   Trash2, 
@@ -21,7 +21,9 @@ import { format } from 'date-fns';
 import { cn, formatDuration, formatLocalDate, formatHistoryDisplayDate } from '../../lib/utils';
 import { HistoricalActivity, ActivitySummary, SportCategory } from '../../types';
 import { SectionHeader } from '../ui/SectionHeader';
-import { ALL_SPORTS_ORDER, SPORT_CONFIG, formatPace, normalizeStressSource } from '../../services/sportUtils';
+import { SPORT_CONFIG, formatPace, normalizeStressSource } from '../../services/sportUtils';
+import { matchesCatalogueFilter } from '../../lib/catalogueFilter';
+import type { CatalogueFilter } from '../../lib/catalogueFilter';
 
 interface HistorySidebarProps {
   isHistoryExpanded: boolean;
@@ -30,12 +32,17 @@ interface HistorySidebarProps {
   setSelectedHistoryIds: (ids: string[] | ((prev: string[]) => string[])) => void;
   history: HistoricalActivity[];
   staleProfileActivityIds: ReadonlySet<string>;
+  recoveryActivityIds: ReadonlySet<string>;
+  onRefreshAll: () => void;
+  refreshDisabled: boolean;
+  isRefreshing: boolean;
+  refreshProgress: { completed:number; total:number; refreshed:number; blocked:{id:string;reason:string}[] } | null;
   sortedHistory: HistoricalActivity[];
   currentActivityId: string | null;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  sportFilter: 'all' | SportCategory;
-  setSportFilter: (sport: 'all' | SportCategory) => void;
+  sportFilter: CatalogueFilter;
+  setSportFilter: (sport: CatalogueFilter) => void;
   isLoading?: boolean;
   historySortOrder: 'newest' | 'oldest';
   setHistorySortOrder: (order: 'newest' | 'oldest' | ((prev: 'newest' | 'oldest') => 'newest' | 'oldest')) => void;
@@ -66,6 +73,7 @@ export const HistorySidebar = React.memo(({
   setSelectedHistoryIds,
   history,
   staleProfileActivityIds,
+  recoveryActivityIds, onRefreshAll, refreshDisabled, isRefreshing, refreshProgress,
   sortedHistory,
   currentActivityId,
   searchQuery,
@@ -85,9 +93,7 @@ export const HistorySidebar = React.memo(({
 
 
   const filteredHistory = useMemo(() => {
-    const bySport = sportFilter === 'all'
-      ? sortedHistory
-      : sortedHistory.filter(h => (h.sportCategory || 'cycling') === sportFilter);
+    const bySport = sortedHistory.filter(h => matchesCatalogueFilter(h, sportFilter));
 
     if (!searchQuery.trim()) return bySport;
     
@@ -159,15 +165,17 @@ export const HistorySidebar = React.memo(({
     <>
       <div 
         id="history-section"
-        className="bg-app-card border border-app-border rounded-3xl p-4 sm:p-8 transition-all duration-300 relative">
+        className="bg-app-card border border-app-border rounded-3xl p-3 transition-all duration-300 relative">
         <SectionHeader 
           icon={History}
-          title="Activity History"
+          title="Activity Catalogue"
           description="Manage and compare multisport activities"
           isExpanded={isHistoryExpanded}
-          onToggle={() => setIsHistoryExpanded(!isHistoryExpanded)}
+          onToggle={() => setIsHistoryExpanded(false)}
+          hideToggle
           renderRight={(
             <div className="flex items-center gap-2">
+              <button type="button" aria-label="Collapse Activity Catalogue" title="Collapse Activity Catalogue" aria-expanded={true} onClick={() => setIsHistoryExpanded(false)} className="p-2 rounded-lg border border-app-border text-orange-500 focus-visible:outline focus-visible:outline-orange-500"><ChevronsLeft className="w-4 h-4" /></button>
               {onOpenQuickLog && (
                 <button
                   onClick={onOpenQuickLog}
@@ -182,11 +190,18 @@ export const HistorySidebar = React.memo(({
             </div>
           )}
           infoContent={{
-            title: "Activity History",
+            title: "Activity Catalogue",
             description: "Your local multisport database. Filter by discipline, select multiple rides to compare power curves, or log manual strength and endurance sessions."
           }}
         />
                 
+      {(recoveryActivityIds.size > 0 || refreshProgress) && <div className="mb-3 space-y-2 text-xs">
+        {recoveryActivityIds.size > 0 && <button type="button" disabled={refreshDisabled} onClick={onRefreshAll} className="w-full rounded-lg border border-orange-500/50 px-3 py-2 text-orange-500 font-bold disabled:opacity-50">{isRefreshing ? 'Refreshing…' : 'Refresh All (' + recoveryActivityIds.size + ')'}</button>}
+        {refreshProgress && <div role="status" className="text-app-muted">
+          {refreshProgress.completed}/{refreshProgress.total} processed · {refreshProgress.refreshed} qualified · {refreshProgress.blocked.length} blocked
+          {refreshProgress.blocked.length > 0 && <details className="mt-2"><summary>Blocked activity reasons</summary><ul className="space-y-1">{refreshProgress.blocked.map(item => <li key={item.id}>{history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul></details>}
+        </div>}
+      </div>}
       <AnimatePresence>
         {isHistoryExpanded && (
           <motion.div 
@@ -210,29 +225,12 @@ export const HistorySidebar = React.memo(({
                   >
                     ALL ({history.length})
                   </button>
-                  {ALL_SPORTS_ORDER.map(sport => {
-                    const count = history.filter(h => (h.sportCategory || 'cycling') === sport).length;
-                    if (count === 0 && sportFilter !== sport) return null;
-                    const meta = SPORT_CONFIG[sport];
-                    const active = sportFilter === sport;
-                    return (
-                      <button
-                        key={sport}
-                        type="button" aria-pressed={active} onClick={() => setSportFilter(sport)}
-                        className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap shrink-0",
-                          active
-                            ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                            : "text-app-muted hover:text-app-text"
-                        )}
-                      >
-                        {!active && (
-                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.color }} />
-                        )}
-                        {meta.shortLabel} ({count})
-                      </button>
-                    );
-                  })}
+                  {(['cycling', 'indoor-cycling'] as const).map(sport => (
+                    <button key={sport} type="button" aria-pressed={sportFilter === sport} onClick={() => setSportFilter(sport)}
+                      className={cn("px-2 py-1.5 rounded-full text-[10px] font-bold whitespace-nowrap", sportFilter === sport ? "bg-orange-500 text-black" : "text-app-muted hover:text-app-text")}>
+                      {sport === 'cycling' ? 'Cycling' : 'Indoor Cycling'} ({history.filter(h => matchesCatalogueFilter(h, sport)).length})
+                    </button>
+                  ))}
                 </div>
 
                 {/* Search Bar */}
@@ -299,7 +297,7 @@ export const HistorySidebar = React.memo(({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[60vh] md:max-h-[500px] overflow-y-auto pr-1 sm:pr-2 custom-scrollbar scroll-smooth">
+                <div className="grid grid-cols-1 gap-2 max-h-[55vh] overflow-y-auto pr-1 custom-scrollbar scroll-smooth">
                   {filteredHistory.length > 0 ? (
                     filteredHistory.map(h => {
                       const sport = h.sportCategory || 'cycling';
@@ -374,7 +372,7 @@ export const HistorySidebar = React.memo(({
                             </div>
                           </div>
                           <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
-                            <div className="text-right hidden sm:block font-bold">
+                            <div className="text-right hidden 2xl:block font-bold">
                               <div className="text-xs tabular-nums" style={{ color: meta.color }}>{stale ? 'Not current' : Math.round(h.bikeScore || 0)}</div>
                               <div className="text-[10px] text-app-muted uppercase tracking-widest">{stressUnit}</div>
                             </div>

@@ -8,7 +8,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 Status: no-active-work.
 
-VA-ATH-004 is implemented and validated for the authorised web scope. Formal owner package acceptance is separate and not asserted by this checkpoint. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and owner-local qualified within the demonstrated desktop web scope; PR #7 awaits final owner review and integration. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -19,6 +19,11 @@ VA-ATH-004 is implemented and validated for the authorised web scope. Formal own
 - Security baseline Node 24.23.0, Bun 1.4.5, Rust 1.100.1; frozen Bun lock with lifecycle scripts blocked. Prior dependency audit evidence retained under VA-SEC-023. D7 accepted inactive chrono 0.4.45 (RUSTSEC-2026-0543); reassess dependency/feature/target changes by 2027-03-02 or before release qualification. No new dependency changes or release authority.
 - Retained limits: mixed Tauri filesystem import warning and integrated accessibility/release checks VA-QA-014; source/date uncertainty and blocked legacy refresh; current-day reference not updated by background timer; exact duration/coverage semantics not introduced. PCO/rider position VA-DYN-007. Current AOS at `bb7555eacac3c81f35e04939fefd90c19c8b4193` applied by manual retrieval; verify current instructions on resumption.
 
+## VA-UI-024 completion evidence
+
+- Qualified runtime/test revision `7e8a669a0466958ed19374ad56f5a9c1a0671ecd`: owner-local 154/154 regression cases, TypeScript lint, production build, clean repository and preview PASS. F01–F05 confirmed; F06 qualified PASS. Recalculation 7/7 qualified, eight dated cycling activities, no unresolved or blocked records. Original FIT fallback execution trace and independent original-byte hash evidence not supplied; no broader recovery guarantee. See final receipt in WORK-PACKAGES.md.
+- Retained VA-QA-014 findings: existing Tauri filesystem import warning, Recharts nonpositive chart measurement warnings, form id/name and label accessibility issues. Honey DNS error appears extension-related. Agent self-review and owner-local evidence, no independent reviewer or native build. Actual workflow is manual main-only non-publishing native build, not PR CI. No release, merge or deployment action.
+
 ## Next authorised action
 
-Reconcile owner acceptance and actual integration state before any further implementation. VA-UI-024 (Athlete Performance navigation, shared date range and Activity catalogue pane) is recommended as the next separately assigned package; coordinate VA-ACT-006 and VA-HIS-010, with VA-CHT-005 chart composition remaining proposed. No new package implementation authorised here. Owner controls integration, release and new scope. Use one scoped feature branch, no worktrees, forced pushes or private-data commits. No session transfer without explicit request.
+Owner final review/approval and integration of PR #7. Roadmap VA-UI-024 Implemented pending package acceptance; VA-UI-025 Velo Coach restoration separately authorised after integration, with Apple/Siri excluded. No further active implementation in this child session; master coordinates subsequent session. No merge or release authority delegated. Recheck exact PR head and repository state before owner integration.

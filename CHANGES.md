@@ -119,3 +119,14 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Consolidated power and HR zone editing into one Settings save, added guarded bulk recalculation for stale activity caches, and defined VA-UI-024 follow-on navigation scope.
 - Simplified zone tables to three aligned columns and orange group-level edit toggles; ordered Athlete Summary before configuration and history.
 - Converted zone editors to tables and separated persisted Metric Analysis smoothing from general chart smoothing (1–60); retained existing smoothing algorithm.
+
+### VA-UI-024 (in progress)
+
+- Retain legacy route and introduce Performance label; relocate activity catalogue and provide cycling subtype filters. No qualification claimed.
+- Group retained activity panels into the approved five tabs, put map on Overview, compact existing metric cards, expose edit and confirmed delete actions, and add Performance chart grid/expanded view. Runtime validation pending.
+
+- Add shared inclusive cycling Performance scope, qualified date membership and coverage, period best curves and scoped comparisons, independent load/volume buckets, PMC carry-in and explicit summary dates. Preserve selected Activity benchmarks and current PMC. Update Help and guard catalogue/header deletion against concurrent work. Add focused regression fixtures; all candidate runtime gates remain unrun.
+- Desktop feedback: in-pane catalogue collapse, conditional Custom period date pickers, and differentiated source-date diagnostics. Original-source legacy refresh remains unresolved. Runtime qualification pending.
+- Metric Analysis uses one overlaid chart with unit-specific axes, retained cursor locking and opposing CP labels. Added source-level and date diagnostic regression cases; unexecuted.
+- Implement approved Activity Details scorecard with grouped metadata and retained exports. Recalculate can recover legacy FIT calculations from retained original bytes without deletion/reimport. Keep unknown dates and unsupported recovery explicitly blocked. VA-UI-025 separately authorised; no provider or Apple/Siri changes.
+- Refine Details to Metric/Min/Avg/Max, local source time and separate xPower row; move Ascent into timing, hide dedicated W' Balance tab while retaining metric series. Add guarded catalogue Refresh All. Separate dose/RI from PMC, retain weekly/monthly/yearly and add daily grain, align chart dimensions and move focus controls into pane headers. Tests added/updated; runtime qualification pending.
