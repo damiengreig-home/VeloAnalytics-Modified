@@ -234,7 +234,9 @@ test('general Settings owns the explicit activity timezone and writes through ca
   const app = read('src/App.tsx');
   const hook = read('src/hooks/useCanonicalAthleteSettings.ts');
   const general = modal.slice(modal.indexOf("activeTab === 'general'"), modal.indexOf("activeTab === 'zones'"));
+  assert.match(general, /<label htmlFor="fallback-activity-timezone"[^>]*>Local Timezone<\/label>/);
   assert.match(general, /<select id="fallback-activity-timezone"/);
+  assert.doesNotMatch(general, /onClick=\{saveActivityTimeZone\}|>Save<\/button>/);
   assert.doesNotMatch(general, /<input id="fallback-activity-timezone"/);
   assert.match(general, /<option value="">Not configured<\/option>/);
   assert.match(general, /timeZoneOptions\.map\(zone => <option key=\{zone\} value=\{zone\}/);
@@ -246,4 +248,13 @@ test('general Settings owns the explicit activity timezone and writes through ca
   assert.match(hook, /const current = requireCurrentProfile\(\);/);
   assert.match(hook, /commitAthleteProfile\(withFallbackActivityTimeZone\(current, value, expected\)\)/);
   assert.doesNotMatch(read('src/components/pages/AthleteProfileEditor.tsx'), /Fallback activity timezone|Inspect profile as of/);
+});
+
+test('Local Timezone is staged until the shared Save Settings action', () => {
+  const modal = read('src/components/modals/SettingsModal.tsx');
+  assert.match(modal, /onClick=\{handleSaveSettings\}[\s\S]*?>\s*Save Settings\s*<\/button>/);
+  assert.match(modal, /function handleSaveSettings\(\) \{[\s\S]*?if \(\(activityTimeZoneDraft \|\| null\) !== fallbackActivityTimeZone\) \{[\s\S]*?onSaveFallbackActivityTimeZone\(activityTimeZoneDraft, fallbackActivityTimeZone\);[\s\S]*?\}[\s\S]*?setShowSettings\(false\);[\s\S]*?catch \{[\s\S]*?setActivityTimeZoneError\([\s\S]*?setActiveTab\('general'\);/);
+  assert.match(modal, /onChange=\{e => \{ setActivityTimeZoneDraft\(e\.target\.value\); setActivityTimeZoneError\(''\); \}\}/);
+  assert.match(modal, /if \(showSettings\) \{\s*setActivityTimeZoneDraft\(fallbackActivityTimeZone \?\? ''\);/);
+  assert.doesNotMatch(modal, /function saveActivityTimeZone\(/);
 });

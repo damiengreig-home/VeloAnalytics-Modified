@@ -34,5 +34,6 @@
 | 2026-12-04 | VA-ATH-004: final revised web candidate 97e53d08afa2d2853f1fe7fef79fed34ebd6eb93 passed 123 regression tests, lint, build and V56–V60 | Owner-local console receipt and explicit browser confirmations; package-level acceptance and final review separate | Implemented |
 | 2026-12-04 | VA-ATH-004 ATH-R01: relocate explicit fallback activity timezone to Settings General; keep Athlete current-date-only and retain source-date precedence and unresolved-date safeguards | Owner approved Option B; reuse canonical profile persistence and existing activity invalidation | Authorised |
 | 2026-12-04 | VA-ATH-004: replace fallback activity timezone free text with a native picklist of runtime-supported IANA identifiers, including UTC and unset | Owner requested canonical valid-value selection; retain existing valid saved aliases without rewriting profile, no dependency or schema change | Authorised |
+| 2026-12-04 | VA-ATH-004: label timezone control Local Timezone and commit its draft only through existing Save Settings footer | Owner requested a single save action; unchanged timezone skips persistence, failed save keeps modal open on General, close discards timezone draft only | Authorised |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

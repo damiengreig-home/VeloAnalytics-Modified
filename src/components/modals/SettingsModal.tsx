@@ -126,12 +126,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [showSettings, fallbackActivityTimeZone]);
 
-  function saveActivityTimeZone() {
+  function handleSaveSettings() {
     try {
-      onSaveFallbackActivityTimeZone(activityTimeZoneDraft, fallbackActivityTimeZone);
+      if ((activityTimeZoneDraft || null) !== fallbackActivityTimeZone) {
+        onSaveFallbackActivityTimeZone(activityTimeZoneDraft, fallbackActivityTimeZone);
+      }
       setActivityTimeZoneError('');
+      setShowSettings(false);
     } catch {
       setActivityTimeZoneError('Timezone could not be saved. Select an available timezone or Not configured; if the problem persists, refresh before retrying.');
+      setActiveTab('general');
     }
   }
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -299,20 +303,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </select>
                   </label>
                   <div className="space-y-2 sm:col-span-2">
-                    <label htmlFor="fallback-activity-timezone" className="text-sm font-bold">Fallback activity timezone</label>
-                    <div className="flex flex-wrap gap-2">
-                      <select id="fallback-activity-timezone" name="fallbackActivityTimeZone"
-                        value={activityTimeZoneDraft}
-                        aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
-                        onChange={e => { setActivityTimeZoneDraft(e.target.value); setActivityTimeZoneError(''); }}
-                        className="min-w-0 flex-1 rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm">
-                        <option value="">Not configured</option>
-                        {timeZoneOptions.map(zone => <option key={zone} value={zone}>{zone}</option>)}
-                      </select>
-                      <button type="button" onClick={saveActivityTimeZone}
-                        disabled={(activityTimeZoneDraft.trim() || null) === fallbackActivityTimeZone}
-                        className="rounded-lg border border-app-border px-4 py-2 text-sm font-bold disabled:opacity-50">Save</button>
-                    </div>
+                    <label htmlFor="fallback-activity-timezone" className="text-sm font-bold">Local Timezone</label>
+                    <select id="fallback-activity-timezone" name="fallbackActivityTimeZone"
+                      value={activityTimeZoneDraft}
+                      aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
+                      onChange={e => { setActivityTimeZoneDraft(e.target.value); setActivityTimeZoneError(''); }}
+                      className="w-full rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm">
+                      <option value="">Not configured</option>
+                      {timeZoneOptions.map(zone => <option key={zone} value={zone}>{zone}</option>)}
+                    </select>
                     <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Select Not configured to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
                     <p id="fallback-activity-timezone-status" className="text-xs text-app-muted">Saved timezone: {fallbackActivityTimeZone ?? 'Not configured'}</p>
                     {typeof Intl.supportedValuesOf !== 'function' && <p role="status" className="text-xs text-app-muted">This runtime cannot enumerate IANA timezones. Only UTC and the existing saved timezone are available; update your browser or webview for the full list.</p>}
@@ -1275,7 +1274,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         
         <div className="p-6 sm:p-8 border-t border-app-border/50 bg-app-card/30 backdrop-blur-md">
           <button 
-            onClick={() => setShowSettings(false)}
+            type="button"
+            onClick={handleSaveSettings}
             className="w-full bg-orange-500 hover:bg-orange-600 text-black px-8 py-3.5 sm:py-4 rounded-full font-bold transition-all shadow-xl shadow-orange-500/20 active:scale-[0.98] uppercase tracking-widest text-[11px] sm:text-xs"
           >
             Save Settings

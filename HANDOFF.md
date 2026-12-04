@@ -29,3 +29,7 @@ Owner approved Option B, explicit fallback activity timezone in Settings > Gener
 ### Timezone picklist checkpoint (2026-12-04 AWST)
 
 V61–V64 owner-confirmed at `72ab5b74dff12696fa004ff2fea662508075f02f`. Owner requested valid IANA timezone selection rather than free text. Native select uses runtime enumeration, UTC, unset and existing valid saved alias; unsupported enumeration degrades explicitly to UTC/saved value. Current Athlete clock and historical resolver unchanged. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#timezone-picklist-refinement-2026-12-04-awst). Full 129-case regression, lint/build and focused picklist browser qualification pending; no complete 127-case receipt supplied in current turn. No readiness/merge claim.
+
+### Single Settings save checkpoint (2026-12-04 AWST)
+
+Owner requested Local Timezone label and only shared Save Settings for its persistence. Implemented draft selection, conditional canonical commit before modal close, error stays open on General. Closing discards unsaved timezone draft; unrelated settings retain existing live-update semantics. Existing timezone catalogue/resolver unchanged. 130 expected regression cases, lint/build and focused browser checks pending. Prior screenshot confirms visible picklist; V65–V68 not explicitly confirmed. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#single-settings-save-refinement-2026-12-04-awst). PR draft; no merge/readiness claim.
