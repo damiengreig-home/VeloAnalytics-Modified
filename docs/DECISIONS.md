@@ -51,3 +51,13 @@ Approval of documentation does not authorise application implementation, binary 
 | 2026-12-04 | VA-UI-024 subsequent Activity/Performance presentation refinements | Owner requested local source time, four statistics columns, xPower row, hidden W' Balance tab, Refresh All, equal chart sizing/internal focus, separate dose and intensity pane. Retain xPower terminology and scientific methods; recommend defer StdDev; add Daily grain while retaining Weekly default and other grains. | Implemented candidate; qualification pending |
 | 2026-12-04 | VA-UI-025 restoration direction | Owner requested existing Intelligence configuration, provider selection, authentication keys and editable base prompt rather than a replacement. Continuation interpreted as authorising the revised restoration candidate with seven non-Apple providers; no live inference, new expenditure or private disclosure authorised. | Authorised |
 | 2026-12-04 | VA-UI-025 Option A: close scoped browser-only qualification; retain yanked pin-project-lite 0.2.18 finding unresolved for native execution; block native build and release qualification pending separately authorised targeted remediation. Allocate VA-SEC-026 as proposed, prerequisite of VA-QA-014. | Owner explicitly selected Option A; package numbering and dependency placement are engineering judgement. Final PR approval and merge remain separate. | Authorised disposition |
+
+---
+
+## VA-SEC-026 decisions
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-04 | VA-UI-025 accepted and integrated at 7893aecbacda88da695fdb62c43e41bee69bbb7f (PR #8); browser-only disposition retained | Owner confirmation and verified merge | Accepted |
+| 2026-12-04 | VA-SEC-026 bounded targeted native dependency remediation; no native execution or release | Owner instructed continuation of proposed assignment | Authorised |
+| 2026-12-04 | VA-SEC-026 D09–D12: adopt verified pin-project-lite 0.2.19 candidate, retain D7 chrono conditions, exclude unrelated updates, retain native execution restriction | Owner explicitly approved D09–D12; candidate archive and exact Git blob verified | Authorised |
