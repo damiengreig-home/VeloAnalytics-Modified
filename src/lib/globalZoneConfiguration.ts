@@ -1,4 +1,4 @@
-import { resolveActivityProfileDate, resolveProfileValue, validateAthleteProfile, zoneDefinitionError, isProfileDate } from './athleteProfile.ts';
+import { resolveActivityProfileDate, resolveProfileValue, validateAthleteProfile, zoneDefinitionError, isProfileDate, withFallbackActivityTimeZone } from './athleteProfile.ts';
 import type { AthleteProfile } from './athleteProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 import type { ZoneDefinition } from '../types';
@@ -64,4 +64,25 @@ export function saveGlobalZoneConfiguration(profile: AthleteProfile, kind: Globa
   return validateAthleteProfile({ ...profile, fallbacks: {
     ...profile.fallbacks, [kind]: { value, provenance: 'configured_baseline' },
   } });
+}
+
+/** Build a single candidate for the changed Settings fields. Validation of
+ * both zone groups and timezone precedes any caller-owned storage write. */
+export function applyProfileSettingsDraft(current: AthleteProfile, opened: AthleteProfile,
+  power: readonly ZoneDefinition[], hr: readonly ZoneDefinition[], timezone: string): AthleteProfile {
+  let candidate = current;
+  for (const [kind, zones] of [['powerZoneDefinitions', power], ['hrZoneDefinitions', hr]] as const) {
+    if (JSON.stringify(zones) !== JSON.stringify(opened.fallbacks[kind]?.value)) {
+      try {
+        candidate = saveGlobalZoneConfiguration(candidate, kind, zones, zoneConfigurationKey(opened, kind));
+      } catch (error) {
+        throw new Error((kind === 'powerZoneDefinitions' ? 'Power zones: ' : 'Heart rate zones: ') +
+          (error instanceof Error ? error.message : 'Invalid configuration'));
+      }
+    }
+  }
+  if ((timezone || null) !== opened.fallbackTimeZone) {
+    candidate = withFallbackActivityTimeZone(candidate, timezone, opened.fallbackTimeZone);
+  }
+  return candidate;
 }

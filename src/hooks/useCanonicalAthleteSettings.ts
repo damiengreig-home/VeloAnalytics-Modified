@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../lib/athleteProfileStorage';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
-import { withFallbackActivityTimeZone } from '../lib/athleteProfile';
+import { applyProfileSettingsDraft } from '../lib/globalZoneConfiguration';
+import type { ZoneDefinition } from '../types';
 import type { AthleteProfile } from '../lib/athleteProfile';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
 import { calculationSettings, profileReferenceDate, snapshotForActivity, snapshotForReferenceDate } from '../lib/athleteCalculationProfile';
@@ -36,9 +37,10 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     return profileRef.current;
   }, []);
 
-  const saveFallbackActivityTimeZone = useCallback((value: string, expected: string | null) => {
+  const saveProfileSettingsDraft = useCallback((opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[], timezone: string) => {
     const current = requireCurrentProfile();
-    commitAthleteProfile(withFallbackActivityTimeZone(current, value, expected));
+    const candidate = applyProfileSettingsDraft(current, opened, power, hr, timezone);
+    if (candidate !== current) commitAthleteProfile(candidate);
   }, [requireCurrentProfile, commitAthleteProfile]);
 
   const referenceDate = profileReferenceDate();
@@ -50,7 +52,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     [referenceSnapshot, defaults, weightUnit]);
   return {
     athleteProfile, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
-    saveFallbackActivityTimeZone,
+    saveProfileSettingsDraft,
     referenceDate, referenceSnapshot, ...referenceSettings,
   };
 }

@@ -8,16 +8,18 @@ interface TrainingZoneConfigurationProps {
   profile: AthleteProfile;
   powerZones: ZoneDefinition[];
   hrZones: ZoneDefinition[];
-  onSaveProfile: (candidate: AthleteProfile) => void;
+  setPowerZones: (zones: ZoneDefinition[]) => void;
+  setHrZones: (zones: ZoneDefinition[]) => void;
 }
 
 /** Settings owns the global zone policy; physiological history remains on Athlete. */
 export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
-  const [zoneEditRequest, setZoneEditRequest] = useState<{ kind: GlobalZoneKind; index: number } | null>(null);
-  const [zoneNotice, setZoneNotice] = useState('');
+  const [expanded, setExpanded] = useState<Partial<Record<GlobalZoneKind, number>>>({});
   function editZone(kind: GlobalZoneKind, index: number) {
-    setZoneNotice('');
-    setZoneEditRequest({ kind, index });
+    setExpanded(previous => ({ ...previous, [kind]: index }));
+  }
+  function toggleEditor(kind: GlobalZoneKind) {
+    setExpanded(previous => ({ ...previous, [kind]: previous[kind] === undefined ? 0 : undefined }));
   }
   return (
     <section aria-label="Training Zone Configuration" className="space-y-3">
@@ -46,7 +48,7 @@ export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
                       <th scope="row" className="px-3 py-2 font-medium">
                         <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />{zone.name.replace(/^Z\d+\s+/i, '')}</span>
                       </th>
-                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zone.percentMin}% to {zone.percentMax >= 999 ? '∞' : zone.percentMax + '%'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">{Number.isFinite(zone.percentMin) ? zone.percentMin + '%' : 'Invalid'} to {zone.percentMax >= 999 ? '∞' : Number.isFinite(zone.percentMax) ? zone.percentMax + '%' : 'Invalid'}</td>
                       <td className="px-3 py-2 text-right">
                         <button type="button" aria-label={'Edit ' + group.label + ' ' + (index + 1)} onClick={() => editZone(group.kind, index)}
                           className="text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2">Edit</button>
@@ -56,12 +58,18 @@ export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
                 </tbody>
               </table>
             </div>
+            <button type="button" aria-expanded={expanded[group.kind] !== undefined}
+              aria-controls={group.kind + '-editor'} onClick={() => toggleEditor(group.kind)}
+              className="mt-3 w-full text-left rounded-lg border border-app-border px-3 py-2 font-bold text-sm">
+              Edit {group.label} {expanded[group.kind] === undefined ? '▾' : '▴'}
+            </button>
+            {expanded[group.kind] !== undefined && <div id={group.kind + '-editor'}>
+              <TrainingZoneEditor kind={group.kind} index={expanded[group.kind]!} zones={group.zones}
+                onChange={group.kind === 'powerZoneDefinitions' ? p.setPowerZones : p.setHrZones} />
+            </div>}
           </div>
         ))}
       </div>
-      {zoneNotice && <p role="status" className="text-sm text-app-muted mt-3">{zoneNotice}</p>}
-      {zoneEditRequest && <TrainingZoneEditor key={zoneEditRequest.kind + ':' + zoneEditRequest.index} profile={p.profile} kind={zoneEditRequest.kind} index={zoneEditRequest.index}
-        onSave={candidate => { p.onSaveProfile(candidate); setZoneNotice('Zone configuration saved. Affected calculations are checked against the new policy.'); }} onClose={() => setZoneEditRequest(null)} />}
     </section>
   );
 }

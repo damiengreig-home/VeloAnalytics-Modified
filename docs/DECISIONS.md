@@ -36,5 +36,7 @@
 | 2026-12-04 | VA-ATH-004: replace fallback activity timezone free text with a native picklist of runtime-supported IANA identifiers, including UTC and unset | Owner requested canonical valid-value selection; retain existing valid saved aliases without rewriting profile, no dependency or schema change | Authorised |
 | 2026-12-04 | VA-ATH-004: label timezone control Local Timezone and commit its draft only through existing Save Settings footer | Owner requested a single save action; unchanged timezone skips persistence, failed save keeps modal open on General, close discards timezone draft only | Authorised |
 | 2026-12-04 | VA-ATH-004: relocate Training Zone Configuration and Equipment exclusively to Settings Zones/Equipment; Athlete retains physiological configuration, history and summary | Owner requested UI relocation; existing zone-specific validation/save and equipment persistence retained, activity equipment assignment unchanged | Authorised |
+| 2026-12-04 | VA-ATH-004: single Save Settings for independent zone drafts; Recalculate affected cached activities | Owner V74 failure and explicit refinements; preserve provenance and guarded commits | Authorised |
+| 2026-12-04 | Allocate VA-UI-024 for Athlete Performance shared date range and Activity catalogue pane | Owner requested new package definition only; separate feature branch after assignment | Proposed |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

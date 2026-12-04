@@ -83,6 +83,7 @@ export default function App() {
     addManualActivity,
     flushHistoryBuffer,
     loadFromHistory, cancelPendingLoad,
+    recalculateAffectedActivities, profileBatchProgress, isRecalculatingProfiles,
     removeFromHistory: baseRemoveFromHistory,
     removeMultipleFromHistory: baseRemoveMultipleFromHistory,
     updateActivityName: baseUpdateActivityName,
@@ -1111,6 +1112,8 @@ export default function App() {
         {page === 'activity-history' && (
           <ActivityHistoryPage
               staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={loadAnalyticsBlocked}
+              onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}
+              isRecalculating={isRecalculatingProfiles} recalculationDisabled={isQueueActive || isLoadingActivity}
               pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC, pmcData, pmcFocus, setPmcFocus, pmcDateRange, setPmcDateRange, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
@@ -1129,9 +1132,8 @@ export default function App() {
         athleteProfile={settings.athleteProfile}
         powerZones={powerZoneDefinitions}
         hrZones={hrZoneDefinitions}
-        onSaveProfile={settings.commitAthleteProfile}
+        onSaveProfileSettingsDraft={settings.saveProfileSettingsDraft}
         fallbackActivityTimeZone={settings.athleteProfile.fallbackTimeZone}
-        onSaveFallbackActivityTimeZone={settings.saveFallbackActivityTimeZone}
         setShowSettings={setShowSettings}
         autoUpdateCP={settings.autoUpdateCP}
         setAutoUpdateCP={settings.setAutoUpdateCP}

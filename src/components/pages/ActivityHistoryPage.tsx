@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ProfileRefreshProgress } from '../../services/profileRecalculation';
 import { HistorySidebar } from '../layout/HistorySidebar';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
 import { PmcAnalysis } from '../analysis/PmcAnalysis';
@@ -7,6 +8,10 @@ import { VolumeTrendsAnalysis } from '../analysis/VolumeTrendsAnalysis';
 
 interface ActivityHistoryPageProps {
   staleProfileCount: number;
+  onRecalculate: () => void;
+  recalculationProgress: ProfileRefreshProgress | null;
+  isRecalculating: boolean;
+  recalculationDisabled: boolean;
   loadAnalyticsBlocked: boolean;
   catalogue: React.ComponentProps<typeof HistorySidebar>;
   curve: React.ComponentProps<typeof PowerCurveAnalysis>;
@@ -30,7 +35,22 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           <button type="button" onClick={p.onUpload} className="mt-4 px-4 py-2.5 rounded-full bg-orange-500 text-black font-bold">Upload activities</button>
         </div>
       )}
-      {p.staleProfileCount > 0 && <p role="status" className="rounded-xl border border-app-border p-4 text-sm">{p.staleProfileCount} activities require profile qualification. Their cached results are not included in power curves; reopen an affected activity to attempt recalculation.</p>}
+      {(p.staleProfileCount > 0 || p.recalculationProgress) && <section className="rounded-xl border border-app-border p-4 text-sm space-y-3">
+        {p.staleProfileCount > 0 && <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="flex-1">{p.staleProfileCount} activities require profile qualification. Their cached results are not included in power curves.</p>
+          <button type="button" onClick={p.onRecalculate} disabled={p.isRecalculating || p.recalculationDisabled}
+            className="rounded-full bg-orange-500 text-black px-4 py-2 font-bold disabled:opacity-50">Recalculate</button>
+        </div>}
+        {p.recalculationDisabled && p.staleProfileCount > 0 && <p className="text-app-muted">Finish activity loading or import before starting recalculation.</p>}
+        {p.recalculationProgress && <div role="status" className="space-y-2">
+          <p>{p.isRecalculating ? 'Recalculating' : 'Recalculation finished'}: {p.recalculationProgress.completed}/{p.recalculationProgress.total} processed; {p.recalculationProgress.refreshed} qualified; {p.recalculationProgress.blocked.length} blocked.</p>
+          {p.recalculationProgress.blocked.length > 0 && <details>
+            <summary className="cursor-pointer">Blocked activity reasons</summary>
+            <ul className="list-disc pl-5 mt-2">{p.recalculationProgress.blocked.map(item => <li key={item.id}>{p.catalogue.history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul>
+          </details>}
+          <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Blocked activities remain excluded until qualified.</p>
+        </div>}
+      </section>}
       <HistorySidebar {...p.catalogue} />
       <div ref={p.curveSectionRef} className="scroll-mt-36">
         {p.hasPowerCurves ? <PowerCurveAnalysis {...p.curve} /> : (

@@ -1,21 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
-import type { AthleteProfile } from '../../lib/athleteProfile';
+import { useState, useRef, useEffect } from 'react';
 import type { GlobalZoneKind } from '../../lib/globalZoneConfiguration';
-import { saveGlobalZoneConfiguration, zoneConfigurationKey } from '../../lib/globalZoneConfiguration';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../../lib/zoneEditing';
 import type { ZoneDefinition } from '../../types';
 
 const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 
-export function TrainingZoneEditor({ profile, kind, index, onSave, onClose }: {
-  profile: AthleteProfile; kind: GlobalZoneKind; index: number;
-  onSave: (candidate: AthleteProfile) => void; onClose: () => void;
+export function TrainingZoneEditor({ kind, index, zones, onChange }: {
+  kind: GlobalZoneKind; index: number; zones: ZoneDefinition[];
+  onChange: (zones: ZoneDefinition[]) => void;
 }) {
-  const [zones, setZones] = useState<ZoneDefinition[]>(() => structuredClone(profile.fallbacks[kind]?.value ?? []));
-  const [expectedKey] = useState(() => zoneConfigurationKey(profile, kind));
   const [error, setError] = useState('');
-  const form = useRef<HTMLFormElement>(null);
+  const form = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     form.current?.scrollIntoView({ block: 'nearest' });
@@ -24,25 +20,14 @@ export function TrainingZoneEditor({ profile, kind, index, onSave, onClose }: {
   useEffect(() => { if (error) alert.current?.focus(); }, [error]);
 
   function updateZone(position: number, update: Partial<ZoneDefinition>) {
-    setZones(prev => prev.map((z, i) => i === position ? { ...z, ...update } : z));
+    onChange(zones.map((z, i) => i === position ? { ...z, ...update } : z));
   }
   function changeStructure(next: () => ZoneDefinition[]) {
-    try { setZones(next()); setError(''); }
+    try { onChange(next()); setError(''); }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to edit zone'); }
   }
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError('');
-    try {
-      onSave(saveGlobalZoneConfiguration(profile, kind, zones, expectedKey));
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save zone configuration');
-    }
-  }
   return (
-    <form ref={form} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4 mt-4">
-      <h4 className="font-bold">Edit {kind === 'powerZoneDefinitions' ? 'power zones' : 'heart rate zones'}</h4>
+    <div ref={form} className="space-y-3 rounded-xl border border-app-border p-4 mt-2">
       <p className="text-xs text-app-muted">These ranges apply to every activity using its effective CP or maximum heart rate. Affected activity calculations may require refresh.</p>
       <p className="text-xs text-app-muted">Edit lower boundaries; the preceding upper boundary adjusts automatically. Zone 1 starts at 0%. The final zone is unbounded.</p>
       {zones.map((zone, position) => (
@@ -54,7 +39,7 @@ export function TrainingZoneEditor({ profile, kind, index, onSave, onClose }: {
             <input required className={fieldClass} name={'zoneMin' + position} type="number" step="any" min="0" readOnly={position === 0}
               value={Number.isFinite(zone.percentMin) ? zone.percentMin : ''} onChange={e => {
                 const lower = e.target.valueAsNumber;
-                setZones(prev => updateZoneLowerBoundary(prev, position, lower));
+                onChange(updateZoneLowerBoundary(zones, position, lower));
               }} />
           </label>
           <label className="text-xs">Upper boundary % (derived)
@@ -70,10 +55,6 @@ export function TrainingZoneEditor({ profile, kind, index, onSave, onClose }: {
       ))}
       <button type="button" className={buttonClass} onClick={() => changeStructure(() => appendZone(zones, kind))}>Add zone</button>
       {error && <p ref={alert} role="alert" tabIndex={-1} className="rounded-lg border border-red-500 p-3 text-sm text-red-500">Configuration not saved: {error}</p>}
-      <div className="flex gap-2">
-        <button type="submit" className={buttonClass + ' bg-orange-500 text-black'}>Save zone configuration</button>
-        <button type="button" className={buttonClass} onClick={onClose}>Cancel</button>
-      </div>
-    </form>
+    </div>
   );
 }

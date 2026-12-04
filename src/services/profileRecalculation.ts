@@ -107,3 +107,33 @@ export async function refreshProfileMetrics(
     },
   };
 }
+
+export interface ProfileRefreshProgress {
+  total: number;
+  completed: number;
+  refreshed: number;
+  blocked: { id: string; reason: string }[];
+}
+
+/** Bounded, sequential refresh of a fixed set of affected activity IDs. A
+ * blocked or failed activity remains unqualified; other items can proceed. */
+export async function refreshProfileBatch(ids: readonly string[],
+  refresh: (id: string) => Promise<string | null>,
+  report: (progress: ProfileRefreshProgress) => void,
+): Promise<ProfileRefreshProgress> {
+  const unique = [...new Set(ids)];
+  let progress: ProfileRefreshProgress = { total: unique.length, completed: 0, refreshed: 0, blocked: [] };
+  report(progress);
+  for (const id of unique) {
+    let reason: string | null;
+    try { reason = await refresh(id); }
+    catch { reason = 'Recalculation or persistence failed; existing activity data retained.'; }
+    progress = {
+      total: unique.length, completed: progress.completed + 1,
+      refreshed: progress.refreshed + (reason === null ? 1 : 0),
+      blocked: reason === null ? progress.blocked : [...progress.blocked, { id, reason }],
+    };
+    report(progress);
+  }
+  return progress;
+}

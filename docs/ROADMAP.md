@@ -12,21 +12,22 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-UI-002 | Decommission specified UI surfaces | 001 | Accepted |
 | VA-UI-003 | Three-page navigation and shared state | 002 | Accepted |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Implemented |
+| VA-UI-024 | Athlete Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Proposed |
 | VA-CHT-005 | Reusable multi-metric multi-axis chart composition | 003 | Proposed |
-| VA-ACT-006 | Activity page, details and retained functionality | 003, 005 | Proposed |
+| VA-ACT-006 | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
 | VA-DYN-007 | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
 | VA-ANA-008 | Metric-duration engine and activity curve | 004, 006 | Proposed |
 | VA-ANA-009 | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
-| VA-HIS-010 | Shared period filters, overview and catalogue | 003, 004 | Proposed |
+| VA-HIS-010 | Period-aware overview and catalogue analytics | 003, 004, 024 | Proposed |
 | VA-HIS-011 | Historical duration curves and zones | 008, 009, 010 | Proposed |
 | VA-HIS-012 | PMC trend lines | 010 | Proposed |
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
-| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023 | Proposed |
+| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023, 024 | Proposed |
 
 ---
 
-VA-SEC-023 is the next newly allocated identifier (following 022), not a renumbering of existing packages. Prioritise its assignment after VA-GOV-001 and before release qualification. Existing UI/analytical dependencies are unchanged; no distribution or use of affected integrations before security disposition.
+VA-SEC-023 was allocated after 022. VA-UI-024 is the next newly allocated identifier, not a renumbering of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
 
 ## Future delivery
 

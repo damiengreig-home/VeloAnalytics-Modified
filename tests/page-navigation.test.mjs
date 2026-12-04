@@ -114,7 +114,7 @@ test('Athlete parameters and Settings zones use accessible tables with scoped ed
   assert.deepEqual(headers(zoneTable), ['Zone number', 'Zone title', 'Zone percent range']);
   assert.match(parameterTable, /begin\(kind, record\)/);
   assert.match(zoneTable, /editZone\(group\.kind, index\)/);
-  assert.match(zones, /setZoneEditRequest\(\{ kind, index \}\)/);
+  assert.match(zones, /setExpanded\(previous => \(\{ \.\.\.previous, \[kind\]: index \}\)\)/);
   assert.match(zones, /aria-label="Training Zone Configuration"/);
   assert.match(zones, /label: 'Power Zone'/);
   assert.match(zones, /label: 'Heart Rate Zone'/);
@@ -215,9 +215,8 @@ test('global zone editing is separate from the effective-dated parameter editor'
   const editor=read('src/components/pages/TrainingZoneEditor.tsx');
   const parameters=read('src/components/pages/AthleteProfileEditor.tsx');
   const page=read('src/components/pages/AthletePage.tsx');
-  assert.match(editor,/onSave\(saveGlobalZoneConfiguration\(profile, kind, zones, expectedKey\)\)/);
-  assert.match(editor,/updateZoneLowerBoundary\(prev, position, lower\)/);
-  assert.match(editor,/Save zone configuration/);
+  assert.match(editor,/onChange\(updateZoneLowerBoundary\(zones, position, lower\)\)/);
+  assert.doesNotMatch(editor,/Save zone configuration|>Cancel<\/button>|onSubmit=/);
   assert.doesNotMatch(editor,/effectiveFrom|effectiveTo|type="date"|Version/);
   assert.doesNotMatch(parameters,/createAthleteZoneVersions|correctAthleteZoneVersion|deleteAthleteZoneVersion|zoneVersionId|zone-global/);
   assert.doesNotMatch(page,/Global percentage ranges apply to every activity/);
@@ -247,19 +246,20 @@ test('general Settings owns the explicit activity timezone and writes through ca
   assert.match(general, /timeZoneOptions\.map\(zone => <option key=\{zone\} value=\{zone\}/);
   assert.match(modal, /activityTimeZoneOptions\(fallbackActivityTimeZone\)/);
   assert.match(general, /Saved timezone: \{fallbackActivityTimeZone/);
-  assert.match(modal, /onSaveFallbackActivityTimeZone\(activityTimeZoneDraft, fallbackActivityTimeZone\)/);
+  assert.match(modal, /onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft\)/);
   assert.match(app, /fallbackActivityTimeZone=\{settings\.athleteProfile\.fallbackTimeZone\}/);
-  assert.match(app, /onSaveFallbackActivityTimeZone=\{settings\.saveFallbackActivityTimeZone\}/);
+  assert.match(app, /onSaveProfileSettingsDraft=\{settings\.saveProfileSettingsDraft\}/);
   assert.match(hook, /const current = requireCurrentProfile\(\);/);
-  assert.match(hook, /commitAthleteProfile\(withFallbackActivityTimeZone\(current, value, expected\)\)/);
+  assert.match(hook, /applyProfileSettingsDraft\(current, opened, power, hr, timezone\)/);
+  assert.match(hook, /if \(candidate !== current\) commitAthleteProfile\(candidate\)/);
   assert.doesNotMatch(read('src/components/pages/AthleteProfileEditor.tsx'), /Fallback activity timezone|Inspect profile as of/);
 });
 
 test('Local Timezone is staged until the shared Save Settings action', () => {
   const modal = read('src/components/modals/SettingsModal.tsx');
   assert.match(modal, /onClick=\{handleSaveSettings\}[\s\S]*?>\s*Save Settings\s*<\/button>/);
-  assert.match(modal, /function handleSaveSettings\(\) \{[\s\S]*?if \(\(activityTimeZoneDraft \|\| null\) !== fallbackActivityTimeZone\) \{[\s\S]*?onSaveFallbackActivityTimeZone\(activityTimeZoneDraft, fallbackActivityTimeZone\);[\s\S]*?\}[\s\S]*?setShowSettings\(false\);[\s\S]*?catch \{[\s\S]*?setActivityTimeZoneError\([\s\S]*?setActiveTab\('general'\);/);
-  assert.match(modal, /onChange=\{e => \{ setActivityTimeZoneDraft\(e\.target\.value\); setActivityTimeZoneError\(''\); \}\}/);
+  assert.match(modal, /function handleSaveSettings\(\) \{[\s\S]*?onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft\);[\s\S]*?setShowSettings\(false\);[\s\S]*?catch \(error\) \{[\s\S]*?setProfileSaveError\(message\);/);
+  assert.match(modal, /onChange=\{e => setActivityTimeZoneDraft\(e\.target\.value\)\}/);
   assert.match(modal, /if \(showSettings\) \{\s*setActivityTimeZoneDraft\(fallbackActivityTimeZone \?\? ''\);/);
   assert.doesNotMatch(modal, /function saveActivityTimeZone\(/);
 });
@@ -270,19 +270,33 @@ test('Settings Zones uses the canonical zone editor without changing Athlete pan
   const zones = read('src/components/modals/TrainingZoneConfiguration.tsx');
   const athlete = read('src/components/pages/AthletePage.tsx');
   const section = modal.slice(modal.indexOf("activeTab === 'zones'"), modal.indexOf("activeTab === 'equipment'"));
-  assert.match(section, /<TrainingZoneConfiguration profile=\{athleteProfile\} powerZones=\{powerZones\} hrZones=\{hrZones\} onSaveProfile=\{onSaveProfile\}/);
+  assert.match(section, /<TrainingZoneConfiguration profile=\{athleteProfile\} powerZones=\{powerDraft\} hrZones=\{hrDraft\} setPowerZones=\{setPowerDraft\} setHrZones=\{setHrDraft\}/);
   assert.doesNotMatch(section, /Manage athlete zones|onOpenAthlete/);
-  assert.match(zones, /p\.onSaveProfile\(candidate\)/);
+  assert.match(zones, /onChange=\{group\.kind === 'powerZoneDefinitions' \? p\.setPowerZones : p\.setHrZones\}/);
+  assert.match(zones, /aria-expanded=\{expanded\[group\.kind\] !== undefined\}/);
   assert.match(zones, /retiredZoneConfiguration\.referenceDate/);
   assert.match(zones, /zone\.percentMax >= 999 \? '∞'/);
   const settings = app.match(/<SettingsModal\b[\s\S]*?\/>/)?.[0];
   assert.ok(settings);
   assert.match(settings, /athleteProfile=\{settings\.athleteProfile\}/);
-  assert.match(settings, /onSaveProfile=\{settings\.commitAthleteProfile\}/);
+  assert.match(settings, /onSaveProfileSettingsDraft=\{settings\.saveProfileSettingsDraft\}/);
   assert.match(settings, /powerZones=\{powerZoneDefinitions\}/);
   assert.match(settings, /hrZones=\{hrZoneDefinitions\}/);
   assert.match(athlete, /<SettingPanel title="Athlete configuration"/);
   assert.match(athlete, /<SettingPanel title="Parameter History"/);
   assert.match(athlete, /Athlete summary/);
   assert.doesNotMatch(athlete, /Training Zone Configuration|title="Equipment"/);
+});
+
+test('Activity History recalculation uses the guarded cache refresh without changing selection', () => {
+  const page = read('src/components/pages/ActivityHistoryPage.tsx');
+  const hook = read('src/hooks/useActivityHistory.ts');
+  const app = read('src/App.tsx');
+  const batch = hook.slice(hook.indexOf('const recalculateAffectedActivities'), hook.indexOf('const removeFromHistory'));
+  assert.match(page, /onClick=\{p\.onRecalculate\}[\s\S]*?>Recalculate<\/button>/);
+  assert.match(app, /onRecalculate=\{\(\) => void recalculateAffectedActivities\(\)\}/);
+  assert.match(batch, /refreshProfileBatch\(\[\.\.\.staleProfileActivityIds\]/);
+  assert.match(batch, /commitActivityProfileRefresh\(id,/);
+  assert.match(batch, /profileInputsMatch\(target, settings\.resolveActivityProfile/);
+  assert.doesNotMatch(batch, /setCurrentActivityId\(|loadFromHistory\(|saveActivityData\(/);
 });

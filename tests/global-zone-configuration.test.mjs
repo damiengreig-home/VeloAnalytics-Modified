@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyAthleteProfile, putProfileRecord, resolveProfileValue } from '../src/lib/athleteProfile.ts';
-import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
+import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey, applyProfileSettingsDraft } from '../src/lib/globalZoneConfiguration.ts';
 import { loadOrMigrateAthleteProfile, profileFromConfigBundle, ATHLETE_PROFILE_STORAGE_KEY } from '../src/lib/athleteProfileStorage.ts';
 import { updateZoneLowerBoundary, appendZone, removeZone } from '../src/lib/zoneEditing.ts';
 const zones = (boundary=75, end=999) => [{name:'Z1',percentMin:0,percentMax:boundary,color:'#123456'},{name:'Z2',percentMin:boundary,percentMax:end,color:'#654321'}];
@@ -37,4 +37,21 @@ test('global power and HR policy changes invalidate historical and unknown-date 
   assert.deepEqual(next.records,p.records);
   assert.deepEqual(next.retiredZoneConfiguration,p.retiredZoneConfiguration);
   assert.equal(saveGlobalZoneConfiguration(next,'hrZoneDefinitions',zones(85),zoneConfigurationKey(next,'hrZoneDefinitions')),next);
+});
+
+test('shared Settings save validates both zone drafts and timezone as one candidate', () => {
+  const p = withGlobalZoneConfiguration(legacy(),defaults,'2025-01-01');
+  const before = structuredClone(p);
+  const power = zones(80), hr = zones(85);
+  const next = applyProfileSettingsDraft(p,p,power,hr,'Australia/Perth');
+  assert.equal(next.fallbacks.powerZoneDefinitions.value[0].percentMax,80);
+  assert.equal(next.fallbacks.hrZoneDefinitions.value[0].percentMax,85);
+  assert.equal(next.fallbackTimeZone,'Australia/Perth');
+  assert.deepEqual(next.records,p.records);
+  assert.deepEqual(p,before);
+  assert.throws(()=>applyProfileSettingsDraft(p,p,power,zones(1000),'Australia/Perth'),/Heart rate zones:/);
+  assert.throws(()=>applyProfileSettingsDraft(p,p,power,hr,'Invalid/Timezone'));
+  assert.deepEqual(p,before);
+  assert.throws(()=>applyProfileSettingsDraft(next,p,power,hr,'Australia/Perth'),/changed/);
+  assert.equal(applyProfileSettingsDraft(p,p,p.fallbacks.powerZoneDefinitions.value,p.fallbacks.hrZoneDefinitions.value,''),p);
 });

@@ -37,3 +37,7 @@ Owner requested Local Timezone label and only shared Save Settings for its persi
 ### Configuration ownership checkpoint (2026-12-04 AWST)
 
 V65–V70 owner-confirmed. Owner requested zones and equipment configuration exclusively in Settings; extracted existing zone UI into Settings Zones, retained existing Equipment editor and removed Athlete duplicates and obsolete collapse controls. Athlete retains physiological configuration, history and summary. Settings copy/FAQ/design reconciled. Zone-specific save and equipment live persistence retained. 131 expected regression cases, lint/build, focused relocation acceptance and review closure pending; no fresh full 130-case console receipt. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#configuration-ownership-relocation-2026-12-04-awst). PR draft; no merge/readiness claim.
+
+### V74 remediation and follow-on package checkpoint (2026-12-04 AWST)
+
+V71–V73 and V75–V77 confirmed; V74 failed. Implemented two independent staged zone editors, single canonical Settings save and warning-level Recalculate for affected cache entries with blocked-reason reporting. No original reimport, selection mutation or change to unrelated live-saving preferences. Full 134-case expected regression, lint/build and targeted owner qualification pending. VA-UI-024 Proposed in roadmap and work packages for Athlete Performance rename, shared date selector and left Activity History pane; definition only, no follow-on implementation. PR remains draft pending qualification and review.

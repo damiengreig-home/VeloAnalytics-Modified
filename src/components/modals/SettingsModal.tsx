@@ -40,9 +40,8 @@ interface SettingsModalProps {
   athleteProfile: AthleteProfile;
   powerZones: ZoneDefinition[];
   hrZones: ZoneDefinition[];
-  onSaveProfile: (candidate: AthleteProfile) => void;
+  onSaveProfileSettingsDraft: (opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[], timezone: string) => void;
   fallbackActivityTimeZone: string | null;
-  onSaveFallbackActivityTimeZone: (value: string, expected: string | null) => void;
   setShowSettings: (show: boolean) => void;
   autoUpdateCP: boolean;
   setAutoUpdateCP: (auto: boolean) => void;
@@ -91,9 +90,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   athleteProfile,
   powerZones,
   hrZones,
-  onSaveProfile,
+  onSaveProfileSettingsDraft,
   fallbackActivityTimeZone,
-  onSaveFallbackActivityTimeZone,
   setShowSettings,
   autoUpdateCP,
   setAutoUpdateCP,
@@ -126,26 +124,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'general');
   const [activityTimeZoneDraft, setActivityTimeZoneDraft] = useState(fallbackActivityTimeZone ?? '');
-  const [activityTimeZoneError, setActivityTimeZoneError] = useState('');
+  const [openedProfile, setOpenedProfile] = useState(athleteProfile);
+  const [powerDraft, setPowerDraft] = useState(() => structuredClone(powerZones));
+  const [hrDraft, setHrDraft] = useState(() => structuredClone(hrZones));
+  const [profileSaveError, setProfileSaveError] = useState('');
   const timeZoneOptions = React.useMemo(() => activityTimeZoneOptions(fallbackActivityTimeZone), [fallbackActivityTimeZone]);
 
   useEffect(() => {
     if (showSettings) {
       setActivityTimeZoneDraft(fallbackActivityTimeZone ?? '');
-      setActivityTimeZoneError('');
+      setOpenedProfile(athleteProfile);
+      setPowerDraft(structuredClone(powerZones));
+      setHrDraft(structuredClone(hrZones));
+      setProfileSaveError('');
     }
-  }, [showSettings, fallbackActivityTimeZone]);
+    // Capture the edit baseline on open, not on each profile render.
+  }, [showSettings]);
 
   function handleSaveSettings() {
     try {
-      if ((activityTimeZoneDraft || null) !== fallbackActivityTimeZone) {
-        onSaveFallbackActivityTimeZone(activityTimeZoneDraft, fallbackActivityTimeZone);
-      }
-      setActivityTimeZoneError('');
+      onSaveProfileSettingsDraft(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft);
+      setProfileSaveError('');
       setShowSettings(false);
-    } catch {
-      setActivityTimeZoneError('Timezone could not be saved. Select an available timezone or Not configured; if the problem persists, refresh before retrying.');
-      setActiveTab('general');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Configuration could not be saved.';
+      setProfileSaveError(message);
+      if (/^(Power zones|Heart rate zones):/.test(message)) setActiveTab('zones');
+      else setActiveTab('general');
     }
   }
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -317,7 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <select id="fallback-activity-timezone" name="fallbackActivityTimeZone"
                       value={activityTimeZoneDraft}
                       aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
-                      onChange={e => { setActivityTimeZoneDraft(e.target.value); setActivityTimeZoneError(''); }}
+                      onChange={e => setActivityTimeZoneDraft(e.target.value)}
                       className="w-full rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm">
                       <option value="">Not configured</option>
                       {timeZoneOptions.map(zone => <option key={zone} value={zone}>{zone}</option>)}
@@ -325,7 +330,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Select Not configured to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
                     <p id="fallback-activity-timezone-status" className="text-xs text-app-muted">Saved timezone: {fallbackActivityTimeZone ?? 'Not configured'}</p>
                     {typeof Intl.supportedValuesOf !== 'function' && <p role="status" className="text-xs text-app-muted">This runtime cannot enumerate IANA timezones. Only UTC and the existing saved timezone are available; update your browser or webview for the full list.</p>}
-                    {activityTimeZoneError && <p role="alert" className="text-xs text-red-500">{activityTimeZoneError}</p>}
                   </div>
                   <div className="space-y-2 sm:col-span-2">
                     <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Virtual Power Physics</label>
@@ -485,7 +489,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-12"
               >
-                {showSettings && <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerZones} hrZones={hrZones} onSaveProfile={onSaveProfile} />}
+                {showSettings && <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerDraft} hrZones={hrDraft} setPowerZones={setPowerDraft} setHrZones={setHrDraft} />}
               </motion.div>
             )}
 
@@ -1282,6 +1286,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </ScrollableBody>
         
         <div className="p-6 sm:p-8 border-t border-app-border/50 bg-app-card/30 backdrop-blur-md">
+          {profileSaveError && <p role="alert" className="mb-3 text-sm text-red-500">Settings not saved: {profileSaveError}</p>}
           <button 
             type="button"
             onClick={handleSaveSettings}

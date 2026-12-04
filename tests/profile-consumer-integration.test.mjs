@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
 import { snapshotForActivity, calculationSettings } from '../src/lib/athleteCalculationProfile.ts';
 import { processActivityData } from '../src/services/activityProcessor.ts';
-import { refreshProfileMetrics } from '../src/services/profileRecalculation.ts';
+import { refreshProfileMetrics, refreshProfileBatch } from '../src/services/profileRecalculation.ts';
 import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
 import { calculateZones, getZonesFromDefinitions, DEFAULT_HR_ZONES, DEFAULT_POWER_ZONES } from '../src/services/metrics.ts';
 import { profileInputsMatch } from '../src/lib/athleteCalculationProfile.ts';
@@ -107,4 +107,23 @@ test('changing a global zone policy refreshes historical classifications using e
   }
   assert.equal(before.summary.hrZones.at(-1).seconds, before.data.length);
   assert.equal(after.summary.hrZones.at(-1).seconds, 0);
+});
+
+test('batch profile refresh is sequential, deduplicated and reports blocked and failed items', async () => {
+  const visits = [], progress = [];
+  let active = 0;
+  const result = await refreshProfileBatch(['ok','blocked','fail','ok','last'], async id => {
+    assert.equal(active++,0);
+    visits.push(id);
+    await Promise.resolve();
+    active--;
+    if (id === 'fail') throw new Error('synthetic failure');
+    return id === 'blocked' ? 'Original source required' : null;
+  }, value => progress.push(value));
+  assert.deepEqual(visits,['ok','blocked','fail','last']);
+  assert.deepEqual(progress.map(p=>p.completed),[0,1,2,3,4]);
+  assert.equal(result.refreshed,2);
+  assert.deepEqual(result.blocked.map(p=>p.id),['blocked','fail']);
+  assert.equal(result.total,4);
+  assert.equal(progress[0].blocked.length,0);
 });
