@@ -44,3 +44,6 @@
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
 | 2026-12-04 | VA-UI-024 D1 A, D2 A, D3 A, D4 C, D5 A, D6 A, D7 A; refined desktop concept: Performance, cycling-only analytics, All/Cycling/Indoor Cycling catalogue, five Activity tabs, map on Overview, chart expanded view; defer tablet/mobile | Owner explicitly approved and instructed implementation on new feature branch | Authorised |
+
+| 2026-12-04 | VA-UI-024 desktop feedback: single catalogue collapser, shared overlaid metrics, opposing CP labels, conditional Custom period | Owner requested changes; source candidate committed, runtime validation pending. Activity Details concepts awaiting approval. | Authorised |
+| 2026-12-04 | Allocate VA-UI-025: restore Velo Coach without Apple or Siri | Owner requested restoration; separate package boundary is engineering recommendation due to retired provider/voice paths and external data disclosure. Provider choices and implementation qualification remain open. | Proposed |
