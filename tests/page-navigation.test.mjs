@@ -161,7 +161,7 @@ test('Parameter History retains accessible columns and contains no zone history'
 test('Athlete editor fixes version or correction intent by entry point, never by date or selector', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const page = read('src/components/pages/AthletePage.tsx');
-  assert.match(editor, /record\?\.value \?\? effective\?\.inputs\[kind\]\.value, 'new', record\)/);
+  assert.match(editor, /record\?\.value \?\? effective\.inputs\[kind\]\.value, 'new', record\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.match(editor, /prepareProfileEdit\(intent, from, record\)/);
   assert.match(editor, /save\(applyProfileEdit\(profile, draft, candidate\)\)/);
@@ -216,4 +216,14 @@ test('global zone editing is separate from the effective-dated parameter editor'
   assert.doesNotMatch(editor,/effectiveFrom|effectiveTo|type="date"|Version/);
   assert.doesNotMatch(parameters,/createAthleteZoneVersions|correctAthleteZoneVersion|deleteAthleteZoneVersion|zoneVersionId|zone-global/);
   assert.match(page,/Global percentage ranges apply to every activity/);
+});
+
+test('Athlete current parameters always use the current reference date without inspection controls', () => {
+  const editor = read('src/components/pages/AthleteProfileEditor.tsx');
+  const settings = read('src/hooks/useCanonicalAthleteSettings.ts');
+  assert.doesNotMatch(editor, /athlete-as-of|athlete-timezone|setAsOf|timezoneError|Inspect profile as of|Fallback activity timezone/);
+  assert.match(editor, /const effective = snapshotForReferenceDate\(profile, referenceDate, defaults\)/);
+  assert.match(editor, /makeDraft\(kind, referenceDate,/);
+  assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
+  assert.match(settings, /const referenceDate = profileReferenceDate\(\);/);
 });

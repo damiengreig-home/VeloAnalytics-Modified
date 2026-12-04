@@ -1,4 +1,4 @@
-import { resolveProfileValue, resolveActivityProfileDate, isProfileDate } from './athleteProfile.ts';
+import { resolveProfileValue, isProfileDate } from './athleteProfile.ts';
 import type { AthleteProfile, ActivityProfileDate, ProfileKind, ProfileValues, ResolvedValue } from './athleteProfile.ts';
 import { resolveEvidenceDate } from './activityStartEvidence.ts';
 import type { ActivityStartEvidence } from './activityStartEvidence.ts';
@@ -61,11 +61,13 @@ export function snapshotForActivity(
   return snapshotAtDate(profile, resolveEvidenceDate(evidence, profile.fallbackTimeZone), defaults);
 }
 
-/** Reference date for presentational "current" settings, explicitly UTC when unconfigured. */
-export function profileReferenceDate(profile: AthleteProfile, now = new Date()): string {
-  const result = resolveActivityProfileDate(now, { fallbackTimeZone: profile.fallbackTimeZone ?? 'UTC' });
-  if (!result.date) throw new Error('Invalid profile reference clock');
-  return result.date;
+/** Today's device-local calendar date; separate from historical activity attribution. */
+export function profileReferenceDate(now = new Date()): string {
+  const date = [String(now.getFullYear()).padStart(4, '0'),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')].join('-');
+  if (!isProfileDate(date)) throw new Error('Invalid profile reference clock');
+  return date;
 }
 
 export function snapshotForReferenceDate(

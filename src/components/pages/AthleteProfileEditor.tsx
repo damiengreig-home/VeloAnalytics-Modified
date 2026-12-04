@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { isProfileDate, isProfileTimeZone, validateAthleteProfile } from '../../lib/athleteProfile';
+import { isProfileDate } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
 import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
@@ -121,21 +121,17 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   historyEditRequest: HistoryEditRequest | null;
   onHistoryEditConsumed: () => void;
 }) {
-  const [asOf, setAsOf] = useState(referenceDate);
-  const [timezone, setTimezone] = useState(profile.fallbackTimeZone ?? '');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
-  const [timezoneError, setTimezoneError] = useState('');
   const [notice, setNotice] = useState('');
-  const effective = isProfileDate(asOf) ? snapshotForReferenceDate(profile, asOf, defaults) : null;
+  const effective = snapshotForReferenceDate(profile, referenceDate, defaults);
   const editorForm = useRef<HTMLFormElement>(null);
   const recordError = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (error && recordError.current) recordError.current.focus();
   }, [error]);
 
-  // A historical edit uses its own interval, even when the current
-  // configuration panel was collapsed or inspecting a different date.
+  // A historical edit uses its own interval without changing today's table.
   useEffect(() => {
     if (!historyEditRequest) return;
     if ('baselineKind' in historyEditRequest) {
@@ -151,7 +147,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     } else {
       const record = profile.records.find(r => r.id === historyEditRequest.recordId);
       if (record && isEditable(record.kind)) {
-        setAsOf(record.from);
         setError('');
         setNotice('');
         setDraft(makeDraft(record.kind, record.from, record.value, 'correct', record));
@@ -177,8 +172,8 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   function begin(kind: EditableKind, record?: ProfileRecord) {
     setError('');
     setNotice('');
-    const next = makeDraft(kind, isProfileDate(asOf) ? asOf : referenceDate,
-      record?.value ?? effective?.inputs[kind].value, 'new', record);
+    const next = makeDraft(kind, referenceDate,
+      record?.value ?? effective.inputs[kind].value, 'new', record);
     setDraft(record ? next : { ...next, to: baselineEnd(profile.records, kind) ?? '' });
   }
 
@@ -217,7 +212,6 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         provenance: 'configured',
       } as ProfileRecord;
       save(applyProfileEdit(profile, draft, candidate));
-      setAsOf(candidate.from);
       setDraft(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save athlete record');
@@ -226,69 +220,40 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
 
   return (
     <div className="space-y-5 pt-3">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="athlete-as-of" className="block text-sm font-bold mb-1">Inspect profile as of</label>
-          <input id="athlete-as-of" name="athleteAsOf" type="date" className={fieldClass}
-            value={asOf} onChange={e => setAsOf(e.target.value)} />
-          <p className="text-xs text-app-muted mt-1">Inspection only. Activity calculations use their own attributable start date. Today's reference uses {profile.fallbackTimeZone ?? 'UTC'}.</p>
-        </div>
-        <form onSubmit={e => {
-          e.preventDefault();
-          setTimezoneError('');
-          try {
-            const value = timezone.trim();
-            if (value && !isProfileTimeZone(value)) throw new Error('Enter a valid IANA timezone, or leave it blank.');
-            save(validateAthleteProfile({ ...profile, fallbackTimeZone: value || null }));
-          } catch (err) { setTimezoneError(err instanceof Error ? err.message : 'Invalid timezone'); }
-        }}>
-          <label htmlFor="athlete-timezone" className="block text-sm font-bold mb-1">Fallback activity timezone</label>
-          <div className="flex gap-2">
-            <input id="athlete-timezone" name="athleteTimezone" className={fieldClass}
-              placeholder="Australia/Perth" value={timezone} onChange={e => setTimezone(e.target.value)} />
-            <button className={buttonClass} type="submit">Save</button>
-          </div>
-          <p className="text-xs text-app-muted mt-1">IANA timezone or blank. Only used when an attributable instant exists but the local date is unavailable.</p>
-          {timezoneError && <p role="alert" className="mt-2 text-sm text-red-500">{timezoneError}</p>}
-        </form>
-      </div>
-
       {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
       <h3 className="font-bold">Effective parameters</h3>
-      {effective ? (
-        <div className="overflow-x-auto rounded-xl border border-app-border">
-          <table aria-label="Effective parameters" className="w-full text-left text-sm">
-            <thead className="bg-app-bg/50 text-xs text-app-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2">Parameter</th>
-                <th scope="col" className="px-3 py-2">Value</th>
-                <th scope="col" className="px-3 py-2">Version</th>
-                <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {parameterKinds.map(kind => {
-                const input = effective.inputs[kind];
-                const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
-                return (
-                  <tr key={kind} className="border-t border-app-border">
-                    <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
-                    <td className="px-3 py-2">
-                      <div>{displayValue(kind, input.value)}</div>
-                      {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
-                    </td>
-                    <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : BASELINE_VERSION}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button type="button" className={editLinkClass} aria-label={'Create new dated ' + labels[kind][0]}
-                        onClick={() => begin(kind, record)}>Edit</button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : <p role="status" className="text-sm text-app-muted">Choose a valid inspection date.</p>}
+      <div className="overflow-x-auto rounded-xl border border-app-border">
+        <table aria-label="Effective parameters" className="w-full text-left text-sm">
+          <thead className="bg-app-bg/50 text-xs text-app-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2">Parameter</th>
+              <th scope="col" className="px-3 py-2">Value</th>
+              <th scope="col" className="px-3 py-2">Version</th>
+              <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
+            </tr>
+          </thead>
+          <tbody>
+            {parameterKinds.map(kind => {
+              const input = effective.inputs[kind];
+              const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
+              return (
+                <tr key={kind} className="border-t border-app-border">
+                  <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
+                  <td className="px-3 py-2">
+                    <div>{displayValue(kind, input.value)}</div>
+                    {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
+                  </td>
+                  <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : BASELINE_VERSION}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button type="button" className={editLinkClass} aria-label={'Create new dated ' + labels[kind][0]}
+                      onClick={() => begin(kind, record)}>Edit</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
         <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>

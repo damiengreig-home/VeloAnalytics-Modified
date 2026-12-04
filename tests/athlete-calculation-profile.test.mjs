@@ -50,10 +50,28 @@ test('body mass remains canonical while display preference does not change input
   assert.equal(calculationSettings(snapshot, defaults, 'kg').userWeight, 45.359237);
   assert.ok(Math.abs(calculationSettings(snapshot, defaults, 'lbs').userWeight - 100) < 1e-9);
 });
-test('current reference date uses configured timezone, else explicit UTC', () => {
-  const now = new Date('2025-06-30T16:30:00Z');
-  assert.equal(profileReferenceDate(emptyAthleteProfile(), now), '2025-06-30');
-  assert.equal(profileReferenceDate({ ...emptyAthleteProfile(), fallbackTimeZone: 'Australia/Perth' }, now), '2025-07-01');
+test('current reference uses the device local calendar date across UTC midnight', () => {
+  const previousTZ = process.env.TZ;
+  try {
+    process.env.TZ = 'Australia/Perth';
+    assert.equal(profileReferenceDate(new Date('2025-06-30T16:30:00Z')), '2025-07-01');
+    process.env.TZ = 'America/Los_Angeles';
+    assert.equal(profileReferenceDate(new Date('2025-07-01T01:30:00Z')), '2025-06-30');
+    assert.throws(() => profileReferenceDate(new Date(NaN)), /Invalid profile reference clock/);
+  } finally {
+    if (previousTZ === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTZ;
+  }
+});
+
+test('today selects the effective record, not a scheduled future version or historical edit', () => {
+  let p = putProfileRecord(emptyAthleteProfile(), cp('old', '2025-01-01', '2025-07-01', 200));
+  p = putProfileRecord(p, cp('current', '2025-07-01', '2025-07-02', 250));
+  p = putProfileRecord(p, cp('future', '2025-07-02', null, 300));
+  const today = profileReferenceDate(new Date(2025, 6, 1, 12));
+  assert.equal(snapshotForReferenceDate(p, today, defaults).inputs.cp.value, 250);
+  assert.equal(snapshotForActivity(p, manualDate('2025-06-30'), defaults).inputs.cp.value, 200);
+  assert.equal(snapshotForActivity(p, manualDate('2025-07-02'), defaults).inputs.cp.value, 300);
 });
 
 test('closing an open interval does not invalidate an unchanged earlier result', () => {

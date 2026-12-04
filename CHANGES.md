@@ -111,3 +111,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added explicit terminal-range classification and historical global-zone refresh regression definitions; focused migration and receipt tests 7/7 pass in agent scratch qualification. Full application and owner-local acceptance pending.
 
 - Corrected native Node TypeScript import resolution in the analytical consumer dependency chain after owner-local 117 passing cases and one module-load failure; full consumer tests and build qualification pending.
+- Simplified Athlete Configuration to today's local effective parameters; removed inspection and timezone input controls without changing historical version editing or existing activity attribution.

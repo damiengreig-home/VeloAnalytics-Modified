@@ -35,7 +35,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     return profileRef.current;
   }, []);
 
-  const referenceDate = profileReferenceDate(athleteProfile);
+  const referenceDate = profileReferenceDate();
   const referenceSnapshot = useMemo(() =>
     snapshotForReferenceDate(athleteProfile, referenceDate, defaults),
     [athleteProfile, referenceDate, defaults]);
