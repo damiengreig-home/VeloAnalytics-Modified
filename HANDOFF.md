@@ -6,9 +6,9 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work.
+Status: in-progress (VA-SEC-026).
 
-VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 implemented and owner-local qualified within bounded desktop web scope; final PR #8 owner approval and merge remain pending. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 owner accepted and integrated via PR #8 at `7893aecbacda88da695fdb62c43e41bee69bbb7f` on 2026-12-04 AWST within bounded desktop web scope. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -33,8 +33,13 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 ## Security disposition
 
 - Fresh owner-local audit at b2597b32b366aea57d64585fcf646c78e37e92db: zero Bun advisories, zero Cargo vulnerabilities, existing inactive chrono warning and new yanked pin-project-lite 0.2.18 warning. Owner explicitly selected Option A. Browser-only scope accepted for security disposition; native build and release qualification blocked pending VA-SEC-026 acceptance. No suppression, dependency update or native execution.
-- VA-SEC-026 proposed for separately assigned targeted remediation. VA-QA-014 depends on its acceptance. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
+- VA-SEC-026 assigned; owner approved D09–D12 after candidate qualification. VA-QA-014 depends on its acceptance. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
+
+## VA-SEC-026 candidate evidence
+
+- Owner-local receipt 2026-12-04T10:13:50.6808680Z, baseline `7893aecbacda88da695fdb62c43e41bee69bbb7f`: targeted Cargo update, 471 packages unchanged in count, exact candidate blob `92d5f14c142686885f7a7ebe772dc0b27f7214ee`. Both scans zero vulnerabilities, candidate only D7 chrono warning; eight default/production platform feature trees confirm pin-project-lite active and chrono inactive. Locked metadata and repository preservation passed. Agent verified uploaded archive and raw evidence. Native compilation remains prohibited.
+- Owner approved D09–D12; candidate adoption authorised. Final Bun audit, frozen installation/inventory, regression/lint/web build, synthetic smoke, guard tests and applicable review remain outstanding. See work-package evidence for exact hashes and provenance.
 
 ## Next authorised action
 
-Owner final review and integration of PR #8; no active child implementation remains. Roadmap VA-UI-025 Implemented, not final Accepted. Qualified runtime/test revision fd0eae1616d4c0a9939f11b28fb5dcf421ea0755 remains unchanged; documentation-only final checkpoint. All V01–V14, 164 regression tests, lint/build, LM Studio inference and bounded security disposition complete. No PR-triggered CI configured. Independent review not performed; no scientific, native or broader live provider qualification. Status-specific errors optional; VA-DYN-007 clipped angular labels and VA-QA-014 accessibility follow-ups retained. Master coordinates next separately authorised child session. No merge or release authority delegated.
+Complete exact-candidate qualification and scope-first review; refresh this checkpoint before final owner review. Retain native build/release restriction pending VA-SEC-026 acceptance and separate authority. No provider calls, workflow dispatch or merge. VA-DYN-007 clipped angular labels and VA-QA-014 accessibility follow-ups retained.

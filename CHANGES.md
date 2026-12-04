@@ -138,3 +138,9 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Restored the Intelligence settings tab and seven non-Apple provider choices, configurable model and base prompt, cycling-specific factory presets and session-only supported authentication fields. Excluded coaching credentials from new configuration exports and removed cloud coach environment-key defaults. Existing legacy credentials remain inactive. Coach dispatch and qualified context restoration remain outstanding; no live provider access or native qualification.
 - Added a text-only Velo Coach drawer with explicit opt-in context and exact request preview, cancellation, bounded streaming and safe plain-text response rendering. Retained provider protocol concepts while removing retired native and wellness dispatch paths; candidate is unqualified for live or native provider use.
 - Corrected opaque Coach drawer background, context availability explanations, credential-free local review with send blocked without required credentials, explicit cancellation revocation and Coach form identifiers. No qualification bypass.
+
+---
+
+### VA-SEC-026 native dependency remediation
+
+- Replace the yanked native pin-project-lite 0.2.18 lock entry with owner-approved Cargo-generated 0.2.19. No other dependency, manifest, application code, licence, workflow or native permission changes. Owner-local candidate resolution and raw advisory evidence reviewed; existing inactive chrono maintenance warning remains subject to D7. Final qualification and owner acceptance outstanding; no native build or release authorised.
