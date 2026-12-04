@@ -49,3 +49,7 @@ V74a–g and V78–81 owner-confirmed for `b9693755e6e6dbfb0aff197390601981ddaa2
 ### Tabular editor and smoothing checkpoint (2026-12-04 AWST)
 
 V82–85 confirmed for `e46525d31056bf9d18a52f3427d43ecd5cec8de2`. Implemented compact tabular zone editors with orange Delete and retained Add Zone and shared save. Metric Analysis independent persisted smoothing preference (Raw default), General 1–60 with existing key and W' Balance display scope; both preferences export/restore independently. Existing smoothing algorithm unchanged. 138 expected cases, full regression/lint/build, focused acceptance and review outstanding. No fresh console receipt. PR draft; VA-UI-024 remains Proposed.
+
+### Owner browser acceptance checkpoint (2026-12-04 AWST)
+
+V86–V92 confirmed for `7e17ad803ece071cf483ad43314131988f59cf72`; all planned owner browser checks now addressed, including V74 remediation. Screenshots confirm tabular zone editors. Current 138-case regression, lint/build and preservation console receipt remains outstanding; last evidenced complete run was 123/123 at 97e53d08afa2d2853f1fe7fef79fed34ebd6eb93. Documentation-only checkpoint; no runtime/test changes. Final scope-first review, independent review disposition and package-level acceptance pending. PR #6 remains draft; roadmap Implemented. Next action: reconcile current technical evidence and complete review before readiness. VA-UI-024 remains Proposed.
