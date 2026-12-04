@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import type { ProfileRefreshProgress } from '../../services/profileRecalculation';
 import type { HistoricalActivity } from '../../types';
+import type { usePerformanceScope } from '../../hooks/usePerformanceScope';
+import { validPeriod } from '../../lib/performanceScope';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
 import { PmcAnalysis } from '../analysis/PmcAnalysis';
 import { TrainingLoadAnalysis } from '../analysis/TrainingLoadAnalysis';
 import { VolumeTrendsAnalysis } from '../analysis/VolumeTrendsAnalysis';
 
 interface ActivityHistoryPageProps {
+  performance: ReturnType<typeof usePerformanceScope>;
   staleProfileCount: number;
   onRecalculate: () => void;
   recalculationProgress: ProfileRefreshProgress | null;
@@ -26,15 +29,29 @@ interface ActivityHistoryPageProps {
 }
 
 export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
-  const hasHistory = p.history.length > 0;
+  const hasHistory = p.performance.population.scoped.length > 0;
+  const [start, setStart] = useState(p.performance.custom?.start ?? p.performance.today);
+  const [end, setEnd] = useState(p.performance.custom?.end ?? p.performance.today);
+  const validCustom = validPeriod(start, end);
   const [focused, setFocused] = useState<string | null>(null);
   useEffect(() => { if (!hasHistory || (focused === 'load' && p.loadAnalyticsBlocked)) setFocused(null); }, [hasHistory, focused, p.loadAnalyticsBlocked]);
   const focusButton = (id: string, label: string, expand: () => void) => <button type="button" aria-label={(focused === id ? 'Restore ' : 'Expand ') + label} aria-pressed={focused === id} onClick={() => { if (focused !== id) expand(); setFocused(previous => previous === id ? null : id); }} className="ml-auto flex items-center gap-2 text-xs text-orange-500 border border-app-border rounded-full px-3 py-1.5 focus-visible:outline focus-visible:outline-orange-500">{focused === id ? <><Minimize2 className="w-4 h-4" /> Restore grid</> : <><Maximize2 className="w-4 h-4" /> Expand</>}</button>;
   return (
     <div className="space-y-4 sm:space-y-8">
+      <section className="bg-app-card border border-app-border rounded-2xl p-4 space-y-3" aria-label="Performance period">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold mr-2">Performance period</span>
+          {([['all', 'All time'], ['1year', '1Y'], ['6months', '6M'], ['3months', '3M'], ['6weeks', '6W']] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={p.performance.preset === id} onClick={() => p.performance.setPreset(id)} className={'px-4 py-2 rounded-full border border-app-border text-xs font-bold ' + (p.performance.preset === id ? 'bg-orange-500 text-black' : 'text-app-muted')}>{label}</button>)}
+          <label className="text-xs">Start <input type="date" value={start} onChange={e => setStart(e.target.value)} className="bg-app-bg border border-app-border rounded-lg p-2" /></label>
+          <label className="text-xs">End <input type="date" value={end} onChange={e => setEnd(e.target.value)} className="bg-app-bg border border-app-border rounded-lg p-2" /></label>
+          <button type="button" disabled={!validCustom} onClick={() => { p.performance.setCustom({ start, end }); p.performance.setPreset('custom'); }} className="rounded-full border border-app-border px-4 py-2 text-xs font-bold disabled:opacity-50">Apply custom</button>
+        </div>
+        {!validCustom && <p role="alert" className="text-xs text-app-muted">Choose valid dates with the start on or before the end.</p>}
+        <p role="status" className="text-sm text-app-muted">Cycling only · {p.performance.period ? p.performance.period.start + ' to ' + p.performance.period.end + ' inclusive' : 'All time'} · {p.performance.population.scoped.length} dated activities · {p.performance.population.unknownDates} cycling activities excluded: unresolved local date.</p>
+      </section>
       {!hasHistory && (
         <div className="bg-app-card border border-app-border rounded-3xl p-6">
-          <h3 className="font-bold">No activities recorded</h3>
+          <h3 className="font-bold">No dated cycling activities in this period</h3>
           <p className="text-sm text-app-muted mt-2">Import an activity or use Quick Log to begin. Historical analytics do not require a selected activity.</p>
           <button type="button" onClick={p.onUpload} className="mt-4 px-4 py-2.5 rounded-full bg-orange-500 text-black font-bold">Upload activities</button>
         </div>
@@ -65,20 +82,23 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           </div>
         )}
         {p.curve.selectedHistoryIds.length >= 2 && p.curve.getComparisonCurves().length < p.curve.selectedHistoryIds.length && (
-          <p role="status" className="text-sm text-app-muted mt-2">Some selected activities have no available power curve; only available curves can be displayed.</p>
+          <p role="status" className="text-sm text-app-muted mt-2">Some selected activities are outside the cycling/date scope or have no qualified power curve. Selection is retained.</p>
         )}
       </div>
       <div ref={p.pmcSectionRef} className="scroll-mt-36 min-w-0 space-y-2" hidden={focused !== null && focused !== 'pmc'}>
         {focusButton('pmc', 'PMC Analysis', () => p.pmc.setIsPmcExpanded(true))}
-        {p.loadAnalyticsBlocked ? (
-          <div className="bg-app-card border border-app-border rounded-3xl p-6"><h3 className="font-bold">PMC and training load withheld</h3><p className="mt-2 text-sm text-app-muted">The selected sport scope contains activities with unqualified profile-dependent results. Refresh those activities or select an unaffected scope using the volume controls below.</p></div>
-        ) : hasHistory ? <PmcAnalysis {...p.pmc} /> : (
+        {p.performance.blocked ? (
+          <div className="bg-app-card border border-app-border rounded-3xl p-6"><h3 className="font-bold">PMC withheld</h3><p className="mt-2 text-sm text-app-muted">Unqualified cycling activity results in the period or its preceding history prevent a complete PMC calculation. Refresh affected activities.</p></div>
+        ) : p.performance.pmcPending || p.performance.pmcFailed ? (
+          <div className="bg-app-card border border-app-border rounded-3xl p-6" role="status">{p.performance.pmcFailed ? 'PMC calculation failed.' : 'Calculating PMC…'}</div>
+        ) : p.performance.pmc.length > 0 ? <PmcAnalysis {...p.pmc} /> : (
           <div className="bg-app-card border border-app-border rounded-3xl p-6">
             <h3 className="font-bold">PMC Analysis</h3>
             <p className="text-sm text-app-muted mt-2">No activity history is available for PMC.</p>
           </div>
         )}
       </div>
+      {p.loadAnalyticsBlocked && <div hidden={focused !== null && focused !== 'load'} className="bg-app-card border border-app-border rounded-3xl p-6">Training load withheld: refresh unqualified results in this period.</div>}
       {hasHistory && !p.loadAnalyticsBlocked && <div className="min-w-0 space-y-2" hidden={focused !== null && focused !== 'load'}>{focusButton('load', 'Training Load Summary', () => p.load.setIsTrainingLoadExpanded(true))}<TrainingLoadAnalysis {...p.load} /></div>}
       {hasHistory && <div className="min-w-0 space-y-2" hidden={focused !== null && focused !== 'volume'}>{focusButton('volume', 'Volume Trends', () => p.volume.setIsExpanded(true))}<VolumeTrendsAnalysis {...p.volume} /></div>}
       </div>

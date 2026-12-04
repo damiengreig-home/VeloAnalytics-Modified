@@ -26,10 +26,11 @@ import { CyclingDataPoint, WeatherData, StrengthTemplate } from './types';
 import { useMetricsWorker } from './hooks/useMetricsWorker';
 import { useSharedSettings, PROFILE_DEFAULTS } from './hooks/useSharedSettings';
 import { useActivityHistory } from './hooks/useActivityHistory';
+import { usePerformanceScope } from './hooks/usePerformanceScope';
 import { useDashboardState } from './hooks/useDashboardState';
 import { usePageNavigation } from './hooks/usePageNavigation';
 import type { AppPage } from './lib/navigation';
-import type { SportCategory } from './types';
+
 import { ActivityPage } from './components/pages/ActivityPage';
 import { HistorySidebar } from './components/layout/HistorySidebar';
 import type { CatalogueFilter } from './lib/catalogueFilter';
@@ -47,7 +48,7 @@ import {
   calculateLapSummary, 
   getZonesFromDefinitions, 
 } from './services/metrics';
-import { ALL_SPORTS_ORDER } from './services/sportUtils';
+
 
 // Fix for Leaflet icons in React
 let DefaultIcon = L.icon({
@@ -70,15 +71,11 @@ export default function App() {
     cpWPrime, setCpWPrime,
     originalFile, setOriginalFile,
     currentActivityId, setCurrentActivityId,
-    pmcData, staleProfileActivityIds, loadAnalyticsBlocked, profileRefreshIssue,
-    pmcDateRange, setPmcDateRange,
+    staleProfileActivityIds, loadAnalyticsBlocked, profileRefreshIssue,
     pmcFocus, setPmcFocus,
-    pmcSportFilter, setPmcSportFilter,
     currentPMC,
     trainingLoadRange, setTrainingLoadRange,
     volumeTrendsRange, setVolumeTrendsRange,
-    trainingLoadData,
-    volumeTrendsData,
     allTimeBestCurve,
     rolling90DayBestCurve,
     addToHistory,
@@ -93,6 +90,8 @@ export default function App() {
     updateActivityBike,
     updateActivitySummary
   } = useActivityHistory({ workers, settings });
+  const performance = usePerformanceScope(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, trainingLoadRange, volumeTrendsRange, workers.calculatePMC);
+  const trainingLoadData = performance.load;
 
   const {
     cp,
@@ -829,12 +828,7 @@ export default function App() {
     setActiveMetrics(validDefaults.length > 0 ? validDefaults : availableKeys.slice(0, 2));
   }, [currentActivityId, summary?.sportCategory, hasPowerTelemetry, metricsConfig]);
 
-  const availablePmcSports = React.useMemo(() => {
-    const present = ALL_SPORTS_ORDER.filter(
-      (s) => s === pmcSportFilter || history.some((h) => (h.sportCategory || 'cycling') === s)
-    );
-    return present.length > 0 ? present : ALL_SPORTS_ORDER;
-  }, [history, pmcSportFilter]);
+
 
   const dynamicsMetricsConfig = React.useMemo(() => {
     const base: Record<string, { label: string, color: string, unit: string }> = {};
@@ -927,11 +921,11 @@ export default function App() {
   }, [history, historySortOrder]);
 
   const getComparisonCurves = useCallback(() => {
-    return history
+    return performance.population.scoped.map(row => row.activity)
       .filter(h => selectedHistoryIds.includes(h.id) && !staleProfileActivityIds.has(h.id))
       .map(h => ({ id: h.id, name: h.name, curve: h.powerCurve || h.fullSummary?.powerCurve || [] }))
       .filter(h => h.curve.length > 0);
-  }, [history, selectedHistoryIds, staleProfileActivityIds]);
+  }, [performance.population, selectedHistoryIds, staleProfileActivityIds]);
 
   const gpsPoints = React.useMemo(() => data.filter(p => p.latitude && p.longitude).map(p => [p.latitude!, p.longitude!] as [number, number]), [data]);
 
@@ -940,7 +934,7 @@ export default function App() {
   const showMap = gpsPoints.length > 0;
   const showPower = Boolean(summary && (isCyclingActivity || (summary.avgPower || 0) > 0));
   const showLaps = currentLaps.length > 0 && summary?.sportCategory !== 'strength';
-  const hasHistoryCurves = allTimeBestCurve.length > 0 || rolling90DayBestCurve.length > 0 || getComparisonCurves().length > 0;
+  const hasHistoryCurves = performance.bestCurve.length > 0 || getComparisonCurves().length > 0;
   type PanelControl = [boolean, (expanded: boolean) => void];
   const panels: PanelControl[] = page === 'athlete' ? [
     [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
@@ -1126,14 +1120,15 @@ export default function App() {
         )}
         {page === 'activity-history' && (
           <ActivityHistoryPage
-              staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={loadAnalyticsBlocked}
+              staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
+              performance={performance}
               onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}
               isRecalculating={isRecalculatingProfiles} recalculationDisabled={isQueueActive || isLoadingActivity}
-              pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC, pmcData, pmcFocus, setPmcFocus, pmcDateRange, setPmcDateRange, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
+              pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC: performance.summary, pmcData: performance.pmc, pmcFocus, setPmcFocus }}
+              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter: 'cycling' }}
+              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, pmcSportFilter: 'cycling' }}
               history={history}
-              curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve, rolling90DayBestCurve, getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
+              curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve: performance.bestCurve, rolling90DayBestCurve: [], getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
             hasPowerCurves={hasHistoryCurves}
             onUpload={() => setShowUploadView(true)}

@@ -19,8 +19,6 @@ import { format } from 'date-fns';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
 import { cn } from '../../lib/utils';
 import { exportComponentAsImage } from '../../lib/chartExport';
-import { SportCategory } from '../../types';
-import { ALL_SPORTS_ORDER, SPORT_CONFIG } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
 interface PmcAnalysisProps {
@@ -30,11 +28,6 @@ interface PmcAnalysisProps {
   pmcData: any[];
   pmcFocus: string | null;
   setPmcFocus: (focus: string | null) => void;
-  pmcDateRange: 'all' | '1year' | '6months' | '3months' | '6weeks';
-  setPmcDateRange: (range: 'all' | '1year' | '6months' | '3months' | '6weeks') => void;
-  pmcSportFilter?: 'included' | SportCategory;
-  setPmcSportFilter?: (filter: 'included' | SportCategory) => void;
-  availableSports?: SportCategory[];
 }
 
 export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
@@ -43,12 +36,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
   currentPMC,
   pmcData,
   pmcFocus,
-  setPmcFocus,
-  pmcDateRange,
-  setPmcDateRange,
-  pmcSportFilter = 'included',
-  setPmcSportFilter,
-  availableSports = ALL_SPORTS_ORDER
+  setPmcFocus
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -90,70 +78,6 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
             className="overflow-hidden"
           >
             <div className="space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 export-ignore">
-                {/* Range Selector - Aligned under Title (Top Left) */}
-                <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border w-full md:w-auto overflow-x-auto sm:overflow-x-visible">
-                  {[
-                    { id: 'all', label: 'ALL' },
-                    { id: '1year', label: '1Y' },
-                    { id: '6months', label: '6M' },
-                    { id: '3months', label: '3M' },
-                    { id: '6weeks', label: '6W' }
-                  ].map(range => (
-                    <button
-                      key={range.id}
-                      onClick={() => setPmcDateRange(range.id as any)}
-                      className={cn(
-                        "flex-1 md:flex-none px-3 md:px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap",
-                        pmcDateRange === range.id 
-                          ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                          : "text-app-muted hover:text-app-text"
-                      )}
-                    >
-                      {range.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Sport Scope Filter */}
-                {setPmcSportFilter && (
-                  <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border overflow-x-auto no-scrollbar max-w-full">
-                    <button
-                      onClick={() => setPmcSportFilter('included')}
-                      className={cn(
-                        "px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap shrink-0",
-                        pmcSportFilter === 'included'
-                          ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                          : "text-app-muted hover:text-app-text"
-                      )}
-                    >
-                      INCLUDED
-                    </button>
-                    {availableSports.map((sport) => {
-                      const meta = SPORT_CONFIG[sport];
-                      const active = pmcSportFilter === sport;
-                      return (
-                        <button
-                          key={sport}
-                          onClick={() => setPmcSportFilter(sport)}
-                          className={cn(
-                            "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap shrink-0",
-                            active
-                              ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20"
-                              : "text-app-muted hover:text-app-text"
-                          )}
-                        >
-                          {!active && (
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.color }} />
-                          )}
-                          {meta.shortLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
               {/* Top Canvas: Pure Banister Impulse-Response Curves (Fitness, Fatigue, Form) */}
               <div className="h-[310px] w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
@@ -408,6 +332,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                 </ResponsiveContainer>
               </div>
 
+              <p className="text-xs text-app-muted">{currentPMC ? 'Summary as at ' + currentPMC.date : 'No observed PMC summary in this period'}</p>
               {/* Summary Metrics - 5 Columns: Impulse & Banister States */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 pt-6 border-t border-app-border/50">
                 <div 
@@ -418,7 +343,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                   onMouseEnter={() => setPmcFocus('bikeScore')}
                   onMouseLeave={() => setPmcFocus(null)}
                 >
-                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.trainingStress.hex }}>{Math.round(currentPMC?.bikeScore || 0)}</div>
+                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.trainingStress.hex }}>{currentPMC ? Math.round(currentPMC.bikeScore) : '--'}</div>
                   <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">BIKESCORE</div>
                 </div>
 
@@ -446,7 +371,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                   onMouseEnter={() => setPmcFocus('lts')}
                   onMouseLeave={() => setPmcFocus(null)}
                 >
-                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.fitnessLts.hex }}>{Math.round(currentPMC?.lts || 0)}</div>
+                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.fitnessLts.hex }}>{currentPMC ? Math.round(currentPMC.lts) : '--'}</div>
                   <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">FITNESS (LTS)</div>
                 </div>
 
@@ -458,7 +383,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                   onMouseEnter={() => setPmcFocus('sts')}
                   onMouseLeave={() => setPmcFocus(null)}
                 >
-                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.fatigueSts.hex }}>{Math.round(currentPMC?.sts || 0)}</div>
+                  <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.fatigueSts.hex }}>{currentPMC ? Math.round(currentPMC.sts) : '--'}</div>
                   <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">FATIGUE (STS)</div>
                 </div>
 
@@ -471,7 +396,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                   onMouseLeave={() => setPmcFocus(null)}
                 >
                   <div className="text-2xl font-light tracking-tighter" style={{ color: METRIC_COLORS.formSb.hex }}>
-                    {currentPMC?.sb > 0 ? `+${Math.round(currentPMC.sb)}` : Math.round(currentPMC?.sb || 0)}
+                    {currentPMC ? (currentPMC.sb > 0 ? '+' : '') + Math.round(currentPMC.sb) : '--'}
                   </div>
                   <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">FORM (SB)</div>
                 </div>
