@@ -37,6 +37,7 @@ interface HeaderProps {
   onSyncGarminClick?: () => void;
   isGarminSyncing?: boolean;
   onQuickLogClick?: () => void;
+  onCoachClick: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -56,7 +57,8 @@ export const Header: React.FC<HeaderProps> = ({
   canTogglePanels,
   onSyncGarminClick,
   isGarminSyncing,
-  onQuickLogClick
+  onQuickLogClick,
+  onCoachClick
 }) => {
   return (
     <header className="border-b border-app-border bg-app-bg/50 backdrop-blur-md sticky top-0 z-50">
@@ -163,6 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
 
+              <button type="button" onClick={onCoachClick} className="px-3 py-2 rounded-full text-orange-500 font-bold text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500" aria-label="Open Velo Coach">Velo Coach</button>
               <button 
                 onClick={() => setShowSettings(true)}
                 className="p-1.5 sm:p-2 hover:bg-app-card rounded-full transition-colors text-app-muted hover:text-orange-500"

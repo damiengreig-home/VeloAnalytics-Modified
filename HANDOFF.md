@@ -8,7 +8,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 Status: no-active-work.
 
-VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and owner-local qualified within the demonstrated desktop web scope; PR #7 awaits final owner review and integration. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 implemented and owner-local qualified within bounded desktop web scope; final PR #8 owner approval and merge remain pending. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -24,6 +24,17 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and o
 - Qualified runtime/test revision `7e8a669a0466958ed19374ad56f5a9c1a0671ecd`: owner-local 154/154 regression cases, TypeScript lint, production build, clean repository and preview PASS. F01–F05 confirmed; F06 qualified PASS. Recalculation 7/7 qualified, eight dated cycling activities, no unresolved or blocked records. Original FIT fallback execution trace and independent original-byte hash evidence not supplied; no broader recovery guarantee. See final receipt in WORK-PACKAGES.md.
 - Retained VA-QA-014 findings: existing Tauri filesystem import warning, Recharts nonpositive chart measurement warnings, form id/name and label accessibility issues. Honey DNS error appears extension-related. Agent self-review and owner-local evidence, no independent reviewer or native build. Actual workflow is manual main-only non-publishing native build, not PR CI. No release, merge or deployment action.
 
+## VA-UI-025 qualification evidence
+
+- Runtime/test revision `fd0eae1616d4c0a9939f11b28fb5dcf421ea0755`: owner-local 164/164 regression cases, TypeScript lint, production build, clean repository and localhost preview PASS. All V01–V14 owner-confirmed. Owner LM Studio (Bionic) live streaming and completed response demonstrated; actual export file creation and model/server details not verified. No scientific advice validation.
+- Owner has no valid cloud provider API keys. Cloud live authentication and inference remain unqualified, as do other local adapters. Retain all seven supported configuration choices. Previous HTTP errors do not establish authentication or precise root cause.
+- Owner reported clipping of the left-hand angular annotations on both pedal balance/phase charts; follow-up acceptance recorded under VA-DYN-007. No chart code change. Accessibility and build warning remain VA-QA-014.
+
+## Security disposition
+
+- Fresh owner-local audit at b2597b32b366aea57d64585fcf646c78e37e92db: zero Bun advisories, zero Cargo vulnerabilities, existing inactive chrono warning and new yanked pin-project-lite 0.2.18 warning. Owner explicitly selected Option A. Browser-only scope accepted for security disposition; native build and release qualification blocked pending VA-SEC-026 acceptance. No suppression, dependency update or native execution.
+- VA-SEC-026 proposed for separately assigned targeted remediation. VA-QA-014 depends on its acceptance. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
+
 ## Next authorised action
 
-Owner final review/approval and integration of PR #7. Roadmap VA-UI-024 Implemented pending package acceptance; VA-UI-025 Velo Coach restoration separately authorised after integration, with Apple/Siri excluded. No further active implementation in this child session; master coordinates subsequent session. No merge or release authority delegated. Recheck exact PR head and repository state before owner integration.
+Owner final review and integration of PR #8; no active child implementation remains. Roadmap VA-UI-025 Implemented, not final Accepted. Qualified runtime/test revision fd0eae1616d4c0a9939f11b28fb5dcf421ea0755 remains unchanged; documentation-only final checkpoint. All V01–V14, 164 regression tests, lint/build, LM Studio inference and bounded security disposition complete. No PR-triggered CI configured. Independent review not performed; no scientific, native or broader live provider qualification. Status-specific errors optional; VA-DYN-007 clipped angular labels and VA-QA-014 accessibility follow-ups retained. Master coordinates next separately authorised child session. No merge or release authority delegated.

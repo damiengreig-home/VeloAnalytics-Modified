@@ -18,6 +18,23 @@ interface FAQCategory {
 
 const FAQ_DATA: FAQCategory[] = [
   {
+    name: 'Velo Coach',
+    items: [
+      {
+        question: 'How do I configure Velo Coach?',
+        beginnerAnswer: 'Open Settings > Intelligence, select a provider and enter its model identifier and session authentication key if required. Then open Velo Coach from the header.',
+        technicalAnswer: 'Cloud provider destinations are fixed; local model servers must use a loopback HTTP(S) origin. Model identifiers and provider prompts persist, but new authentication keys are held only in memory. Direct browser authentication is restricted to the personal loopback web application and is not production-grade secret storage. Provider interoperability remains subject to qualification.',
+        keywords: ['coach', 'provider', 'prompt', 'authentication']
+      },
+      {
+        question: 'What information is sent to Velo Coach?',
+        beginnerAnswer: 'Nothing is sent automatically. Select the data categories you want to include, review the request and explicitly send it.',
+        technicalAnswer: 'The outbound preview shows the destination and exact JSON payload, including prior conversation messages and selected qualified cycling summaries. Authentication headers are not displayed. Raw telemetry, GPS and wellness records are excluded. Providers may retain submitted information or charge for requests, including requests forwarded by local model servers.',
+        keywords: ['privacy', 'context', 'review', 'data']
+      }
+    ]
+  },
+  {
     name: "Cycling Glossary: Basics",
     items: [
       {

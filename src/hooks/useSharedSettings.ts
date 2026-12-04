@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { redactCoachCredentials } from '../lib/coachConfiguration';
 import { planCanonicalConfigRestore, persistConfigRestore } from '../lib/configurationRestore';
 import { useCanonicalAthleteSettings } from './useCanonicalAthleteSettings';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
@@ -46,13 +47,13 @@ import {
 
 const DEFAULT_AI_SETTINGS: AISettings = {
   provider: 'gemini',
-  geminiApiKey: import.meta.env.VITE_GEMINI_API_KEY || '',
+  geminiApiKey: '',
   geminiModel: 'gemini-3.8-flash',
-  openaiApiKey: import.meta.env.VITE_OPENAI_API_KEY || '',
+  openaiApiKey: '',
   openaiModel: 'gpt-4o',
-  anthropicApiKey: import.meta.env.VITE_ANTHROPIC_API_KEY || '',
+  anthropicApiKey: '',
   anthropicModel: import.meta.env.CLAUDE_MODEL || 'claude-3-5-sonnet-20240620',
-  groqApiKey: import.meta.env.VITE_GROQ_API_KEY || '',
+  groqApiKey: '',
   groqModel: 'llama-3.3-70b-versatile',
   ollamaUrl: 'http://127.0.0.1:11434',
   ollamaModel: 'gemma3:4b',
@@ -95,10 +96,8 @@ function normalizeAiSettings(parsed: any): AISettings {
   // Merge with defaults to ensure environment waterfall works if field is empty string
   const merged: AISettings = { ...DEFAULT_AI_SETTINGS, ...parsed };
 
-  // Migrate to modern gemini-3.8-flash if model was unset or set to older previews
-  if (parsed.geminiModel === 'gemini-1.5-pro' || parsed.geminiModel === 'gemini-3-flash-preview' || !parsed.geminiModel) {
-    merged.geminiModel = 'gemini-3.8-flash';
-  }
+  // Preserve explicitly configured model identifiers; availability is provider-specific.
+  if (typeof parsed.geminiModel !== 'string') merged.geminiModel = DEFAULT_AI_SETTINGS.geminiModel;
 
   // Migrate legacy 1.05 speech rate default to natural 1.0 to prevent WKWebView time-stretch reverb
   if (parsed.voiceRate === undefined || parsed.voiceRate === 1.05) {
@@ -106,10 +105,6 @@ function normalizeAiSettings(parsed: any): AISettings {
   }
 
   // Secondary fallback check: if saved value is an empty string but env has a value, use env
-  if (!parsed.geminiApiKey && DEFAULT_AI_SETTINGS.geminiApiKey) merged.geminiApiKey = DEFAULT_AI_SETTINGS.geminiApiKey;
-  if (!parsed.openaiApiKey && DEFAULT_AI_SETTINGS.openaiApiKey) merged.openaiApiKey = DEFAULT_AI_SETTINGS.openaiApiKey;
-  if (!parsed.anthropicApiKey && DEFAULT_AI_SETTINGS.anthropicApiKey) merged.anthropicApiKey = DEFAULT_AI_SETTINGS.anthropicApiKey;
-  if (!parsed.groqApiKey && DEFAULT_AI_SETTINGS.groqApiKey) merged.groqApiKey = DEFAULT_AI_SETTINGS.groqApiKey;
   if (!parsed.googleMapsApiKey && DEFAULT_AI_SETTINGS.googleMapsApiKey) merged.googleMapsApiKey = DEFAULT_AI_SETTINGS.googleMapsApiKey;
   if (!parsed.openWeatherMapApiKey && DEFAULT_AI_SETTINGS.openWeatherMapApiKey) merged.openWeatherMapApiKey = DEFAULT_AI_SETTINGS.openWeatherMapApiKey;
 
@@ -121,9 +116,9 @@ function normalizeAiSettings(parsed: any): AISettings {
     ...(parsed.providerPrompts && typeof parsed.providerPrompts === 'object' ? parsed.providerPrompts : {})
   };
 
-  // Upgrade unmodified earlier factory provider prompts to Step 4 multisport/strength prompts
+  // Upgrade only recognised unchanged legacy factory prompts.
   for (const [prov, text] of Object.entries(nextProviderPrompts)) {
-    if (isUnmodifiedLegacyFactoryPrompt(text)) {
+    if (typeof text !== 'string' || isUnmodifiedLegacyFactoryPrompt(text)) {
       nextProviderPrompts[prov] = (defaultProviderPrompts as Record<string, string>)[prov] || getDefaultPromptForProvider(prov as any);
     }
   }
@@ -146,7 +141,7 @@ function normalizeAiSettings(parsed: any): AISettings {
   merged.activePresetByProvider = nextActivePresets;
   merged.promptPresets =
     Array.isArray(parsed.promptPresets) && parsed.promptPresets.length > 0
-      ? parsed.promptPresets.map((preset: any) => {
+      ? parsed.promptPresets.filter((preset: any) => preset && typeof preset.id === 'string' && typeof preset.name === 'string' && typeof preset.prompt === 'string').map((preset: any) => {
           const factoryMatch = DEFAULT_PROMPT_PRESETS.find((f) => f.id === preset?.id);
           if (factoryMatch && isUnmodifiedLegacyFactoryPrompt(preset?.prompt)) {
             return { ...factoryMatch };
@@ -297,7 +292,7 @@ export function useSharedSettings() {
 
   /**
    * Builds the core configuration payload containing all settings, thresholds,
-   * equipment profiles, AI keys, and Garmin Connect secrets.
+   * equipment profiles and legacy integration settings. Coach credentials are omitted.
    */
   const buildConfigPayload = () => ({
     application: 'VeloAnalytics',
@@ -313,7 +308,7 @@ export function useSharedSettings() {
     theme,
     smoothingWindow,
     metricSmoothingWindow,
-    aiSettings,
+    aiSettings: redactCoachCredentials(aiSettings),
     sleepHistory,
     hrvHistory,
     pmcIncludedSports,
@@ -324,7 +319,7 @@ export function useSharedSettings() {
 
   /**
    * Export Settings (Config Bundle)
-   * Serializes user settings, API keys, and Garmin secrets into a lightweight JSON file.
+   * Serializes user settings and retained integration settings, excluding coach credentials.
    */
   const exportSettings = async () => {
     const config = {

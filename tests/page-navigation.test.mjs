@@ -342,7 +342,7 @@ test('Metric Analysis smoothing is isolated from general chart smoothing and per
   assert.match(app, /smoothingWindow=\{smoothingWindow\}\s*setSmoothingWindow=\{settings\.setSmoothingWindow\}/);
   assert.match(settings, /localStorage\.setItem\('veloanalytics_smoothing', smoothingWindow\.toString\(\)\)/);
   assert.match(settings, /localStorage\.setItem\('veloanalytics_metric_smoothing', metricSmoothingWindow\.toString\(\)\)/);
-  assert.match(settings, /smoothingWindow,\s*metricSmoothingWindow,\s*aiSettings,/);
+  assert.match(settings, /smoothingWindow,\s*metricSmoothingWindow,\s*aiSettings: redactCoachCredentials\(aiSettings\),/);
   assert.match(modal, /id="settings-smoothing"[\s\S]*?min="1"\s*max="60"\s*value=\{smoothingWindow\}/);
 });
 

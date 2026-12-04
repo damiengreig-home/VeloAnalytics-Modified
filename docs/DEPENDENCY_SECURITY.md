@@ -17,3 +17,9 @@ Owner or delegated reviewer performs a manual review before release qualificatio
 7. Record findings, before/after evidence, limitations, approved exceptions and outstanding gates in WORK-PACKAGES, DECISIONS and HANDOFF. Do not publish private logs or telemetry. Owner alone merges; no release workflow dispatch unless separately authorised.
 
 A zero advisory count is not proof of absence of vulnerabilities. Native platform compilation, installer qualification, provenance of pre-existing binaries, external toolchain binaries and system packages are separate boundaries.
+
+---
+
+## Current native build and release restriction
+
+Owner VA-UI-025 Option A (2026-12-04): the yanked pin-project-lite 0.2.18 lock entry remains unresolved for native execution. Maintainer release 0.2.19 identifies soundness-related corrections. The desktop browser-only disposition does not authorise native builds or release qualification. Require acceptance of VA-SEC-026 before native build or release qualification; VA-QA-014 depends on that remediation. Existing D7 chrono disposition and review triggers remain binding. No advisory ignore or dependency override is approved. This is an operating restriction, not a newly implemented automated workflow guard.

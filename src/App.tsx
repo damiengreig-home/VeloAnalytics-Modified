@@ -12,6 +12,9 @@ import { METRIC_COLORS } from './constants/metricColors';
 import { Header } from './components/layout/Header';
 import { AboutModal } from './components/modals/AboutModal';
 import { SettingsModal } from './components/modals/SettingsModal';
+import type { CoachSessionCredentials } from './lib/coachConfiguration';
+import { buildCoachContext } from './lib/coachContext';
+import { IntelligenceDrawer } from './components/analysis/IntelligenceDrawer';
 import { GarminSyncModal } from './components/modals/GarminSyncModal';
 import { QuickLogModal } from './components/modals/QuickLogModal';
 import { getGarminSettings, saveGarminSettings } from './services/garmin/garminAuth';
@@ -62,6 +65,8 @@ L.Marker.prototype.options.icon = DefaultIcon;
 export default function App() {
   const workers = useMetricsWorker();
   const settings = useSharedSettings();
+  const [coachCredentials, setCoachCredentials] = useState<CoachSessionCredentials>({});
+  const [showCoach, setShowCoach] = useState(false);
   
   const {
     history,
@@ -145,7 +150,7 @@ export default function App() {
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<string[]>([]);
   const [historySortOrder, setHistorySortOrder] = useState<'newest' | 'oldest'>('newest');
   const [showSettings, setShowSettings] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance'>('general');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance'>('general');
   const [showGarminSyncModal, setShowGarminSyncModal] = useState(false);
   const [showQuickLogModal, setShowQuickLogModal] = useState(false);
   const [isGarminSyncing, setIsGarminSyncing] = useState(false);
@@ -988,7 +993,8 @@ export default function App() {
   ];
   const areAllPanelsCollapsed = panels.every(([expanded]) => !expanded);
   const toggleAllPanels = (expand: boolean) => panels.forEach(([, setExpanded]) => setExpanded(expand));
-  const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance' = 'general') => {
+  const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance' = 'general') => {
+    setShowCoach(false);
     setSettingsInitialTab(tab);
     setShowSettings(true);
   };
@@ -1037,6 +1043,7 @@ export default function App() {
         page={page}
         onNavigate={selectPage}
         canTogglePanels={panels.length > 0}
+        onCoachClick={() => setShowCoach(true)}
         onSyncGarminClick={() => setShowGarminSyncModal(true)}
         onQuickLogClick={() => setShowQuickLogModal(true)}
         isGarminSyncing={isGarminSyncing}
@@ -1196,6 +1203,8 @@ export default function App() {
         setHrvHistory={settings.setHrvHistory}
         aiSettings={settings.aiSettings}
         updateAiSettings={settings.updateAiSettings}
+        coachCredentials={coachCredentials}
+        setCoachCredentials={setCoachCredentials}
         exportSettings={settings.exportSettings}
         exportFitArchiveZip={settings.exportFitArchiveZip}
         exportFullArchive={() => settings.exportFullArchive(history)}
@@ -1248,6 +1257,21 @@ export default function App() {
           return id;
         }}
       />
+
+      {showCoach && <IntelligenceDrawer onClose={() => setShowCoach(false)} onConfigure={() => openSettings('intelligence')}
+        aiSettings={settings.aiSettings} credentials={coachCredentials}
+        contextNotices={[
+          ...(!history.length ? ['No activities in this browser origin. Open the established local preview or import activities.'] : []),
+          ...(!summary ? ['Select an activity on the Activity page for individual activity context.'] : []),
+          ...(summary && !summary.profileSnapshot?.date.date ? ['Selected activity date is unresolved. Review Settings > General > Local Timezone and source date evidence.'] : []),
+          ...(recoveryActivityIds.size ? [`${recoveryActivityIds.size} activities require refresh. Use Refresh All on the Activity catalogue; unavailable derived context is withheld.`] : []),
+          ...(performance.population.unknownDates ? [`${performance.population.unknownDates} cycling activities have unresolved dates. Period-dependent load and PMC are withheld.`] : []),
+          ...(history.length && !performance.population.scoped.length ? ['No attributable cycling activities in the selected Performance period.'] : []),
+          ...(performance.pmcPending ? ['Performance management calculation is pending.'] : []),
+          ...(performance.pmcFailed ? ['Performance management calculation failed. Review the Performance page.'] : []),
+          ...(!['cp', 'manualCP', 'manualWPrime', 'maxHR'].some(key => { const input = settings.referenceSnapshot.inputs[key as 'cp' | 'manualCP' | 'manualWPrime' | 'maxHR']; return ['configured', 'estimated', 'configured_baseline'].includes(input.provenance) && typeof input.value === 'number' && Number.isFinite(input.value) && input.value > 0; }) ? ['No qualified athlete reference values. Configure the relevant physiological parameters on the Athlete page; default values are withheld.'] : []),
+        ]}
+        context={buildCoachContext(settings.referenceSnapshot, activityProfileCurrent && !isLoadingActivity && !isRecalculatingProfiles && (!currentActivityId || !staleProfileActivityIds.has(currentActivityId)) ? summary : null, performance, staleProfileActivityIds)} />}
 
       <AboutModal showAboutModal={showAboutModal} setShowAboutModal={setShowAboutModal} />
 

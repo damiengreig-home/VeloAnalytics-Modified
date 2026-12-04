@@ -130,3 +130,11 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Metric Analysis uses one overlaid chart with unit-specific axes, retained cursor locking and opposing CP labels. Added source-level and date diagnostic regression cases; unexecuted.
 - Implement approved Activity Details scorecard with grouped metadata and retained exports. Recalculate can recover legacy FIT calculations from retained original bytes without deletion/reimport. Keep unknown dates and unsupported recovery explicitly blocked. VA-UI-025 separately authorised; no provider or Apple/Siri changes.
 - Refine Details to Metric/Min/Avg/Max, local source time and separate xPower row; move Ascent into timing, hide dedicated W' Balance tab while retaining metric series. Add guarded catalogue Refresh All. Separate dose/RI from PMC, retain weekly/monthly/yearly and add daily grain, align chart dimensions and move focus controls into pane headers. Tests added/updated; runtime qualification pending.
+
+---
+
+### VA-UI-025 initial Intelligence configuration
+
+- Restored the Intelligence settings tab and seven non-Apple provider choices, configurable model and base prompt, cycling-specific factory presets and session-only supported authentication fields. Excluded coaching credentials from new configuration exports and removed cloud coach environment-key defaults. Existing legacy credentials remain inactive. Coach dispatch and qualified context restoration remain outstanding; no live provider access or native qualification.
+- Added a text-only Velo Coach drawer with explicit opt-in context and exact request preview, cancellation, bounded streaming and safe plain-text response rendering. Retained provider protocol concepts while removing retired native and wellness dispatch paths; candidate is unqualified for live or native provider use.
+- Corrected opaque Coach drawer background, context availability explanations, credential-free local review with send blocked without required credentials, explicit cancellation revocation and Coach form identifiers. No qualification bypass.
