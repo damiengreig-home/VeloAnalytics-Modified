@@ -25,3 +25,7 @@ ATH-R01 identified: UTC-only FIT timestamps lack a local date without an explici
 ### ATH-R01 remediation checkpoint (2026-12-04 AWST)
 
 Owner approved Option B, explicit fallback activity timezone in Settings > General. Implemented through existing canonical profile persistence, with blank clearing, IANA validation, stale-edit protection and persisted value display. Athlete remains today-only; historical source evidence and unknown-date safeguards unchanged. ATH-R02 message corrected. Revised runtime/test candidate requires 127-case regression, lint/build, focused Settings browser checks and final review; earlier owner-local evidence retained for unchanged behaviour. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#ath-r01-authorised-remediation-2026-12-04-awst). No final acceptance, readiness or merge claim.
+
+### Timezone picklist checkpoint (2026-12-04 AWST)
+
+V61–V64 owner-confirmed at `72ab5b74dff12696fa004ff2fea662508075f02f`. Owner requested valid IANA timezone selection rather than free text. Native select uses runtime enumeration, UTC, unset and existing valid saved alias; unsupported enumeration degrades explicitly to UTC/saved value. Current Athlete clock and historical resolver unchanged. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#timezone-picklist-refinement-2026-12-04-awst). Full 129-case regression, lint/build and focused picklist browser qualification pending; no complete 127-case receipt supplied in current turn. No readiness/merge claim.

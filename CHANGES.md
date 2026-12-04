@@ -113,3 +113,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Corrected native Node TypeScript import resolution in the analytical consumer dependency chain after owner-local 117 passing cases and one module-load failure; full consumer tests and build qualification pending.
 - Simplified Athlete Configuration to today's local effective parameters; removed inspection and timezone input controls without changing historical version editing or existing activity attribution.
 - Relocated explicit fallback activity timezone to general Settings; current Athlete parameters remain based on today's device-local date, with source-attributed activity resolution unchanged.
+- Replaced fallback activity timezone free text with a runtime IANA picklist, explicit UTC and unset, preserving valid saved aliases.

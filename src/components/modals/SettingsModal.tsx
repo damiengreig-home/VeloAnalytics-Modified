@@ -7,6 +7,7 @@ import {
   Radio, Loader2, Database
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { activityTimeZoneOptions } from '../../lib/athleteProfile';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
 import { 
@@ -116,6 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'general');
   const [activityTimeZoneDraft, setActivityTimeZoneDraft] = useState(fallbackActivityTimeZone ?? '');
   const [activityTimeZoneError, setActivityTimeZoneError] = useState('');
+  const timeZoneOptions = React.useMemo(() => activityTimeZoneOptions(fallbackActivityTimeZone), [fallbackActivityTimeZone]);
 
   useEffect(() => {
     if (showSettings) {
@@ -129,7 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onSaveFallbackActivityTimeZone(activityTimeZoneDraft, fallbackActivityTimeZone);
       setActivityTimeZoneError('');
     } catch {
-      setActivityTimeZoneError('Timezone could not be saved. Enter a valid IANA timezone or leave blank; if the problem persists, refresh before retrying.');
+      setActivityTimeZoneError('Timezone could not be saved. Select an available timezone or Not configured; if the problem persists, refresh before retrying.');
     }
   }
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -299,18 +301,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="space-y-2 sm:col-span-2">
                     <label htmlFor="fallback-activity-timezone" className="text-sm font-bold">Fallback activity timezone</label>
                     <div className="flex flex-wrap gap-2">
-                      <input id="fallback-activity-timezone" name="fallbackActivityTimeZone"
-                        type="text" value={activityTimeZoneDraft} placeholder="e.g. Australia/Perth"
-                        autoComplete="off" spellCheck={false}
+                      <select id="fallback-activity-timezone" name="fallbackActivityTimeZone"
+                        value={activityTimeZoneDraft}
                         aria-describedby="fallback-activity-timezone-help fallback-activity-timezone-status"
                         onChange={e => { setActivityTimeZoneDraft(e.target.value); setActivityTimeZoneError(''); }}
-                        className="min-w-0 flex-1 rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm" />
+                        className="min-w-0 flex-1 rounded-lg border border-app-border bg-app-bg px-3 py-2 text-sm">
+                        <option value="">Not configured</option>
+                        {timeZoneOptions.map(zone => <option key={zone} value={zone}>{zone}</option>)}
+                      </select>
                       <button type="button" onClick={saveActivityTimeZone}
                         disabled={(activityTimeZoneDraft.trim() || null) === fallbackActivityTimeZone}
                         className="rounded-lg border border-app-border px-4 py-2 text-sm font-bold disabled:opacity-50">Save</button>
                     </div>
-                    <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Leave blank to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
+                    <p id="fallback-activity-timezone-help" className="text-xs text-app-muted">IANA timezone used only when an activity has an attributable timestamp but no source local date. Select Not configured to keep those activity dates unresolved. This does not change today's Athlete Configuration. Changing the fallback may require affected activities to be refreshed.</p>
                     <p id="fallback-activity-timezone-status" className="text-xs text-app-muted">Saved timezone: {fallbackActivityTimeZone ?? 'Not configured'}</p>
+                    {typeof Intl.supportedValuesOf !== 'function' && <p role="status" className="text-xs text-app-muted">This runtime cannot enumerate IANA timezones. Only UTC and the existing saved timezone are available; update your browser or webview for the full list.</p>}
                     {activityTimeZoneError && <p role="alert" className="text-xs text-red-500">{activityTimeZoneError}</p>}
                   </div>
                   <div className="space-y-2 sm:col-span-2">

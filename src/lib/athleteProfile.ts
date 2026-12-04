@@ -88,6 +88,15 @@ export function emptyAthleteProfile(): AthleteProfile {
   return { schemaVersion: 1, records: [], fallbacks: {}, fallbackTimeZone: null };
 }
 
+/** Runtime IANA identifiers, with UTC and a valid saved alias retained for
+ * compatibility. Never infer a timezone or silently rewrite a stored name. */
+export function activityTimeZoneOptions(saved: string | null): string[] {
+  const supported = typeof Intl.supportedValuesOf === 'function'
+    ? Intl.supportedValuesOf('timeZone') : [];
+  return [...new Set(['UTC', ...supported, ...(isProfileTimeZone(saved) ? [saved] : [])])]
+    .filter(isProfileTimeZone).sort();
+}
+
 /** Explicit activity-date fallback, independent of today's Athlete reference date. */
 export function withFallbackActivityTimeZone(
   profile: AthleteProfile, input: string, expected: string | null,

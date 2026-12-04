@@ -234,7 +234,11 @@ test('general Settings owns the explicit activity timezone and writes through ca
   const app = read('src/App.tsx');
   const hook = read('src/hooks/useCanonicalAthleteSettings.ts');
   const general = modal.slice(modal.indexOf("activeTab === 'general'"), modal.indexOf("activeTab === 'zones'"));
-  assert.match(general, /id="fallback-activity-timezone"/);
+  assert.match(general, /<select id="fallback-activity-timezone"/);
+  assert.doesNotMatch(general, /<input id="fallback-activity-timezone"/);
+  assert.match(general, /<option value="">Not configured<\/option>/);
+  assert.match(general, /timeZoneOptions\.map\(zone => <option key=\{zone\} value=\{zone\}/);
+  assert.match(modal, /activityTimeZoneOptions\(fallbackActivityTimeZone\)/);
   assert.match(general, /Saved timezone: \{fallbackActivityTimeZone/);
   assert.match(modal, /onSaveFallbackActivityTimeZone\(activityTimeZoneDraft, fallbackActivityTimeZone\)/);
   assert.match(app, /fallbackActivityTimeZone=\{settings\.athleteProfile\.fallbackTimeZone\}/);

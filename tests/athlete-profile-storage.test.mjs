@@ -4,7 +4,7 @@ import {
   ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, migrateLegacyAthleteProfile,
   profileFromConfigBundle, readAthleteProfile, writeAthleteProfile,
 } from '../src/lib/athleteProfileStorage.ts';
-import { emptyAthleteProfile, putProfileRecord, withFallbackActivityTimeZone } from '../src/lib/athleteProfile.ts';
+import { emptyAthleteProfile, putProfileRecord, withFallbackActivityTimeZone, activityTimeZoneOptions, isProfileTimeZone } from '../src/lib/athleteProfile.ts';
 import { withGlobalZoneConfiguration, saveGlobalZoneConfiguration, zoneConfigurationKey } from '../src/lib/globalZoneConfiguration.ts';
 
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
@@ -299,4 +299,30 @@ test('invalid or stale activity timezone edits cannot replace the canonical prof
   assert.throws(() => withFallbackActivityTimeZone(profile, 'UTC', 'Australia/Perth'), /changed/);
   assert.equal(storage.getItem(ATHLETE_PROFILE_STORAGE_KEY), original);
   assert.equal(storage.writes, writes);
+});
+
+test('activity timezone options enumerate unique sorted runtime IANA names and UTC', () => {
+  const choices = activityTimeZoneOptions(null);
+  const expected = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])].filter(isProfileTimeZone).sort();
+  assert.deepEqual(choices, expected);
+  assert.ok(choices.includes('Australia/Perth'));
+  assert.ok(choices.includes('UTC'));
+  assert.ok(choices.every(isProfileTimeZone));
+  assert.deepEqual(activityTimeZoneOptions('Invalid/Timezone'), choices);
+  const alias = 'US/Eastern';
+  assert.ok(isProfileTimeZone(alias));
+  assert.deepEqual(activityTimeZoneOptions(alias), [...new Set([...choices, alias])].sort());
+});
+
+test('activity timezone picklist preserves a valid saved name on a runtime without enumeration', () => {
+  const original = Object.getOwnPropertyDescriptor(Intl, 'supportedValuesOf');
+  try {
+    Object.defineProperty(Intl, 'supportedValuesOf', { value: undefined, configurable: true });
+    assert.deepEqual(activityTimeZoneOptions(null), ['UTC']);
+    assert.deepEqual(activityTimeZoneOptions('Australia/Perth'), ['Australia/Perth', 'UTC']);
+    assert.deepEqual(activityTimeZoneOptions('Invalid/Timezone'), ['UTC']);
+  } finally {
+    if (original) Object.defineProperty(Intl, 'supportedValuesOf', original);
+    else delete Intl.supportedValuesOf;
+  }
 });
