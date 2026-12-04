@@ -40,7 +40,7 @@ import { AthletePage } from './components/pages/AthletePage';
 import { useDataSmoothing } from './hooks/useDataSmoothing';
 import { useExportActions } from './hooks/useExportActions';
 import { useFileUploader } from './hooks/useFileUploader';
-import { calculationSettings, profileInputsMatch } from './lib/athleteCalculationProfile';
+import { calculationSettings, profileInputsMatch, profileSemanticKey } from './lib/athleteCalculationProfile';
 
 import { ExportProgress } from './components/ui/ExportProgress';
 
@@ -110,7 +110,9 @@ export default function App() {
     strengthTemplates, setStrengthTemplates
   } = settings;
 
-  const activityProfileCurrent = !!summary && profileInputsMatch(summary.profileSnapshot, settings.resolveActivityProfile(summary.profileStartEvidence));
+  const selectedCatalogueIdentity = history.find(h => h.id === currentActivityId)?.profileInputIdentity;
+  const activityProfileCurrent = !!summary && profileInputsMatch(summary.profileSnapshot, settings.resolveActivityProfile(summary.profileStartEvidence)) &&
+    (!selectedCatalogueIdentity || (!!summary.profileSnapshot && profileSemanticKey(summary.profileSnapshot) === selectedCatalogueIdentity));
   const activitySettings = calculationSettings(
     activityProfileCurrent && summary?.profileSnapshot ? summary.profileSnapshot : settings.referenceSnapshot,
     PROFILE_DEFAULTS, weightUnit

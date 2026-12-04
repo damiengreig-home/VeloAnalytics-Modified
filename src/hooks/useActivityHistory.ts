@@ -429,6 +429,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
 
   const historyRef = useRef<HistoricalActivity[]>(history);
   historyRef.current = history;
+  const recoverySettingsRef = useRef(settings);
+  recoverySettingsRef.current = settings;
 
   const addToHistory = useCallback(async (
     activitySummary?: ActivitySummary, 
@@ -835,8 +837,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       await refreshProfileBatch([...recoveryActivityIds], async id => {
         const activity = history.find(h => h.id === id);
         const stored = await getActivityData(id);
-        if (!activity || !stored?.fullSummary || !Array.isArray(stored.fullData)) {
-          return 'Stored activity cache is unavailable. Original-source reprocessing is required.';
+        if (!activity || !stored?.fullSummary) {
+          return 'Stored activity summary is unavailable; existing record retained for separate recovery.';
         }
         const previous: ActivitySummary = {
           ...stored.fullSummary,
@@ -846,14 +848,23 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         };
         const target = settings.resolveActivityProfile(previous.profileStartEvidence);
         let calculated = previous;
-        if (!profileInputsMatch(previous.profileSnapshot, target) || !target.date.date) {
-          let result = target.date.date
+        if (!profileInputsMatch(previous.profileSnapshot, target) || !target.date.date || !Array.isArray(stored.fullData) || !stored.fullData.length) {
+          let processingIsCurrent = () => true;
+          let result = target.date.date && Array.isArray(stored.fullData) && stored.fullData.length > 0
             ? await refreshProfileMetrics(previous, stored.fullData, target, PROFILE_DEFAULTS, workers.batchCalculateWPrimeBalance)
             : { status: 'blocked' as const, reason: 'Activity local date unresolved.' };
           if (result.status === 'blocked') {
             const original = await reconstructStoredFile(stored, activity.originalFileName);
             if (!original) return result.reason + ' Stored original unavailable; existing activity retained.';
             const bike = settings.equipment.find((item: { id: string }) => item.id === activity.bikeId);
+            const expectedProcessing = JSON.stringify([settings.enableVirtualPower, bike?.bikeWeight, bike?.ridingPosition, bike?.surfaceType]);
+            processingIsCurrent = () => {
+              const latest = recoverySettingsRef.current;
+              const currentRecord = historyRef.current.find(h => h.id === id);
+              if (!currentRecord || currentRecord.bikeId !== activity.bikeId || currentRecord.name !== activity.name) return false;
+              const currentBike = latest.equipment.find((item: { id: string }) => item.id === currentRecord.bikeId);
+              return JSON.stringify([latest.enableVirtualPower, currentBike?.bikeWeight, currentBike?.ridingPosition, currentBike?.surfaceType]) === expectedProcessing;
+            };
             // Do not silently use the currently selected bike for legacy virtual power.
             if (settings.enableVirtualPower && !bike) return 'Original-source recovery needs the assigned equipment for virtual power.';
             result = await recoverOriginalFit(original, { ...previous, name: activity.name }, {
@@ -874,7 +885,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
           const committed = await commitActivityProfileRefresh(id, {
             fullSummary: stored.fullSummary, fullData: stored.fullData,
           }, { fullSummary: refreshed.summary, fullData: refreshed.data }, () =>
-            profileInputsMatch(refreshed.summary.profileSnapshot, settings.resolveActivityProfile(refreshed.summary.profileStartEvidence)));
+            profileInputsMatch(refreshed.summary.profileSnapshot, settings.resolveActivityProfile(refreshed.summary.profileStartEvidence)) && processingIsCurrent());
           if (!committed) return 'Activity or profile changed during refresh; retry recalculation.';
           calculated = result.summary;
         }

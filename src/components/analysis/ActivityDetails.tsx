@@ -220,7 +220,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
               <div className="grid grid-cols-2 gap-4">
                 <MetadataGroup title="Activity information" entries={[
                   ['Activity date', summary.profileSnapshot?.date.date ?? 'Unresolved'],
-                  ['Recorded start (UTC)', Number.isFinite(new Date(summary.startTime).getTime()) ? new Date(summary.startTime).toISOString().replace('T', ' ').slice(0,19) : 'Unavailable'],
+                  ['Source start (UTC)', summary.profileStartEvidence && summary.profileStartEvidence.basis !== 'unknown' && summary.profileStartEvidence.instant ? summary.profileStartEvidence.instant : 'Unavailable'],
                   ['Discipline', sportMeta.label + (subSportLabel && subSportLabel.toLowerCase() !== sportMeta.label.toLowerCase() ? ' · ' + subSportLabel : '')],
                   ['Source', summary.source ? humanizeEnumLabel(summary.source) : 'Unknown'],
                   ['Equipment', equipmentName ?? 'Not assigned'],

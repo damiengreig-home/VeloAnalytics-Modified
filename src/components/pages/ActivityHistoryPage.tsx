@@ -99,7 +99,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
       <div ref={p.pmcSectionRef} className="scroll-mt-36 min-w-0 space-y-2" hidden={focused !== null && focused !== 'pmc'}>
         {focusButton('pmc', 'PMC Analysis', () => p.pmc.setIsPmcExpanded(true))}
         {p.performance.blocked ? (
-          <div className="bg-app-card border border-app-border rounded-3xl p-6"><h3 className="font-bold">PMC withheld</h3><p className="mt-2 text-sm text-app-muted">Unqualified cycling activity results in the period or its preceding history prevent a complete PMC calculation. Refresh affected activities.</p></div>
+          <div className="bg-app-card border border-app-border rounded-3xl p-6"><h3 className="font-bold">PMC withheld</h3><p className="mt-2 text-sm text-app-muted">Unresolved activity dates or unqualified cycling results in the period or its preceding history prevent a complete PMC calculation. Resolve dates and refresh affected activities.</p></div>
         ) : p.performance.pmcPending || p.performance.pmcFailed ? (
           <div className="bg-app-card border border-app-border rounded-3xl p-6" role="status">{p.performance.pmcFailed ? 'PMC calculation failed.' : 'Calculating PMC…'}</div>
         ) : p.performance.pmc.length > 0 ? <PmcAnalysis {...p.pmc} /> : (

@@ -53,7 +53,7 @@ function explicitInstant(value: unknown, basis: StartBasis): ActivityStartEviden
 export function fitActivityStart(sessionStart: unknown, firstRecord: unknown): ActivityStartEvidence {
   const native = (value: unknown, basis: StartBasis): ActivityStartEvidence => {
     // Only named native FIT date_time fields may use FIT epoch seconds.
-    if (typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 0xffffffff) {
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0x10000000 && value < 0xffffffff) {
       return explicitInstant(new Date((value + 631065600) * 1000), basis);
     }
     return explicitInstant(value, basis);
@@ -66,7 +66,7 @@ export function fitActivityStart(sessionStart: unknown, firstRecord: unknown): A
 export function csvActivityStart(raw: unknown, fitCsvTool = false): ActivityStartEvidence {
   if (fitCsvTool && typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
     const seconds = Number(raw);
-    if (Number.isSafeInteger(seconds) && seconds > 0 && seconds < 0xffffffff) {
+    if (Number.isSafeInteger(seconds) && seconds >= 0x10000000 && seconds < 0xffffffff) {
       return explicitInstant(new Date((seconds + 631065600) * 1000), 'csv_first_record');
     }
   }

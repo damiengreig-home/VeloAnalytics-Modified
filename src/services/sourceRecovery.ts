@@ -1,5 +1,5 @@
 import FitParser from 'fit-file-parser';
-import type { ActivitySummary, CyclingDataPoint } from '../types';
+import type { ActivitySummary } from '../types';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
 import { normalizeFitData } from '../lib/fitParserUtils';

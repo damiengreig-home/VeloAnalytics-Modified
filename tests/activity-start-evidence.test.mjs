@@ -70,5 +70,7 @@ test('native FIT numeric date_time uses FIT epoch, never import time', () => {
   assert.equal(e.instant, new Date((raw + 631065600) * 1000).toISOString());
   assert.equal(fitActivityStart(0xffffffff, undefined).basis, 'unknown');
   assert.equal(fitActivityStart(1.5, undefined).basis, 'unknown');
+  assert.equal(fitActivityStart(0x0fffffff, undefined).basis, 'unknown');
+  assert.equal(csvActivityStart('3600', true).basis, 'unknown');
   assert.equal(resolveEvidenceDate(e, null).date, null);
 });
