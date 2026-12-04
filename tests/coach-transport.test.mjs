@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareCoachRequest, streamCoachResponse } from '../src/services/intelligenceService.ts';
+import { prepareCoachRequest, streamCoachResponse, discardCoachRequest } from '../src/services/intelligenceService.ts';
 
 const base = {
   provider: 'openai', systemPrompt: 'Synthetic coaching prompt',
@@ -25,7 +25,9 @@ test('preparation builds exact bounded provider payloads without credentials in 
     assert.ok(Object.isFrozen(request));
   }
   assert.throws(() => prepareCoachRequest({ ...base, provider: 'apple-fm' }, credentials, turns, ''));
-  assert.throws(() => prepareCoachRequest(base, {}, turns, ''));
+  const preview = prepareCoachRequest(base, {}, turns, '');
+  assert.ok(preview.sendBlockReason);
+  assert.ok(preview.body.includes('Synthetic question'));
   assert.throws(() => prepareCoachRequest(base, credentials, turns, 'x'.repeat(65000)));
   assert.throws(() => prepareCoachRequest(base, credentials, [{ role: 'assistant', content: 'wrong first turn' }], ''));
 });
@@ -81,5 +83,25 @@ test('provider errors and incomplete responses are not echoed or retried', async
     await assert.rejects(streamCoachResponse(prepareCoachRequest(base, credentials, turns, ''), callbacks(), failing), error => !error.message.includes('synthetic-private-error'));
     assert.equal(count, 1);
     await assert.rejects(streamCoachResponse(prepareCoachRequest(base, credentials, turns, ''), callbacks(), async () => sse([{ choices: [{ delta: { content: 'partial' } }] }])), /Coach request failed/);
+  } finally { delete globalThis.window; }
+});
+
+test('credential-free preview, cancellation and invalid credentials cannot dispatch', async () => {
+  globalThis.window = { location: { hostname: 'localhost', protocol: 'http:' } };
+  let calls = 0;
+  const fetcher = async () => { calls++; throw Error('must not reach transport'); };
+  try {
+    const preview = prepareCoachRequest(base, {}, turns, '');
+    assert.ok(preview.sendBlockReason);
+    assert.doesNotMatch(JSON.stringify(preview), /legacy-secret/);
+    await assert.rejects(streamCoachResponse(preview, callbacks(), fetcher));
+    const invalid = prepareCoachRequest(base, { openai: 'bad\nkey' }, turns, '');
+    assert.ok(invalid.sendBlockReason);
+    await assert.rejects(streamCoachResponse(invalid, callbacks(), fetcher));
+    const reviewed = prepareCoachRequest(base, credentials, turns, '');
+    assert.equal(reviewed.sendBlockReason, null);
+    discardCoachRequest(reviewed);
+    await assert.rejects(streamCoachResponse(reviewed, callbacks(), fetcher));
+    assert.equal(calls, 0);
   } finally { delete globalThis.window; }
 });

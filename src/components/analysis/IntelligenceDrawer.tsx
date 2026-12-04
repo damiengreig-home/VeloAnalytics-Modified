@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AISettings, ChatMessage } from '../../types';
-import { prepareCoachRequest, streamCoachResponse } from '../../services/intelligenceService';
+import { prepareCoachRequest, streamCoachResponse, discardCoachRequest } from '../../services/intelligenceService';
 import type { PreparedCoachRequest } from '../../services/intelligenceService';
 import { coachProvider } from '../../lib/coachConfiguration';
 import type { CoachSessionCredentials } from '../../lib/coachConfiguration';
@@ -14,6 +14,7 @@ interface IntelligenceDrawerProps {
   aiSettings: AISettings;
   credentials: CoachSessionCredentials;
   context: CoachContext;
+  contextNotices: readonly string[];
 }
 
 interface Review {
@@ -27,7 +28,7 @@ interface Review {
 const button = 'rounded-full border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 disabled:opacity-40';
 const primary = button + ' bg-orange-500 text-black';
 
-export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentials, context }: IntelligenceDrawerProps) {
+export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentials, context, contextNotices }: IntelligenceDrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -42,7 +43,9 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
   const contextKey = selectedCoachContext(context, selected);
   const configurationKey = JSON.stringify([aiSettings.provider, provider ? aiSettings[provider.modelKey] : null,
     provider && 'urlKey' in provider ? aiSettings[provider.urlKey] : null, aiSettings.systemPrompt, aiSettings.providerPrompts]);
+  useLayoutEffect(() => () => { if (review) discardCoachRequest(review.request); }, [review]);
   const cancel = () => {
+    if (review) discardCoachRequest(review.request);
     const controller = activeRequest.current;
     activeRequest.current = null;
     controller?.abort();
@@ -86,7 +89,7 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
     }
   }
   async function sendReviewed() {
-    if (!review || !enabled || busy || activeRequest.current || review.contextKey !== contextKey || review.configurationKey !== configurationKey || review.credentials !== credentials) return;
+    if (!review || review.request.sendBlockReason || !enabled || busy || activeRequest.current || review.contextKey !== contextKey || review.configurationKey !== configurationKey || review.credentials !== credentials) return;
     const approved = review;
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -121,7 +124,7 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
   }
   return (
     <dialog ref={dialog} aria-labelledby="coach-heading" onCancel={event => { event.preventDefault(); onClose(); }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-xl border-l border-app-border bg-app-card text-app-text p-0 shadow-2xl backdrop:bg-black/40">
+      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-xl border-l border-app-border bg-app-bg text-app-text p-0 shadow-2xl backdrop:bg-black/40">
       <div className="flex h-full flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-app-border p-4">
           <div><h2 id="coach-heading" className="font-bold text-lg">Velo Coach</h2>
@@ -134,7 +137,7 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
           <p className="text-xs text-app-muted">Coaching advice is model-generated, not verified scientific or medical advice. Browser-held keys remain exposed to scripts in this origin. Providers may retain data or incur costs, including servers forwarding local requests.</p>
           <label className="flex gap-2 text-sm items-start">
-            <input type="checkbox" checked={enabled} onChange={event => {
+            <input id="coach-enable" name="coachEnable" type="checkbox" checked={enabled} onChange={event => {
               setEnabled(event.target.checked);
               if (!event.target.checked) clearChat();
             }} />
@@ -143,9 +146,12 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
           <fieldset className="rounded-2xl border border-app-border p-3 space-y-2" disabled={busy || !enabled}>
             <legend className="text-sm font-bold">Analytical context</legend>
             <p className="text-xs text-app-muted">None selected by default. Changing selected data clears the conversation to prevent resending previous context.</p>
+            {contextNotices.length > 0 && <ul className="space-y-1 text-xs text-app-muted" aria-label="Context availability">{contextNotices.map(notice => <li key={notice}>{notice}</li>)}</ul>}
             {COACH_CONTEXT_CATEGORIES.map(({ id, label }) => <label key={id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!context[id]} checked={selected.includes(id) && !!context[id]} onChange={event => {
-                clearChat();
+              <input id={'coach-context-' + id} name={'coachContext-' + id} type="checkbox" disabled={!context[id]} checked={selected.includes(id) && !!context[id]} onChange={event => {
+                cancel();
+                setMessages([]);
+                setError('');
                 setSelected(previous => event.target.checked ? [...previous, id] : previous.filter(value => value !== id));
               }} />
               {label}{!context[id] && <span className="text-xs text-app-muted">(unavailable)</span>}
@@ -170,15 +176,17 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
             <p className="text-xs break-all">{review.request.destination}</p>
             <p className="text-xs">Model: {review.request.model}. Authentication is sent only in headers, not shown here.</p>
             <pre className="whitespace-pre-wrap break-all text-xs max-h-64 overflow-auto custom-scrollbar bg-app-bg p-2 rounded">{JSON.stringify(JSON.parse(review.request.body), null, 2)}</pre>
+            {review.request.sendBlockReason && <p role="status" className="text-xs text-orange-500">{review.request.sendBlockReason} You can review or cancel this payload without a key.</p>}
             <div className="flex gap-2">
-              <button className={primary} onClick={() => void sendReviewed()}>Send reviewed request</button>
-              <button className={button} onClick={() => setReview(null)}>Cancel review</button>
+              <button className={primary} disabled={!!review.request.sendBlockReason} onClick={() => void sendReviewed()}>Send reviewed request</button>
+              <button className={button} onClick={() => { discardCoachRequest(review.request); setReview(null); }}>Cancel review</button>
             </div>
           </section>}
         </div>
         <div className="border-t border-app-border p-4 space-y-2">
           <label htmlFor="coach-input" className="text-sm font-bold">Ask Velo Coach</label>
-          <textarea id="coach-input" value={input} disabled={!enabled || busy} maxLength={12000} rows={3}
+          <p className="text-xs text-app-muted">{!enabled ? 'Enable Coach to prepare a local request preview.' : 'Review and cancel requests without connecting to a provider. Sending requires valid configuration and any required session key.'}</p>
+          <textarea id="coach-input" name="coachInput" value={input} disabled={!enabled || busy} maxLength={12000} rows={3}
             className="w-full rounded-xl border border-app-border bg-app-bg px-3 py-2 text-sm"
             onChange={event => { setInput(event.target.value); setReview(null); }} />
           {busy ? <button className={button} onClick={() => { cancel(); setError('Request cancelled. No partial response retained.'); }}>Cancel generation</button>

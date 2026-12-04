@@ -1,5 +1,5 @@
 import type { AISettings, ChatMessage } from '../types.ts';
-import { activeCoachSettings, coachDestination, coachProvider } from '../lib/coachConfiguration.ts';
+import { activeCoachSettings, coachDestination, coachProvider, redactCoachCredentials } from '../lib/coachConfiguration.ts';
 import type { CoachProvider, CoachSessionCredentials } from '../lib/coachConfiguration.ts';
 
 const MAX_REQUEST_CHARS = 64000;
@@ -13,6 +13,7 @@ export interface PreparedCoachRequest {
   readonly destination: string;
   readonly model: string;
   readonly body: string;
+  readonly sendBlockReason: string | null;
 }
 
 export interface StreamCoachCallbacks {
@@ -28,9 +29,14 @@ export function prepareCoachRequest(
   settings: AISettings, credentials: CoachSessionCredentials,
   messages: readonly Pick<ChatMessage, 'role' | 'content'>[], context: string,
 ): PreparedCoachRequest {
-  const active = activeCoachSettings(settings, credentials);
-  const provider = coachProvider(active.provider);
+  const provider = coachProvider(settings.provider);
   if (!provider) throw new Error('Unsupported coach provider.');
+  // Preview is local and must not depend on possession of a live credential.
+  // Only requests with valid-shaped session credentials receive a dispatch capability.
+  let active = redactCoachCredentials(settings);
+  let sendBlockReason: string | null = null;
+  try { active = activeCoachSettings(settings, credentials); }
+  catch { sendBlockReason = 'Enter a valid session authentication key in Intelligence settings before sending.'; }
   const destination = coachDestination(active);
   if (!destination) throw new Error('Invalid coach destination.');
   const model = active[provider.modelKey].trim();
@@ -79,9 +85,14 @@ export function prepareCoachRequest(
   }
   const body = JSON.stringify(payload);
   if (body.length > MAX_REQUEST_CHARS) throw new Error('Request too large. Reduce context or start a new chat.');
-  const request = Object.freeze({ provider: provider.id, destination, model, body });
-  pendingHeaders.set(request, Object.freeze(headers));
+  const request = Object.freeze({ provider: provider.id, destination, model, body, sendBlockReason });
+  if (!sendBlockReason) pendingHeaders.set(request, Object.freeze(headers));
   return request;
+}
+
+/** Revokes a cancelled or superseded preview without network activity. */
+export function discardCoachRequest(request: PreparedCoachRequest): void {
+  pendingHeaders.delete(request);
 }
 
 function browserCoachAllowed(): boolean {
