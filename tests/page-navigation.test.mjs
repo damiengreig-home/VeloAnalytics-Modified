@@ -137,7 +137,8 @@ test('Athlete configuration history is a separate controlled panel with a shared
   assert.match(page, /function editHistoryRecord\(request: HistoryEditRequest\) \{\s*p\.physiology\.setExpanded\(true\);/);
   assert.match(editor, /onEditRecord\(record \? \{ recordId: record\.id \} : \{ baselineKind: kind \}\)/);
   assert.match(editor, /profile\.records\.find\(r => r\.id === historyEditRequest\.recordId\)/);
-  assert.match(editor, /setAsOf\(record\.from\)/);
+  assert.doesNotMatch(editor, /setAsOf\(/);
+  assert.match(editor, /const effective = snapshotForReferenceDate\(profile, referenceDate, defaults\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.doesNotMatch(editor.slice(editor.indexOf('export function AthleteProfileEditor(')), /visibleRecords\.map/);
   assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(false\)/);

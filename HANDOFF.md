@@ -161,3 +161,7 @@ VA-ATH-004 runtime/test candidate `0a12f3e890e9d25852e6690b18a6de68a067333d`: ow
 ### Current-date simplification checkpoint (2026-12-04 AWST)
 
 Owner confirmed Stage A, V52, V54 and V55 on the earlier qualified runtime; then authorised removal of inspection-date and fallback timezone controls, with today's device-local date used for current parameters. Existing historical values, dated editor and activity timezone attribution retained. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#owner-acceptance-and-current-date-simplification-2026-12-04-awst). Revised runtime and test candidate needs full regression, lint, build and focused browser requalification; independent review disposition and final acceptance remain outstanding. No merge, release, new package or CI dispatch.
+
+### Regression assertion correction checkpoint (2026-12-04 AWST)
+
+Owner-local `7c9af18bc13c737b88d6a6b6a0c7391cdcdac5f5`: 122/123 tests passed; one obsolete inspection-state source assertion failed, lint/build not reached. Corrected assertion verifies today's table remains independent of historical correction; runtime unchanged. Source predicates verified, full executable requalification (123 expected) and V56–V60 pending. See [WORK-PACKAGES](docs/WORK-PACKAGES.md#owner-local-regression-correction-2026-12-04-awst). No readiness or merge claim.
