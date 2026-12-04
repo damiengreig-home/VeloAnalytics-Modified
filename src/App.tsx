@@ -13,6 +13,8 @@ import { Header } from './components/layout/Header';
 import { AboutModal } from './components/modals/AboutModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import type { CoachSessionCredentials } from './lib/coachConfiguration';
+import { buildCoachContext } from './lib/coachContext';
+import { IntelligenceDrawer } from './components/analysis/IntelligenceDrawer';
 import { GarminSyncModal } from './components/modals/GarminSyncModal';
 import { QuickLogModal } from './components/modals/QuickLogModal';
 import { getGarminSettings, saveGarminSettings } from './services/garmin/garminAuth';
@@ -64,6 +66,7 @@ export default function App() {
   const workers = useMetricsWorker();
   const settings = useSharedSettings();
   const [coachCredentials, setCoachCredentials] = useState<CoachSessionCredentials>({});
+  const [showCoach, setShowCoach] = useState(false);
   
   const {
     history,
@@ -147,7 +150,7 @@ export default function App() {
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<string[]>([]);
   const [historySortOrder, setHistorySortOrder] = useState<'newest' | 'oldest'>('newest');
   const [showSettings, setShowSettings] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance'>('general');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance'>('general');
   const [showGarminSyncModal, setShowGarminSyncModal] = useState(false);
   const [showQuickLogModal, setShowQuickLogModal] = useState(false);
   const [isGarminSyncing, setIsGarminSyncing] = useState(false);
@@ -990,7 +993,8 @@ export default function App() {
   ];
   const areAllPanelsCollapsed = panels.every(([expanded]) => !expanded);
   const toggleAllPanels = (expand: boolean) => panels.forEach(([, setExpanded]) => setExpanded(expand));
-  const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'maintenance' = 'general') => {
+  const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance' = 'general') => {
+    setShowCoach(false);
     setSettingsInitialTab(tab);
     setShowSettings(true);
   };
@@ -1039,6 +1043,7 @@ export default function App() {
         page={page}
         onNavigate={selectPage}
         canTogglePanels={panels.length > 0}
+        onCoachClick={() => setShowCoach(true)}
         onSyncGarminClick={() => setShowGarminSyncModal(true)}
         onQuickLogClick={() => setShowQuickLogModal(true)}
         isGarminSyncing={isGarminSyncing}
@@ -1252,6 +1257,10 @@ export default function App() {
           return id;
         }}
       />
+
+      {showCoach && <IntelligenceDrawer onClose={() => setShowCoach(false)} onConfigure={() => openSettings('intelligence')}
+        aiSettings={settings.aiSettings} credentials={coachCredentials}
+        context={buildCoachContext(settings.referenceSnapshot, activityProfileCurrent && !isLoadingActivity && !isRecalculatingProfiles && (!currentActivityId || !staleProfileActivityIds.has(currentActivityId)) ? summary : null, performance, staleProfileActivityIds)} />}
 
       <AboutModal showAboutModal={showAboutModal} setShowAboutModal={setShowAboutModal} />
 

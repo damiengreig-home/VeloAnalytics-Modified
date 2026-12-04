@@ -357,8 +357,10 @@ export interface AISettings {
   groqModel: string;
   ollamaUrl: string;
   ollamaModel: string;
+  ollamaApiKey?: string;
   lmStudioUrl: string;
   lmStudioModel: string;
+  lmStudioApiKey?: string;
   omlxUrl: string;
   omlxModel: string;
   omlxApiKey?: string;

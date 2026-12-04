@@ -14,7 +14,7 @@ export type CoachProvider = typeof COACH_PROVIDERS[number]['id'];
 export type CoachSessionCredentials = Partial<Record<CoachProvider, string>>;
 
 export const COACH_CREDENTIAL_FIELDS = [
-  'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'groqApiKey', 'omlxApiKey',
+  'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'groqApiKey', 'ollamaApiKey', 'lmStudioApiKey', 'omlxApiKey',
 ] as const;
 
 export function coachProvider(value: unknown) {
@@ -34,6 +34,7 @@ export function activeCoachSettings(settings: AISettings, credentials: CoachSess
   const provider = coachProvider(settings.provider);
   if (!provider) throw new Error('Select a supported Velo Coach provider.');
   const key = credentials[provider.id]?.trim() ?? '';
+  if (key.length > 4096 || /[\r\n]/.test(key)) throw new Error('Invalid session authentication key.');
   if (provider.keyRequired && !key) throw new Error('Enter a session authentication key in Intelligence settings.');
   switch (provider.id) {
     case 'gemini': result.geminiApiKey = key; break;
@@ -41,6 +42,8 @@ export function activeCoachSettings(settings: AISettings, credentials: CoachSess
     case 'anthropic': result.anthropicApiKey = key; break;
     case 'groq': result.groqApiKey = key; break;
     case 'omlx': result.omlxApiKey = key; break;
+    case 'ollama': result.ollamaApiKey = key; break;
+    case 'lm-studio': result.lmStudioApiKey = key; break;
   }
   return result;
 }
@@ -67,7 +70,11 @@ export function coachDestination(settings: AISettings): string {
   }
   if ('urlKey' in provider) return coachLoopbackEndpoint(settings[provider.urlKey]) + '/v1/chat/completions';
   switch (provider.id) {
-    case 'gemini': return 'https://generativelanguage.googleapis.com/';
+    case 'gemini': {
+      const identifier = model.trim().replace(/^models\//, '');
+      if (!/^[a-zA-Z0-9._-]+$/.test(identifier)) throw new Error('Enter a Gemini model identifier.');
+      return 'https://generativelanguage.googleapis.com/v1beta/models/' + identifier + ':streamGenerateContent?alt=sse';
+    }
     case 'openai': return 'https://api.openai.com/v1/chat/completions';
     case 'anthropic': return 'https://api.anthropic.com/v1/messages';
     case 'groq': return 'https://api.groq.com/openai/v1/chat/completions';

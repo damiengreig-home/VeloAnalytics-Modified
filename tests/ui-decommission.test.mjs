@@ -8,13 +8,17 @@ test('dashboard and header have no retired components, actions or snapshot effec
   const app = read('src/App.tsx');
   const header = read('src/components/layout/Header.tsx');
   const active = [app, read('src/components/pages/ActivityPage.tsx'), read('src/components/pages/ActivityHistoryPage.tsx'), read('src/components/pages/AthletePage.tsx'), read('src/lib/navigation.ts'), read('src/hooks/usePageNavigation.ts')].join('\n');
-  assert.doesNotMatch(active, /\b(?:SleepAnalysis|RecoveryAnalysis|HealthAnalysis|IntelligenceDrawer|SiriModal|syncAppleSiriSnapshot|showIntelligence|showSiriModal|open-siri-modal)\b/);
-  assert.doesNotMatch(header, /Velo Coach|Apple Siri|showIntelligence|onSiriClick/);
+  assert.doesNotMatch(active, /\b(?:SleepAnalysis|RecoveryAnalysis|HealthAnalysis|SiriModal|syncAppleSiriSnapshot|showIntelligence|showSiriModal|open-siri-modal)\b/);
+  assert.doesNotMatch(header, /Apple Siri|showIntelligence|onSiriClick/);
   assert.match(read('src/lib/navigation.ts'), /params\.get\('action'\) === 'pmc'/);
   for (const component of ['ActivityOverview', 'ActivityMap', 'HistorySidebar', 'SettingsModal', 'GarminSyncModal', 'PmcAnalysis']) {
     assert.match(active, new RegExp('<' + component + '\\b'));
   }
   assert.match(app, /settings\.aiSettings\.openWeatherMapApiKey/);
+  assert.match(app, /showCoach && <IntelligenceDrawer/);
+  assert.match(header, /Open Velo Coach/);
+  assert.doesNotMatch(read('src/components/analysis/IntelligenceDrawer.tsx'), /useVoiceCoach|autoSpeak|buildCoachContext|sleepHistory|hrvHistory|invoke\(/);
+  assert.doesNotMatch(read('src/services/intelligenceService.ts'), /apple-fm|Apple FM|VITE_.*API_KEY|invoke\(|console\.(error|log)/);
 });
 
 test('retired panels do not participate in dashboard expansion or summary', () => {

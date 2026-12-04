@@ -1,624 +1,185 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Sparkle, Brain, X, Send, History, Trash2, 
-  ArrowRight, Info, Activity, TrendingUp, Zap, AlertCircle,
-  Download, Command, Mic, MicOff, Volume2, VolumeX, Square
-} from 'lucide-react';
-import Markdown from 'react-markdown';
-import { cn, formatLocalDate } from '../../lib/utils';
+import React, { useEffect, useRef, useState } from 'react';
+import type { AISettings, ChatMessage } from '../../types';
+import { prepareCoachRequest, streamCoachResponse } from '../../services/intelligenceService';
+import type { PreparedCoachRequest } from '../../services/intelligenceService';
+import { coachProvider } from '../../lib/coachConfiguration';
+import type { CoachSessionCredentials } from '../../lib/coachConfiguration';
+import { COACH_CONTEXT_CATEGORIES, selectedCoachContext } from '../../lib/coachContext';
+import type { CoachContext, CoachContextCategory } from '../../lib/coachContext';
 import { saveAs } from '../../lib/fileSystem';
-import { AISettings, ChatMessage, ActivitySummary, PMCDataPoint, HistoricalActivity, SleepMetric, HRVMetric, PmcIncludedSports } from '../../types';
-import { streamCoachResponse, buildCoachContext } from '../../services/intelligenceService';
-import { useVoiceCoach } from '../../hooks/useVoiceCoach';
 
 interface IntelligenceDrawerProps {
-  isOpen: boolean;
   onClose: () => void;
+  onConfigure: () => void;
   aiSettings: AISettings;
-  updateAiSettings: (updates: Partial<AISettings>) => void;
-  summary: ActivitySummary | null;
-  currentPMC: PMCDataPoint | null;
-  predictedPMC: PMCDataPoint | null;
-  pmcData: PMCDataPoint[];
-  history: HistoricalActivity[];
-  sleepHistory: SleepMetric[];
-  hrvHistory: HRVMetric[];
-  cp: number;
-  wPrime: number;
-  pmcIncludedSports?: PmcIncludedSports;
+  credentials: CoachSessionCredentials;
+  context: CoachContext;
 }
 
-export const IntelligenceDrawer: React.FC<IntelligenceDrawerProps> = ({
-  isOpen,
-  onClose,
-  aiSettings,
-  updateAiSettings,
-  summary,
-  currentPMC,
-  predictedPMC,
-  pmcData,
-  history,
-  sleepHistory,
-  hrvHistory,
-  cp,
-  wPrime,
-  pmcIncludedSports
-}) => {
+interface Review {
+  request: PreparedCoachRequest;
+  messages: ChatMessage[];
+  contextKey: string;
+}
+
+const button = 'rounded-full border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 disabled:opacity-40';
+const primary = button + ' bg-orange-500 text-black';
+
+export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentials, context }: IntelligenceDrawerProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [selected, setSelected] = useState<CoachContextCategory[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  const {
-    isListening,
-    speakingMessageId,
-    speechError,
-    clearSpeechError,
-    toggleListening,
-    stopListening,
-    toggleSpeak,
-    stopSpeaking,
-    speak,
-    isSpeechSynthesisSupported
-  } = useVoiceCoach({
-    autoSpeak: aiSettings.autoSpeakResponses,
-    preferredVoiceURI: aiSettings.preferredVoiceURI || '',
-    voiceRate: aiSettings.voiceRate ?? 1.0,
-    onTranscript: (transcript) => {
-      setInputValue(transcript);
-    }
-  });
-
-  const stopGeneration = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+  const [input, setInput] = useState('');
+  const [review, setReview] = useState<Review | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [streamText, setStreamText] = useState('');
+  const [error, setError] = useState('');
+  const provider = coachProvider(aiSettings.provider);
+  const contextKey = selectedCoachContext(context, selected);
+  const configurationKey = JSON.stringify([aiSettings.provider, provider ? aiSettings[provider.modelKey] : null,
+    provider && 'urlKey' in provider ? aiSettings[provider.urlKey] : null, aiSettings.systemPrompt, aiSettings.providerPrompts]);
+  const cancel = () => {
+    const controller = activeRequest.current;
+    activeRequest.current = null;
+    controller?.abort();
+    setBusy(false);
+    setStreamText('');
+    setReview(null);
   };
-
-  const handleClose = () => {
-    stopGeneration();
-    stopSpeaking();
-    stopListening();
-    onClose();
-  };
-
-  // Auto-scroll to bottom as messages or streamed tokens arrive
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages, isTyping]);
-
-  const handleSend = async (textOverride?: string) => {
-    const text = textOverride || inputValue;
-    if (!text.trim() || isTyping) return;
-
-    // Stop listening when sending
-    stopListening();
-    setError(null);
-    const userMessage: ChatMessage = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: text,
-      timestamp: new Date()
+    dialog.current?.showModal();
+    return () => {
+      const controller = activeRequest.current;
+      activeRequest.current = null;
+      controller?.abort();
+      dialog.current?.close();
     };
-
-    const newMessages = [...messages, userMessage];
-    const assistantId = (Date.now() + 1).toString();
-    const placeholderAssistantMessage: ChatMessage = {
-      id: assistantId,
-      role: 'assistant',
-      content: '',
-      timestamp: new Date()
-    };
-
-    setMessages([...newMessages, placeholderAssistantMessage]);
-    setInputValue('');
-    setIsTyping(true);
-    setStreamingMessageId(assistantId);
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
+  }, []);
+  useEffect(() => {
+    cancel();
+    setMessages([]);
+    setError('');
+  }, [contextKey, configurationKey, credentials]);
+  const clearChat = () => {
+    cancel();
+    setMessages([]);
+    setInput('');
+    setError('');
+  };
+  function reviewRequest() {
+    if (!enabled || busy || !input.trim() || activeRequest.current) return;
+    setError('');
+    setReview(null);
     try {
-      const context = buildCoachContext(
-        summary,
-        currentPMC,
-        predictedPMC,
-        pmcData,
-        history,
-        sleepHistory,
-        hrvHistory,
-        cp,
-        wPrime,
-        aiSettings,
-        aiSettings.wellnessContextDays || 7,
-        pmcIncludedSports
-      );
-
-      let latestFullText = '';
-      const finalResponse = await streamCoachResponse(aiSettings, newMessages, context, {
+      const turns: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: input.trim(), timestamp: new Date() }];
+      const request = prepareCoachRequest(aiSettings, credentials, turns, contextKey);
+      setReview({ request, messages: turns, contextKey });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to prepare a request.');
+    }
+  }
+  async function sendReviewed() {
+    if (!review || !enabled || busy || activeRequest.current || review.contextKey !== contextKey) return;
+    const approved = review;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setReview(null);
+    setBusy(true);
+    setStreamText('');
+    setError('');
+    const timer = window.setTimeout(() => controller.abort(), 120000);
+    try {
+      const response = await streamCoachResponse(approved.request, {
         signal: controller.signal,
         onToken: (_delta, fullText) => {
-          latestFullText = fullText;
-          setMessages(prev =>
-            prev.map(msg =>
-              msg.id === assistantId ? { ...msg, content: fullText } : msg
-            )
-          );
-        }
+          if (activeRequest.current === controller && !controller.signal.aborted) setStreamText(fullText);
+        },
       });
-
-      const completedText = finalResponse || latestFullText;
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === assistantId ? { ...msg, content: completedText, timestamp: new Date() } : msg
-        )
-      );
-
-      // Automatically speak verbal response once the full stream finishes
-      if (aiSettings.autoSpeakResponses && completedText.trim()) {
-        speak(completedText, assistantId);
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        // Keep whatever partial tokens were streamed, or remove empty placeholder
-        setMessages(prev =>
-          prev.filter(msg => !(msg.id === assistantId && !msg.content.trim()))
-        );
-      } else {
-        console.error('Coach Error:', err);
-        setMessages(prev =>
-          prev.filter(msg => !(msg.id === assistantId && !msg.content.trim()))
-        );
-        setError(err instanceof Error ? err.message : 'Failed to connect to Velo Coach brain.');
+      if (activeRequest.current !== controller || controller.signal.aborted) return;
+      setMessages([...approved.messages, { id: crypto.randomUUID(), role: 'assistant', content: response, timestamp: new Date() }]);
+      setInput('');
+    } catch {
+      if (activeRequest.current === controller) {
+        setError(controller.signal.aborted ? 'Request cancelled or timed out. Nothing was added to the conversation.' :
+          'Coach request failed. Check the model, authentication and provider/browser connection. No automatic retry.');
       }
     } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
+      window.clearTimeout(timer);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setBusy(false);
+        setStreamText('');
       }
-      setStreamingMessageId(null);
-      setIsTyping(false);
     }
-  };
-
-  const clearChat = () => {
-    stopGeneration();
-    stopSpeaking();
-    stopListening();
-    setMessages([]);
-    setError(null);
-  };
-
-  const downloadResponse = async (content: string, timestamp: Date) => {
-    const dateStr = formatLocalDate(timestamp);
-    const timeStr = timestamp.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit' }).replace(':', '');
-    const filename = `velo-coach-insight-${dateStr}-${timeStr}.md`;
-    
-    await saveAs(content, filename, {
-      description: 'Markdown File',
-      accept: { 'text/markdown': ['.md'] }
-    });
-  };
-
-  const downloadContext = async () => {
-    const context = buildCoachContext(
-      summary, 
-      currentPMC, 
-      predictedPMC,
-      pmcData,
-      history, 
-      sleepHistory, 
-      hrvHistory, 
-      cp, 
-      wPrime,
-      aiSettings,
-      aiSettings.wellnessContextDays || 7,
-      pmcIncludedSports
-    );
-    
-    const filename = `velo-ai-context-${new Date().toISOString().split('T')[0]}.json`;
-
-    await saveAs(context, filename, {
-      description: 'JSON File',
-      accept: { 'application/json': ['.json'] }
-    });
-  };
-
-  const activeSport = summary?.sportCategory || 'cycling';
-  const sessionLabel =
-    activeSport === 'cycling'
-      ? 'Analyze This Ride'
-      : activeSport === 'strength'
-      ? 'Analyze Strength Session'
-      : activeSport === 'skiing'
-      ? 'Analyze XC Ski Session'
-      : 'Analyze This Workout';
-  const sessionPrompt =
-    activeSport === 'cycling'
-      ? 'Please provide a clinical analysis of my latest ride metrics, focusing on power zones and aerobic efficiency.'
-      : activeSport === 'strength'
-      ? 'Please analyze my strength session (exercises, movement patterns, sets, reps, tonnage, rest, RPE) relative to my strength training goal, current phase, and concurrent endurance load.'
-      : activeSport === 'skiing'
-      ? 'Please analyze my XC Ski session (pace, speed, ascent, HR zones, pace efficiency, Pa:HR decoupling, and HRSS) alongside my current training phase and strength balance.'
-      : `Please analyze my latest ${activeSport} session, focusing on pacing, heart rate zones, training stress, and aerobic efficiency.`;
-
-  const quickActions = [
-    { label: sessionLabel, icon: Activity, prompt: sessionPrompt },
-    { label: 'Check 6-Week Trend', icon: TrendingUp, prompt: 'How is my 6-week fitness (LTS) and fatigue (STS) trending across my logged sports? Am I gaining or losing form?' },
-    { label: 'Fatigue Watch', icon: Zap, prompt: 'Looking at my current form (SB) and recovery metrics, am I at risk of overtraining or ready for a hard session?' },
-  ];
-
+  }
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={handleClose}
-            className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-[110]"
-          />
-
-          {/* Drawer */}
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed right-0 top-0 bottom-0 w-full sm:w-[450px] bg-app-card border-l border-app-border z-[120] flex flex-col shadow-2xl"
-          >
-            {/* Header */}
-            <div className="p-6 border-b border-app-border bg-app-card/50 backdrop-blur-md flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-orange-500/10 flex items-center justify-center border border-orange-500/20">
-                  <Brain className="w-5 h-5 text-orange-500" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold tracking-tight text-app-text">Velo Coach</h2>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                    <span className="text-[10px] text-app-muted uppercase font-bold tracking-widest">
-                      {aiSettings.provider === 'omlx' ? 'oMLX' : aiSettings.provider === 'apple-fm' ? 'Apple FM' : aiSettings.provider} • {
-                        aiSettings.provider === 'gemini' ? aiSettings.geminiModel : 
-                        aiSettings.provider === 'openai' ? aiSettings.openaiModel :
-                        aiSettings.provider === 'anthropic' ? aiSettings.anthropicModel :
-                        aiSettings.provider === 'groq' ? aiSettings.groqModel :
-                        aiSettings.provider === 'ollama' ? aiSettings.ollamaModel :
-                        aiSettings.provider === 'omlx' ? aiSettings.omlxModel :
-                        aiSettings.provider === 'apple-fm' ? (aiSettings.appleFmModel || 'system') :
-                        aiSettings.lmStudioModel
-                      }
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                {/* Voice Audio Capsule */}
-                {isSpeechSynthesisSupported && (
-                  <div className="hidden sm:flex flex-col items-end">
-                    <span className="text-[9px] text-app-muted font-bold uppercase tracking-widest mb-1.5">Voice Audio</span>
-                    <div className="flex bg-app-bg/50 p-0.5 rounded-full border border-app-border">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateAiSettings({ autoSpeakResponses: false });
-                          stopSpeaking();
-                        }}
-                        className={cn(
-                          "px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-tighter transition-all",
-                          !aiSettings.autoSpeakResponses 
-                            ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                            : "text-app-muted hover:text-app-text"
-                        )}
-                        title="Mute voice auto-speak (Click speaker on message to listen on demand)"
-                      >
-                        Off
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateAiSettings({ autoSpeakResponses: true })}
-                        className={cn(
-                          "px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-tighter transition-all flex items-center gap-1",
-                          aiSettings.autoSpeakResponses 
-                            ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                            : "text-app-muted hover:text-app-text"
-                        )}
-                        title="Automatically speak coach responses aloud"
-                      >
-                        <Volume2 className="w-2.5 h-2.5" />
-                        Auto
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Context Window Capsule */}
-                <div className="hidden sm:flex flex-col items-end">
-                  <span className="text-[9px] text-app-muted font-bold uppercase tracking-widest mb-1.5">Context Window</span>
-                  <div className="flex bg-app-bg/50 p-0.5 rounded-full border border-app-border">
-                    {[7, 14, 21, 28].map((days) => (
-                      <button
-                        key={days}
-                        type="button"
-                        onClick={() => updateAiSettings({ wellnessContextDays: days })}
-                        className={cn(
-                          "px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-tighter transition-all",
-                          aiSettings.wellnessContextDays === days 
-                            ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" 
-                            : "text-app-muted hover:text-app-text"
-                        )}
-                      >
-                        {days}d
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <button 
-                  onClick={downloadContext}
-                  className="p-2 hover:bg-app-bg/50 rounded-full text-app-muted hover:text-orange-500 transition-colors"
-                  title="Export Internal AI Context (JSON)"
-                >
-                  <Download className="w-5 h-5" />
-                </button>
-                <button 
-                  onClick={handleClose}
-                  className="p-2 hover:bg-app-bg/50 rounded-full text-app-muted transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+    <dialog ref={dialog} aria-labelledby="coach-heading" onCancel={event => { event.preventDefault(); onClose(); }}
+      className="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-xl border-l border-app-border bg-app-card text-app-text p-0 shadow-2xl backdrop:bg-black/40">
+      <div className="flex h-full flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-app-border p-4">
+          <div><h2 id="coach-heading" className="font-bold text-lg">Velo Coach</h2>
+            <p className="text-xs text-app-muted">{provider?.label ?? 'No supported provider selected'}</p></div>
+          <div className="flex gap-2">
+            <button className={button} onClick={onConfigure}>Configure</button>
+            <button className={button} onClick={onClose}>Close</button>
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+          <p className="text-xs text-app-muted">Coaching advice is model-generated, not verified scientific or medical advice. Browser-held keys remain exposed to scripts in this origin. Providers may retain data or incur costs, including servers forwarding local requests.</p>
+          <label className="flex gap-2 text-sm items-start">
+            <input type="checkbox" checked={enabled} onChange={event => {
+              setEnabled(event.target.checked);
+              if (!event.target.checked) clearChat();
+            }} />
+            Enable Coach for this conversation and acknowledge the provider and browser risks.
+          </label>
+          <fieldset className="rounded-2xl border border-app-border p-3 space-y-2" disabled={busy || !enabled}>
+            <legend className="text-sm font-bold">Analytical context</legend>
+            <p className="text-xs text-app-muted">None selected by default. Changing selected data clears the conversation to prevent resending previous context.</p>
+            {COACH_CONTEXT_CATEGORIES.map(({ id, label }) => <label key={id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!context[id]} checked={selected.includes(id) && !!context[id]} onChange={event => {
+                clearChat();
+                setSelected(previous => event.target.checked ? [...previous, id] : previous.filter(value => value !== id));
+              }} />
+              {label}{!context[id] && <span className="text-xs text-app-muted">(unavailable)</span>}
+            </label>)}
+          </fieldset>
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm">Conversation</h3>
+            <button className={button} onClick={clearChat}>Clear chat</button>
+          </div>
+          {messages.map(message => <article key={message.id} className="rounded-xl border border-app-border p-3">
+            <h4 className="text-xs font-bold text-orange-500 mb-2">{message.role === 'user' ? 'You' : 'Coach'}</h4>
+            <p className="whitespace-pre-wrap break-words text-sm">{message.content}</p>
+            {message.role === 'assistant' && <button className="mt-2 text-xs font-bold text-orange-500" onClick={() => void saveAs(message.content, 'velo-coach-insight-' + message.timestamp.getTime() + '.md', { description: 'Markdown File', accept: { 'text/markdown': ['.md'] } }).catch(() => setError('Unable to export insight.'))}>Export insight</button>}
+          </article>)}
+          {busy && <article className="rounded-xl border border-app-border p-3">
+            <h4 className="text-xs font-bold text-orange-500 mb-2">Coach (streaming)</h4>
+            <p className="whitespace-pre-wrap break-words text-sm" role="status">{streamText || 'Waiting for provider response...'}</p>
+          </article>}
+          {error && <p role="alert" className="text-sm text-orange-500">{error}</p>}
+          {review && review.contextKey === contextKey && <section className="space-y-2 border border-app-border rounded-xl p-3" aria-label="Review outbound request">
+            <h3 className="font-bold text-sm">Review outbound request</h3>
+            <p className="text-xs break-all">{review.request.destination}</p>
+            <p className="text-xs">Model: {review.request.model}. Authentication is sent only in headers, not shown here.</p>
+            <pre className="whitespace-pre-wrap break-all text-xs max-h-64 overflow-auto custom-scrollbar bg-app-bg p-2 rounded">{JSON.stringify(JSON.parse(review.request.body), null, 2)}</pre>
+            <div className="flex gap-2">
+              <button className={primary} onClick={() => void sendReviewed()}>Send reviewed request</button>
+              <button className={button} onClick={() => setReview(null)}>Cancel review</button>
             </div>
-
-            {/* Chat Area */}
-            <div 
-              ref={scrollRef}
-              className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar bg-app-bg/10"
-            >
-              {messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-6 opacity-0 animate-in fade-in duration-700 delay-300 fill-mode-forwards">
-                  <div className="w-16 h-16 rounded-3xl bg-orange-500/5 flex items-center justify-center border border-orange-500/10">
-                    <Sparkle className="w-8 h-8 text-orange-500/40" />
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-bold text-app-text">Ready to analyze</h3>
-                    <p className="text-xs text-app-muted max-w-[240px] leading-relaxed">
-                      Your multisport, strength, and recovery telemetry is parsed and formatted. Ask me anything about your sessions, training phase, or load balance.
-                    </p>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 gap-2 w-full max-w-[280px]">
-                    {quickActions.map(action => (
-                      <button
-                        key={action.label}
-                        onClick={() => handleSend(action.prompt)}
-                        className="flex items-center gap-3 p-3.5 rounded-2xl bg-app-card border border-app-border hover:border-orange-500/30 transition-all text-left group"
-                      >
-                        <action.icon className="w-4 h-4 text-orange-500" />
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-app-text">{action.label}</span>
-                        <ArrowRight className="w-3 h-3 ml-auto text-app-muted group-hover:translate-x-1 transition-transform" />
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-app-card/60 border border-app-border/70 max-w-[280px] text-left flex items-start gap-2.5">
-                    <Command className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
-                    <p className="text-[10px] text-app-muted leading-relaxed">
-                      <strong className="text-app-text">macOS Tip:</strong> Ask Siri or press <kbd className="px-1 py-0.2 rounded bg-app-bg border border-app-border text-[9px]">⌘ Space</kbd> and type <span className="text-orange-500 font-semibold">"Ask Velo Coach"</span> to open this assistant from anywhere on your Mac.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                messages.map((m) => {
-                  const isActivelyStreaming = streamingMessageId === m.id;
-                  const isAwaitingFirstToken = isActivelyStreaming && !m.content;
-
-                  if (isAwaitingFirstToken) {
-                    return (
-                      <div key={m.id} className="flex gap-1.5 items-center p-4 bg-app-card border border-app-border rounded-2xl rounded-tl-none w-16">
-                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce" />
-                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce [animation-delay:0.2s]" />
-                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce [animation-delay:0.4s]" />
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div 
-                      key={m.id}
-                      className={cn(
-                        "flex flex-col max-w-[90%] animate-in fade-in slide-in-from-bottom-2 duration-300",
-                        m.role === 'user' ? "ml-auto items-end" : "mr-auto items-start"
-                      )}
-                    >
-                      <div className={cn(
-                        "p-4 rounded-2xl text-sm leading-relaxed prose prose-invert prose-orange max-w-none prose-sm group relative",
-                        m.role === 'user' 
-                          ? "bg-orange-500 text-black font-bold shadow-lg shadow-orange-500/10 rounded-tr-none" 
-                          : "bg-app-card border border-app-border text-app-text rounded-tl-none"
-                      )}>
-                        {m.role === 'user' ? (
-                          <p>{m.content.includes('Context Info:') ? m.content.split('\n\nUser Question: ')[1] : m.content}</p>
-                        ) : (
-                          <>
-                            <Markdown>{m.content}</Markdown>
-                            {isActivelyStreaming && (
-                              <span className="inline-block w-1.5 h-3.5 bg-orange-500 animate-pulse align-middle ml-1 rounded-sm" />
-                            )}
-                            {!isActivelyStreaming && (
-                              <div className="absolute -bottom-3 -right-3 flex items-center gap-1.5 z-10">
-                                {isSpeechSynthesisSupported && (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleSpeak(m.content, m.id)}
-                                    className={cn(
-                                      "p-2 bg-app-card border border-app-border rounded-xl text-app-muted hover:text-orange-500 hover:border-orange-500/50 shadow-lg transition-all",
-                                      speakingMessageId === m.id
-                                        ? "text-orange-500 border-orange-500/60 bg-orange-500/15 opacity-100 scale-100 ring-2 ring-orange-500/30"
-                                        : "opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
-                                    )}
-                                    title={speakingMessageId === m.id ? "Stop reading aloud" : "Read insight aloud"}
-                                  >
-                                    {speakingMessageId === m.id ? (
-                                      <Square className="w-3.5 h-3.5 fill-orange-500 text-orange-500 animate-pulse" />
-                                    ) : (
-                                      <Volume2 className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => downloadResponse(m.content, m.timestamp)}
-                                  className="p-2 bg-app-card border border-app-border rounded-xl text-app-muted hover:text-orange-500 hover:border-orange-500/50 shadow-lg transition-all opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
-                                  title="Download as Markdown"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                      <span className="text-[9px] text-app-muted font-bold mt-1.5 uppercase tracking-widest">
-                        {isActivelyStreaming
-                          ? 'Streaming...'
-                          : m.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  );
-                })
-              )}
-              {isTyping && !streamingMessageId && (
-                <div className="flex gap-1.5 items-center p-4 bg-app-card border border-app-border rounded-2xl rounded-tl-none w-16">
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce [animation-delay:0.2s]" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-bounce [animation-delay:0.4s]" />
-                </div>
-              )}
-              {error && (
-                <div className="flex items-center gap-3 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl animate-in fade-in zoom-in duration-300">
-                  <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold text-red-400 uppercase tracking-widest">Coach Encountered a Problem</p>
-                    <p className="text-[11px] text-app-secondary-text leading-relaxed">{error}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Input Area */}
-            <div className="p-6 border-t border-app-border bg-app-card/50 backdrop-blur-md space-y-2">
-              {/* Active Listening Indicator */}
-              {isListening && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-500"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-orange-500 animate-ping" />
-                    <span className="text-[11px] font-bold tracking-tight">Listening to your voice... Speak your question now</span>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={stopListening}
-                    className="text-[10px] font-bold uppercase tracking-wider hover:underline text-orange-400"
-                  >
-                    Done Speaking
-                  </button>
-                </motion.div>
-              )}
-
-              {/* Speech Error Banner if permission denied */}
-              {speechError && (
-                <div className="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] flex items-center justify-between animate-in fade-in duration-200">
-                  <span className="leading-tight pr-2">{speechError}</span>
-                  <button 
-                    type="button" 
-                    onClick={clearSpeechError} 
-                    className="text-[10px] font-bold uppercase tracking-wider text-red-400 hover:text-red-300 hover:underline shrink-0"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 bg-app-bg border border-app-border rounded-2xl p-1.5 focus-within:border-orange-500/50 transition-colors shadow-inner">
-                {/* Voice Input Microphone Button */}
-                <button
-                  type="button"
-                  onClick={toggleListening}
-                  className={cn(
-                    "p-3 rounded-xl transition-all flex items-center justify-center shrink-0 active:scale-95",
-                    isListening
-                      ? "bg-orange-500 text-black shadow-lg shadow-orange-500/25 ring-2 ring-orange-500/40"
-                      : "text-app-muted hover:text-orange-500 hover:bg-app-card/80"
-                  )}
-                  title={isListening ? "Listening... Click to stop" : "Speak your question via microphone"}
-                >
-                  {isListening ? (
-                    <MicOff className="w-4 h-4 animate-bounce" />
-                  ) : (
-                    <Mic className="w-4 h-4" />
-                  )}
-                </button>
-
-                <input 
-                  type="text" 
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder={isListening ? "Listening to your voice..." : "Ask your coach (or click mic to speak)..."}
-                  className="bg-transparent flex-1 px-2 py-2 text-sm focus:outline-none placeholder:text-app-muted"
-                />
-                {isTyping ? (
-                  <button
-                    type="button"
-                    onClick={stopGeneration}
-                    className="p-3 bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 rounded-xl transition-all active:scale-95 shrink-0"
-                    title="Stop Generating"
-                  >
-                    <Square className="w-4 h-4 fill-current" />
-                  </button>
-                ) : (
-                  <button 
-                    type="button"
-                    onClick={() => handleSend()}
-                    disabled={!inputValue.trim()}
-                    className="p-3 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:hover:bg-orange-500 text-black rounded-xl transition-all active:scale-95 shrink-0"
-                    title="Send Question"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center justify-between mt-4 px-1">
-                <button 
-                  onClick={clearChat}
-                  className="flex items-center gap-2 text-[10px] text-app-muted hover:text-red-400 font-bold uppercase tracking-widest transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Clear Conversation
-                </button>
-                <div className="flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-app-muted" />
-                  <span className="text-[10px] text-app-muted font-bold uppercase tracking-widest">
-                    Privacy Enabled
-                  </span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          </section>}
+        </div>
+        <div className="border-t border-app-border p-4 space-y-2">
+          <label htmlFor="coach-input" className="text-sm font-bold">Ask Velo Coach</label>
+          <textarea id="coach-input" value={input} disabled={!enabled || busy} maxLength={12000} rows={3}
+            className="w-full rounded-xl border border-app-border bg-app-bg px-3 py-2 text-sm"
+            onChange={event => { setInput(event.target.value); setReview(null); }} />
+          {busy ? <button className={button} onClick={() => { cancel(); setError('Request cancelled. No partial response retained.'); }}>Cancel generation</button>
+            : <button className={primary} disabled={!provider || !enabled || !input.trim()} onClick={reviewRequest}>Review request</button>}
+        </div>
+      </div>
+    </dialog>
   );
-};
+}
