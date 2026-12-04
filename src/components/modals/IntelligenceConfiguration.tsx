@@ -1,7 +1,7 @@
 import type { AISettings } from '../../types';
 import { COACH_PROVIDERS, coachProvider, coachDestination } from '../../lib/coachConfiguration';
 import type { CoachSessionCredentials } from '../../lib/coachConfiguration';
-import { DEFAULT_PROMPT_PRESETS, getDefaultPromptForProvider } from '../../services/promptPresets';
+import { DEFAULT_PROMPT_PRESETS, getDefaultPromptForProvider, getDefaultPresetIdForProvider } from '../../services/promptPresets';
 
 interface Props {
   settings: AISettings;
@@ -51,6 +51,10 @@ export function IntelligenceConfiguration({ settings, updateSettings, credential
         <p className="text-xs text-app-muted">Destination: {destination || 'Invalid or incomplete configuration'}</p>
         <label className="block space-y-2 text-sm font-bold">Prompt preset
           <select className={fieldClass} value={settings.activePresetByProvider?.[provider.id] ?? 'custom'} onChange={event => {
+            if (event.target.value === 'custom') {
+              changePrompt(settings.providerPrompts?.[provider.id] ?? settings.systemPrompt ?? '');
+              return;
+            }
             const preset = (settings.promptPresets ?? DEFAULT_PROMPT_PRESETS).find(item => item.id === event.target.value);
             if (preset) changePrompt(preset.prompt, preset.id);
           }}>
@@ -61,7 +65,7 @@ export function IntelligenceConfiguration({ settings, updateSettings, credential
         <label className="block space-y-2 text-sm font-bold">Base system prompt
           <textarea className={fieldClass} rows={8} value={settings.providerPrompts?.[provider.id] ?? settings.systemPrompt ?? ''} onChange={event => changePrompt(event.target.value)} />
         </label>
-        <button type="button" className="text-sm font-bold text-orange-500" onClick={() => changePrompt(getDefaultPromptForProvider(provider.id))}>Reset to default</button>
+        <button type="button" className="text-sm font-bold text-orange-500" onClick={() => changePrompt(getDefaultPromptForProvider(provider.id), getDefaultPresetIdForProvider(provider.id))}>Reset to default</button>
       </>}
     </section>
   );

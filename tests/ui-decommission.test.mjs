@@ -49,7 +49,8 @@ test('retained settings and wellness CSV exports remain reachable', () => {
 test('active Help no longer advertises retired features', () => {
   const faq = read('src/components/modals/FAQSection.tsx');
   assert.doesNotMatch(faq, /name: "(?:AI Intelligence|Apple & Siri|Velo Coach & Voice Intelligence|Wellness & Recovery)"/);
-  assert.doesNotMatch(faq, /Settings > Intelligence|question: "What is the Experimental Velo Readiness/);
+  assert.doesNotMatch(faq, /question: "What is the Experimental Velo Readiness/);
+  assert.match(faq, /Settings > Intelligence/);
   assert.match(faq, /General tab in Settings, under Maps & Weather/);
   assert.doesNotMatch(read('src/components/modals/AboutModal.tsx'), /Velo Readiness|Sport CV coaching/);
 });

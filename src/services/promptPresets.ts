@@ -169,8 +169,8 @@ export function isUnmodifiedLegacyFactoryPrompt(prompt?: string): boolean {
   if (!prompt || typeof prompt !== 'string') return false;
   const trimmed = prompt.trim();
   if ([LEGACY_DEFAULT_SYSTEM_PROMPT, RETIRED_LOCAL_COMPACT_PROMPT, RETIRED_CLOUD_SENIOR_COACH_PROMPT, RETIRED_CLASSIC_CLINICAL_PROMPT].some(value => trimmed === value.trim())) return true;
-  if (trimmed.includes('Audio Clarity') || trimmed.includes('Abbreviation Discipline')) return false;
-  return PREV_FACTORY_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
+  // Prefix matching cannot distinguish customised prompts from factory defaults.
+  return false;
 }
 
 export const DEFAULT_PROMPT_PRESETS: SystemPromptPreset[] = [

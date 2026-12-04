@@ -96,10 +96,8 @@ function normalizeAiSettings(parsed: any): AISettings {
   // Merge with defaults to ensure environment waterfall works if field is empty string
   const merged: AISettings = { ...DEFAULT_AI_SETTINGS, ...parsed };
 
-  // Migrate to modern gemini-3.8-flash if model was unset or set to older previews
-  if (parsed.geminiModel === 'gemini-1.5-pro' || parsed.geminiModel === 'gemini-3-flash-preview' || !parsed.geminiModel) {
-    merged.geminiModel = 'gemini-3.8-flash';
-  }
+  // Preserve explicitly configured model identifiers; availability is provider-specific.
+  if (typeof parsed.geminiModel !== 'string') merged.geminiModel = DEFAULT_AI_SETTINGS.geminiModel;
 
   // Migrate legacy 1.05 speech rate default to natural 1.0 to prevent WKWebView time-stretch reverb
   if (parsed.voiceRate === undefined || parsed.voiceRate === 1.05) {
@@ -118,9 +116,9 @@ function normalizeAiSettings(parsed: any): AISettings {
     ...(parsed.providerPrompts && typeof parsed.providerPrompts === 'object' ? parsed.providerPrompts : {})
   };
 
-  // Upgrade unmodified earlier factory provider prompts to Step 4 multisport/strength prompts
+  // Upgrade only recognised unchanged legacy factory prompts.
   for (const [prov, text] of Object.entries(nextProviderPrompts)) {
-    if (isUnmodifiedLegacyFactoryPrompt(text)) {
+    if (typeof text !== 'string' || isUnmodifiedLegacyFactoryPrompt(text)) {
       nextProviderPrompts[prov] = (defaultProviderPrompts as Record<string, string>)[prov] || getDefaultPromptForProvider(prov as any);
     }
   }
@@ -143,7 +141,7 @@ function normalizeAiSettings(parsed: any): AISettings {
   merged.activePresetByProvider = nextActivePresets;
   merged.promptPresets =
     Array.isArray(parsed.promptPresets) && parsed.promptPresets.length > 0
-      ? parsed.promptPresets.map((preset: any) => {
+      ? parsed.promptPresets.filter((preset: any) => preset && typeof preset.id === 'string' && typeof preset.name === 'string' && typeof preset.prompt === 'string').map((preset: any) => {
           const factoryMatch = DEFAULT_PROMPT_PRESETS.find((f) => f.id === preset?.id);
           if (factoryMatch && isUnmodifiedLegacyFactoryPrompt(preset?.prompt)) {
             return { ...factoryMatch };

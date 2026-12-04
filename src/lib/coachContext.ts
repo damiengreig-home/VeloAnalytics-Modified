@@ -57,7 +57,9 @@ export function buildCoachContext(
     const origin = activity.powerProcessing?.origin;
     const powerQualified = origin === 'source' || origin === 'virtual';
     const applied = activity.powerModel?.applied;
-    const loadQualified = powerQualified && applied && applied.cpSource !== 'default' && activity.stressSource === 'bikeScore';
+    const cpQualified = applied?.cpSource === 'manual' || applied?.cpSource === 'activity_estimate';
+    const wPrimeQualified = applied?.wPrimeSource === 'manual' || applied?.wPrimeSource === 'activity_estimate';
+    const loadQualified = powerQualified && cpQualified && activity.stressSource === 'bikeScore';
     const raw = 'activity summary; sample coverage not established';
     result.activity = {
       date: snapshot.date.date,
@@ -72,8 +74,8 @@ export function buildCoachContext(
       averagePower: powerQualified ? positive(activity.avgPower, 'W', origin) : undefined,
       maximumPower: powerQualified ? positive(activity.maxPower, 'W', origin) : undefined,
       xPower: powerQualified ? positive(activity.xPower, 'W', origin) : undefined,
-      appliedCriticalPower: applied && applied.cpSource !== 'default' ? positive(applied.cp, 'W', applied.cpSource) : undefined,
-      appliedWPrime: applied && applied.wPrimeSource !== 'default' ? positive(applied.wPrime, 'J', applied.wPrimeSource) : undefined,
+      appliedCriticalPower: applied && cpQualified ? positive(applied.cp, 'W', applied.cpSource) : undefined,
+      appliedWPrime: applied && wPrimeQualified ? positive(applied.wPrime, 'J', applied.wPrimeSource) : undefined,
       relativeIntensity: loadQualified ? positive(activity.relativeIntensity, 'ratio', 'application-derived') : undefined,
       bikeScore: loadQualified ? metric(activity.bikeScore, 'score', 'application-derived') : undefined,
       powerZones: powerQualified ? zoneDistribution(activity.powerZones) : undefined,
@@ -81,7 +83,7 @@ export function buildCoachContext(
     };
     const dynamics = activity.cyclingDynamics;
     if (origin === 'source' && dynamics?.hasDynamics && finite(dynamics.avgLeftBalance) && finite(dynamics.avgRightBalance) &&
-        dynamics.avgLeftBalance > 0 && dynamics.avgRightBalance > 0 && Math.abs(dynamics.avgLeftBalance + dynamics.avgRightBalance - 100) <= 2) {
+        dynamics.avgLeftBalance > 0 && dynamics.avgLeftBalance <= 100 && dynamics.avgRightBalance > 0 && dynamics.avgRightBalance <= 100 && Math.abs(dynamics.avgLeftBalance + dynamics.avgRightBalance - 100) <= 2) {
       result.dynamics = { date: snapshot.date.date, qualification: 'source-power summary with valid paired balance; sensor coverage not established',
         left: metric(dynamics.avgLeftBalance, '%', 'activity summary'), right: metric(dynamics.avgRightBalance, '%', 'activity summary') };
     }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AISettings, ChatMessage } from '../../types';
 import { prepareCoachRequest, streamCoachResponse } from '../../services/intelligenceService';
 import type { PreparedCoachRequest } from '../../services/intelligenceService';
@@ -20,6 +20,8 @@ interface Review {
   request: PreparedCoachRequest;
   messages: ChatMessage[];
   contextKey: string;
+  configurationKey: string;
+  credentials: CoachSessionCredentials;
 }
 
 const button = 'rounded-full border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 disabled:opacity-40';
@@ -57,11 +59,14 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
       dialog.current?.close();
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     cancel();
     setMessages([]);
     setError('');
   }, [contextKey, configurationKey, credentials]);
+  useLayoutEffect(() => {
+    setEnabled(false);
+  }, [configurationKey, credentials]);
   const clearChat = () => {
     cancel();
     setMessages([]);
@@ -75,13 +80,13 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
     try {
       const turns: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: input.trim(), timestamp: new Date() }];
       const request = prepareCoachRequest(aiSettings, credentials, turns, contextKey);
-      setReview({ request, messages: turns, contextKey });
+      setReview({ request, messages: turns, contextKey, configurationKey, credentials });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to prepare a request.');
     }
   }
   async function sendReviewed() {
-    if (!review || !enabled || busy || activeRequest.current || review.contextKey !== contextKey) return;
+    if (!review || !enabled || busy || activeRequest.current || review.contextKey !== contextKey || review.configurationKey !== configurationKey || review.credentials !== credentials) return;
     const approved = review;
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -160,7 +165,7 @@ export function IntelligenceDrawer({ onClose, onConfigure, aiSettings, credentia
             <p className="whitespace-pre-wrap break-words text-sm" role="status">{streamText || 'Waiting for provider response...'}</p>
           </article>}
           {error && <p role="alert" className="text-sm text-orange-500">{error}</p>}
-          {review && review.contextKey === contextKey && <section className="space-y-2 border border-app-border rounded-xl p-3" aria-label="Review outbound request">
+          {review && review.contextKey === contextKey && review.configurationKey === configurationKey && review.credentials === credentials && <section className="space-y-2 border border-app-border rounded-xl p-3" aria-label="Review outbound request">
             <h3 className="font-bold text-sm">Review outbound request</h3>
             <p className="text-xs break-all">{review.request.destination}</p>
             <p className="text-xs">Model: {review.request.model}. Authentication is sent only in headers, not shown here.</p>
