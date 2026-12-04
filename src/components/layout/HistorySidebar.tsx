@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  History, 
+  History, ChevronsLeft, 
   Check, 
   TrendingUp, 
   Trash2, 
@@ -165,9 +165,11 @@ export const HistorySidebar = React.memo(({
           title="Activity Catalogue"
           description="Manage and compare multisport activities"
           isExpanded={isHistoryExpanded}
-          onToggle={() => setIsHistoryExpanded(!isHistoryExpanded)}
+          onToggle={() => setIsHistoryExpanded(false)}
+          hideToggle
           renderRight={(
             <div className="flex items-center gap-2">
+              <button type="button" aria-label="Collapse Activity Catalogue" title="Collapse Activity Catalogue" aria-expanded={true} onClick={() => setIsHistoryExpanded(false)} className="p-2 rounded-lg border border-app-border text-orange-500 focus-visible:outline focus-visible:outline-orange-500"><ChevronsLeft className="w-4 h-4" /></button>
               {onOpenQuickLog && (
                 <button
                   onClick={onOpenQuickLog}

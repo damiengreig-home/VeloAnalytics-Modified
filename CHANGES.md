@@ -126,3 +126,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Group retained activity panels into the approved five tabs, put map on Overview, compact existing metric cards, expose edit and confirmed delete actions, and add Performance chart grid/expanded view. Runtime validation pending.
 
 - Add shared inclusive cycling Performance scope, qualified date membership and coverage, period best curves and scoped comparisons, independent load/volume buckets, PMC carry-in and explicit summary dates. Preserve selected Activity benchmarks and current PMC. Update Help and guard catalogue/header deletion against concurrent work. Add focused regression fixtures; all candidate runtime gates remain unrun.
+- Desktop feedback: in-pane catalogue collapse, conditional Custom period date pickers, and differentiated source-date diagnostics. Original-source legacy refresh remains unresolved. Runtime qualification pending.

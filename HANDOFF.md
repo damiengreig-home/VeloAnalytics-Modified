@@ -22,3 +22,5 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 authorised, deskt
 ## Next authorised action
 
 Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Candidate desktop UI and shared date/cycling scope committed; source review and governance reconciliation performed. Complete exact-head regression, TypeScript lint, build, browser qualification and any necessary corrections, particularly period boundaries, PMC predecessors, identity, empty and blocked states, catalogue scroll/collapse and chart focus. Candidate remains unqualified; keep PR draft. No release or merge authority. Direct container Git failed DNS; Bun unavailable. Repository connector writes available.
+
+Desktop feedback: user reports eight unresolved dates and seven legacy refresh blocks; deleted/reloaded locally. Do not request further deletion. Catalogue and Custom controls revised; date diagnostics added, source repair remains unresolved. Activity Details concepts require owner approval. Restore Velo Coach without Apple/Siri subject to provider/security review. Exact-head runtime validation pending.

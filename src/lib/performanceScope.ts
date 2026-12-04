@@ -41,10 +41,17 @@ export function inPerformancePeriod(date: string, period: PerformancePeriod): bo
 export function performancePopulation(history: HistoricalActivity[], timezone: string | null, period: PerformancePeriod) {
   const dated: DatedActivity[] = [];
   let unknownDates = 0;
+  let missingTimezone = 0;
+  let missingStartEvidence = 0;
   for (const activity of history) {
     if (!isCyclingRecord(activity)) continue;
     const { date } = resolveEvidenceDate(activity.profileStartEvidence, timezone);
-    if (!date) { unknownDates++; continue; }
+    if (!date) {
+      unknownDates++;
+      if (resolveEvidenceDate(activity.profileStartEvidence, 'UTC').date) missingTimezone++;
+      else missingStartEvidence++;
+      continue;
+    }
     dated.push({ activity, date });
   }
   dated.sort((a, b) => a.date.localeCompare(b.date));
@@ -52,7 +59,7 @@ export function performancePopulation(history: HistoricalActivity[], timezone: s
     dated,
     scoped: dated.filter(row => inPerformancePeriod(row.date, period)),
     predecessors: dated.filter(row => !period || row.date <= period.end),
-    unknownDates,
+    unknownDates, missingTimezone, missingStartEvidence,
   };
 }
 

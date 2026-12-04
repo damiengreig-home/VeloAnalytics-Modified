@@ -34,7 +34,7 @@ import type { AppPage } from './lib/navigation';
 import { ActivityPage } from './components/pages/ActivityPage';
 import { HistorySidebar } from './components/layout/HistorySidebar';
 import type { CatalogueFilter } from './lib/catalogueFilter';
-import { ChevronsRight, ChevronsLeft } from 'lucide-react';
+import { ChevronsRight } from 'lucide-react';
 import { ActivityHistoryPage } from './components/pages/ActivityHistoryPage';
 import { AthletePage } from './components/pages/AthletePage';
 import { useDataSmoothing } from './hooks/useDataSmoothing';
@@ -1091,7 +1091,7 @@ export default function App() {
         {page === 'activity' && (
           <div className={cn("grid items-start gap-4", dashboardState.isHistoryExpanded ? "grid-cols-[minmax(320px,25%)_minmax(0,1fr)]" : "grid-cols-[48px_minmax(0,1fr)]")}>
             <aside aria-label="Activity catalogue" className="sticky top-36 min-w-0 space-y-2">
-              <button type="button" aria-label={dashboardState.isHistoryExpanded ? 'Collapse Activity Catalogue' : 'Expand Activity Catalogue'} aria-expanded={dashboardState.isHistoryExpanded} onClick={() => dashboardState.setIsHistoryExpanded(!dashboardState.isHistoryExpanded)} className="w-12 h-10 rounded-xl border border-app-border text-orange-500 flex items-center justify-center focus-visible:outline focus-visible:outline-orange-500">{dashboardState.isHistoryExpanded ? <ChevronsLeft className="w-5 h-5" /> : <ChevronsRight className="w-5 h-5" />}</button>
+              {!dashboardState.isHistoryExpanded && <button type="button" aria-label="Expand Activity Catalogue" aria-expanded={false} onClick={() => dashboardState.setIsHistoryExpanded(true)} className="w-12 h-10 rounded-xl border border-app-border text-orange-500 flex items-center justify-center focus-visible:outline focus-visible:outline-orange-500"><ChevronsRight className="w-5 h-5" /></button>}
               {dashboardState.isHistoryExpanded && <HistorySidebar {...{ staleProfileActivityIds, isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }} />}
             </aside>
             <div className="min-w-0 space-y-4">
@@ -1148,6 +1148,7 @@ export default function App() {
           <ActivityHistoryPage
               staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
               performance={performance}
+              onOpenTimezone={() => openSettings('general')}
               onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}
               isRecalculating={isRecalculatingProfiles} recalculationDisabled={isQueueActive || isLoadingActivity}
               pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC: performance.summary, pmcData: performance.pmc, pmcFocus, setPmcFocus }}
