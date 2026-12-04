@@ -83,7 +83,7 @@ export default function App() {
     addManualActivity,
     flushHistoryBuffer,
     loadFromHistory, cancelPendingLoad,
-    recalculateAffectedActivities, profileBatchProgress, isRecalculatingProfiles,
+    recalculateAffectedActivities, recoveryActivityIds, profileBatchProgress, isRecalculatingProfiles,
     removeFromHistory: baseRemoveFromHistory,
     removeMultipleFromHistory: baseRemoveMultipleFromHistory,
     updateActivityName: baseUpdateActivityName,
@@ -1146,7 +1146,7 @@ export default function App() {
         )}
         {page === 'activity-history' && (
           <ActivityHistoryPage
-              staleProfileCount={staleProfileActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
+              staleProfileCount={recoveryActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
               performance={performance}
               onOpenTimezone={() => openSettings('general')}
               onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}

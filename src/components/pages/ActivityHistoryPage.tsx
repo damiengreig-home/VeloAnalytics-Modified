@@ -57,7 +57,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
       {p.performance.population.unknownDates > 0 && <section className="rounded-xl border border-orange-500/30 p-4 text-sm space-y-2" role="status">
         <p>Some cycling activities have unresolved dates. Cached display dates are not used as physiological calculation evidence.</p>
         {p.performance.population.missingTimezone > 0 && <p>{p.performance.population.missingTimezone} activities have a source instant but no resolved local timezone. Set Local Timezone in Settings.</p>}
-        {p.performance.population.missingStartEvidence > 0 && <p>{p.performance.population.missingStartEvidence} activities lack usable source-start evidence. Recalculation of legacy cached metrics cannot recover that evidence alone. Preserve the original activities; do not delete them to resolve this warning.</p>}
+        {p.performance.population.missingStartEvidence > 0 && <p>{p.performance.population.missingStartEvidence} activities lack usable source-start evidence. Recalculate attempts recovery from the stored original FIT when cached evidence is insufficient. Preserve the original activities; do not delete them.</p>}
         <button type="button" onClick={p.onOpenTimezone} className="text-orange-500 font-bold">Open Local Timezone settings</button>
       </section>}
       {!hasHistory && (
@@ -69,7 +69,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
       )}
       {(p.staleProfileCount > 0 || p.recalculationProgress) && <section className="rounded-xl border border-app-border p-4 text-sm space-y-3">
         {p.staleProfileCount > 0 && <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="flex-1">{p.staleProfileCount} activities require profile qualification. Their cached results are not included in power curves.</p>
+          <p role="status" className="flex-1">{p.staleProfileCount} activities require profile or date qualification. Recalculate will attempt cached refresh, then original FIT recovery when necessary.</p>
           <button type="button" onClick={p.onRecalculate} disabled={p.isRecalculating || p.recalculationDisabled}
             className="rounded-full bg-orange-500 text-black px-4 py-2 font-bold disabled:opacity-50">Recalculate</button>
         </div>}
@@ -80,7 +80,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
             <summary className="cursor-pointer">Blocked activity reasons</summary>
             <ul className="list-disc pl-5 mt-2">{p.recalculationProgress.blocked.map(item => <li key={item.id}>{p.history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul>
           </details>}
-          <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Blocked activities remain excluded until qualified.</p>
+          <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Existing IDs, names, assigned equipment and original files are retained. Blocked activities remain excluded until qualified.</p>
         </div>}
       </section>}
       <div className={focused ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>

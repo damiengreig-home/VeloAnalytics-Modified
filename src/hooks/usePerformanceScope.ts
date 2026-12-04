@@ -15,8 +15,8 @@ export function usePerformanceScope(
   const today = formatLocalDate(new Date());
   const period = useMemo(() => preset === 'custom' ? custom : presetPeriod(preset, today), [preset, custom, today]);
   const population = useMemo(() => performancePopulation(history, timezone, period), [history, timezone, period]);
-  const blocked = population.predecessors.some(({ activity }) => stale.has(activity.id));
-  const loadBlocked = population.scoped.some(({ activity }) => stale.has(activity.id));
+  const blocked = population.unknownDates > 0 || population.predecessors.some(({ activity }) => stale.has(activity.id));
+  const loadBlocked = population.unknownDates > 0 || population.scoped.some(({ activity }) => stale.has(activity.id));
   const bestCurve = useMemo(() => performanceBestCurve(population.scoped, stale), [population, stale]);
   const load = useMemo(() => loadBlocked ? [] : performanceBuckets(population.scoped, period, loadGrain, today), [population, period, loadGrain, today, loadBlocked]);
   const volume = useMemo(() => performanceBuckets(population.scoped, period, volumeGrain, today), [population, period, volumeGrain, today]);

@@ -301,9 +301,9 @@ test('Activity History recalculation uses the guarded cache refresh without chan
   const batch = hook.slice(hook.indexOf('const recalculateAffectedActivities'), hook.indexOf('const removeFromHistory'));
   assert.match(page, /onClick=\{p\.onRecalculate\}[\s\S]*?>Recalculate<\/button>/);
   assert.match(app, /onRecalculate=\{\(\) => void recalculateAffectedActivities\(\)\}/);
-  assert.match(batch, /refreshProfileBatch\(\[\.\.\.staleProfileActivityIds\]/);
+  assert.match(batch, /refreshProfileBatch\(\[\.\.\.recoveryActivityIds\]/);
   assert.match(batch, /commitActivityProfileRefresh\(id,/);
-  assert.match(batch, /profileInputsMatch\(target, settings\.resolveActivityProfile/);
+  assert.match(batch, /profileInputsMatch\(refreshed\.summary\.profileSnapshot, settings\.resolveActivityProfile/);
   assert.doesNotMatch(batch, /setCurrentActivityId\(|loadFromHistory\(|saveActivityData\(/);
 });
 

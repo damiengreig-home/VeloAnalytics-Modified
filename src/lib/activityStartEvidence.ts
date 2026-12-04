@@ -51,8 +51,15 @@ function explicitInstant(value: unknown, basis: StartBasis): ActivityStartEviden
 
 /** Prefer the actual native session start, then the first source record. */
 export function fitActivityStart(sessionStart: unknown, firstRecord: unknown): ActivityStartEvidence {
-  const session = explicitInstant(sessionStart, 'fit_session');
-  return session.basis !== 'unknown' ? session : explicitInstant(firstRecord, 'fit_first_record');
+  const native = (value: unknown, basis: StartBasis): ActivityStartEvidence => {
+    // Only named native FIT date_time fields may use FIT epoch seconds.
+    if (typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 0xffffffff) {
+      return explicitInstant(new Date((value + 631065600) * 1000), basis);
+    }
+    return explicitInstant(value, basis);
+  };
+  const session = native(sessionStart, 'fit_session');
+  return session.basis !== 'unknown' ? session : native(firstRecord, 'fit_first_record');
 }
 
 /** Only FitCSVTool's explicitly identified timestamp field has FIT-epoch semantics. */

@@ -16,6 +16,7 @@ import {
   reconstructStoredFile,
 } from '../services/storage';
 import { refreshProfileMetrics, refreshProfileBatch } from '../services/profileRecalculation';
+import { recoverOriginalFit } from '../services/sourceRecovery';
 import type { ProfileRefreshProgress } from '../services/profileRecalculation';
 import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculationProfile';
 import { PROFILE_DEFAULTS } from './useSharedSettings';
@@ -130,6 +131,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   const staleProfileActivityIds = useMemo(() => new Set(history.filter(h =>
     h.profileInputIdentity !== profileSemanticKey(settings.resolveActivityProfile(h.profileStartEvidence))
   ).map(h => h.id)), [history, settings.athleteProfile, settings.resolveActivityProfile]);
+  const recoveryActivityIds = useMemo(() => new Set(history.filter(h => staleProfileActivityIds.has(h.id) || ((h.sportCategory ?? 'cycling') === 'cycling' && !settings.resolveActivityProfile(h.profileStartEvidence).date.date)).map(h => h.id)), [history, staleProfileActivityIds, settings.athleteProfile, settings.resolveActivityProfile]);
   const scopedLoadHistory = useMemo(() => history.filter(isActivityInLoadScope), [history, isActivityInLoadScope]);
   // Do not present a partial stress history as complete.
   const loadAnalyticsBlocked = scopedLoadHistory.some(h => staleProfileActivityIds.has(h.id));
@@ -826,11 +828,11 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   }, [history, settings, workers]);
 
   const recalculateAffectedActivities = useCallback(async () => {
-    if (profileBatchRunning.current || staleProfileActivityIds.size === 0) return;
+    if (profileBatchRunning.current || recoveryActivityIds.size === 0) return;
     profileBatchRunning.current = true;
     setIsRecalculatingProfiles(true);
     try {
-      await refreshProfileBatch([...staleProfileActivityIds], async id => {
+      await refreshProfileBatch([...recoveryActivityIds], async id => {
         const activity = history.find(h => h.id === id);
         const stored = await getActivityData(id);
         if (!activity || !stored?.fullSummary || !Array.isArray(stored.fullData)) {
@@ -844,13 +846,35 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         };
         const target = settings.resolveActivityProfile(previous.profileStartEvidence);
         let calculated = previous;
-        if (!profileInputsMatch(previous.profileSnapshot, target)) {
-          const result = await refreshProfileMetrics(previous, stored.fullData, target, PROFILE_DEFAULTS, workers.batchCalculateWPrimeBalance);
+        if (!profileInputsMatch(previous.profileSnapshot, target) || !target.date.date) {
+          let result = target.date.date
+            ? await refreshProfileMetrics(previous, stored.fullData, target, PROFILE_DEFAULTS, workers.batchCalculateWPrimeBalance)
+            : { status: 'blocked' as const, reason: 'Activity local date unresolved.' };
+          if (result.status === 'blocked') {
+            const original = await reconstructStoredFile(stored, activity.originalFileName);
+            if (!original) return result.reason + ' Stored original unavailable; existing activity retained.';
+            const bike = settings.equipment.find((item: { id: string }) => item.id === activity.bikeId);
+            // Do not silently use the currently selected bike for legacy virtual power.
+            if (settings.enableVirtualPower && !bike) return 'Original-source recovery needs the assigned equipment for virtual power.';
+            result = await recoverOriginalFit(original, { ...previous, name: activity.name }, {
+              resolveSettings: settings.resolveActivitySettings,
+              processing: {
+                bikeWeight: bike?.bikeWeight ?? settings.bikeWeight,
+                ridingPosition: bike?.ridingPosition ?? settings.ridingPosition,
+                surfaceType: bike?.surfaceType ?? settings.surfaceType,
+                enableVirtualPower: settings.enableVirtualPower,
+                workerCalculatePowerCurve: workers.batchCalculatePowerCurve,
+                workerEstimateCPWPrime: workers.batchEstimateCPWPrime,
+                workerCalculateWPrimeBalance: workers.batchCalculateWPrimeBalance,
+              },
+            });
+          }
           if (result.status === 'blocked') return result.reason;
+          const refreshed = result;
           const committed = await commitActivityProfileRefresh(id, {
             fullSummary: stored.fullSummary, fullData: stored.fullData,
-          }, { fullSummary: result.summary, fullData: result.data }, () =>
-            profileInputsMatch(target, settings.resolveActivityProfile(previous.profileStartEvidence)));
+          }, { fullSummary: refreshed.summary, fullData: refreshed.data }, () =>
+            profileInputsMatch(refreshed.summary.profileSnapshot, settings.resolveActivityProfile(refreshed.summary.profileStartEvidence)));
           if (!committed) return 'Activity or profile changed during refresh; retry recalculation.';
           calculated = result.summary;
         }
@@ -860,10 +884,18 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         const identity = profileSemanticKey(calculated.profileSnapshot);
         setHistory(prev => prev.map(h => h.id === id ? {
           ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
+          date: calculated.profileSnapshot?.date.date ?? h.date,
+          startTime: calculated.startTime.toISOString(),
           cp: calculated.profileSnapshot?.inputs.cp.value ?? undefined,
           bikeScore: calculated.bikeScore ?? 0, relativeIntensity: calculated.relativeIntensity,
           stressSource: calculated.stressSource, xPower: calculated.xPower,
-          maxHeartRate: calculated.maxHeartRate, fullSummary: { ...calculated, name: h.name },
+          duration: calculated.duration, distance: calculated.distance, work: calculated.work,
+          avgPower: calculated.avgPower, maxPower: calculated.maxPower, powerCurve: calculated.powerCurve,
+          avgHeartRate: calculated.avgHeartRate, maxHeartRate: calculated.maxHeartRate,
+          avgCadence: calculated.avgCadence, maxCadence: calculated.maxCadence,
+          avgSpeed: calculated.avgSpeed, avgPaceSecPerKm: calculated.avgPaceSecPerKm,
+          totalAscent: calculated.totalAscent, aerobicDecoupling: calculated.aerobicDecoupling,
+          fullSummary: { ...calculated, name: h.name },
         } : h));
         return null;
       }, setProfileBatchProgress);
@@ -871,7 +903,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       profileBatchRunning.current = false;
       setIsRecalculatingProfiles(false);
     }
-  }, [history, staleProfileActivityIds, settings, workers]);
+  }, [history, recoveryActivityIds, settings, workers]);
 
   const removeFromHistory = useCallback(async (id: string) => {
     setHistory(prev => prev.filter(h => h.id !== id));
@@ -1049,7 +1081,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     addManualActivity,
     flushHistoryBuffer,
     loadFromHistory, cancelPendingLoad,
-    recalculateAffectedActivities, profileBatchProgress, isRecalculatingProfiles,
+    recalculateAffectedActivities, recoveryActivityIds, profileBatchProgress, isRecalculatingProfiles,
     removeFromHistory,
     removeMultipleFromHistory,
     updateActivityName,
