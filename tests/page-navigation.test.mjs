@@ -101,7 +101,7 @@ test('Manual W prime configuration uses joules consistently in the canonical edi
 });
 
 
-test('Athlete parameters and Settings zones use accessible tables with scoped edit actions', () => {
+test('Athlete parameters and Settings zones use accessible tables with group-level zone editing', () => {
   const editor = read('src/components/pages/AthleteProfileEditor.tsx');
   const athlete = read('src/components/pages/AthletePage.tsx');
   const parameterTable = editor.match(/<table aria-label="Effective parameters"[\s\S]*?<\/table>/)?.[0];
@@ -113,13 +113,17 @@ test('Athlete parameters and Settings zones use accessible tables with scoped ed
   assert.deepEqual(headers(parameterTable), ['Parameter', 'Value', 'Version']);
   assert.deepEqual(headers(zoneTable), ['Zone number', 'Zone title', 'Zone percent range']);
   assert.match(parameterTable, /begin\(kind, record\)/);
-  assert.match(zoneTable, /editZone\(group\.kind, index\)/);
-  assert.match(zones, /setExpanded\(previous => \(\{ \.\.\.previous, \[kind\]: index \}\)\)/);
+  assert.doesNotMatch(zoneTable, /<button\b|aria-label="Actions"/);
+  assert.doesNotMatch(zones, /function editZone\(/);
+  assert.match(zones, /setExpanded\(previous => \(\{ \.\.\.previous, \[kind\]: previous\[kind\] === undefined \? 0 : undefined \}\)\)/);
+  assert.match(zones, /onClick=\{\(\) => toggleEditor\(group\.kind\)\}/);
+  assert.match(zones, /className="[^"]*text-orange-500[^"]*">\s*Edit \{group\.label\}s/);
+  assert.match(zoneTable, /table-fixed/);
+  assert.deepEqual([...zoneTable.matchAll(/<col className="w-\[(\d+)%\]" \/>/g)].map(m => Number(m[1])), [22,48,30]);
   assert.match(zones, /aria-label="Training Zone Configuration"/);
   assert.match(zones, /label: 'Power Zone'/);
   assert.match(zones, /label: 'Heart Rate Zone'/);
   assert.doesNotMatch(athlete, /TrainingZoneEditor|Training Zone Configuration/);
-  assert.match(zoneTable, /aria-label="Actions"/);
   assert.doesNotMatch(parameterTable, /input\.provenance/);
   assert.match(zones, /<TrainingZoneEditor\b/);
   assert.doesNotMatch(editor, /thresholdRunPaceSecPerKm|criticalSwimSpeedSecPer100m/);
@@ -299,4 +303,12 @@ test('Activity History recalculation uses the guarded cache refresh without chan
   assert.match(batch, /commitActivityProfileRefresh\(id,/);
   assert.match(batch, /profileInputsMatch\(target, settings\.resolveActivityProfile/);
   assert.doesNotMatch(batch, /setCurrentActivityId\(|loadFromHistory\(|saveActivityData\(/);
+});
+
+test('Athlete summary precedes effective configuration and parameter history', () => {
+  const page = read('src/components/pages/AthletePage.tsx');
+  const summary = page.indexOf('>Athlete summary</h3>');
+  const configuration = page.indexOf('<SettingPanel title="Athlete configuration"');
+  const history = page.indexOf('<SettingPanel title="Parameter History"');
+  assert.ok(summary >= 0 && configuration > summary && history > configuration);
 });

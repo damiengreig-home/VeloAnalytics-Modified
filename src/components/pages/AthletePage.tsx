@@ -54,12 +54,6 @@ export function AthletePage(p: AthletePageProps) {
   }
   return (
     <div className="space-y-6">
-      <SettingPanel title="Athlete configuration" icon={UserRound} panel={p.physiology}>
-        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
-      </SettingPanel>
-      <SettingPanel title="Parameter History" icon={History} panel={p.configurationHistory}>
-        <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} onSaveProfile={p.onSaveProfile} />
-      </SettingPanel>
       <section className="bg-app-card border border-app-border rounded-3xl p-6">
         <h3 className="font-bold">Athlete summary</h3>
         <p className="text-sm text-app-muted mt-2">{p.activityCount === 0 ? 'No activities recorded.' : p.activityCount + ' activities in the local catalogue.'}</p>
@@ -70,6 +64,12 @@ export function AthletePage(p: AthletePageProps) {
         </dl>
         <p className="text-xs text-app-muted mt-3">Catalogue totals of available recorded values, not a fitness assessment.</p>
       </section>
+      <SettingPanel title="Athlete configuration" icon={UserRound} panel={p.physiology}>
+        <AthleteProfileEditor profile={p.profile} defaults={p.defaults} referenceDate={p.referenceDate} onSave={p.onSaveProfile} historyEditRequest={historyEditRequest} onHistoryEditConsumed={consumeHistoryEdit} />
+      </SettingPanel>
+      <SettingPanel title="Parameter History" icon={History} panel={p.configurationHistory}>
+        <AthleteConfigurationHistory profile={p.profile} defaults={p.defaults} onEditRecord={editHistoryRecord} onSaveProfile={p.onSaveProfile} />
+      </SettingPanel>
     </div>
   );
 }

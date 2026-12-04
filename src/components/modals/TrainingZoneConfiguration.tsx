@@ -15,9 +15,6 @@ interface TrainingZoneConfigurationProps {
 /** Settings owns the global zone policy; physiological history remains on Athlete. */
 export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
   const [expanded, setExpanded] = useState<Partial<Record<GlobalZoneKind, number>>>({});
-  function editZone(kind: GlobalZoneKind, index: number) {
-    setExpanded(previous => ({ ...previous, [kind]: index }));
-  }
   function toggleEditor(kind: GlobalZoneKind) {
     setExpanded(previous => ({ ...previous, [kind]: previous[kind] === undefined ? 0 : undefined }));
   }
@@ -32,13 +29,17 @@ export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
           <div key={group.kind}>
             <h4 className="font-bold mb-2">{group.label} <span className="text-xs font-normal text-app-muted">({group.unit})</span></h4>
             <div className="overflow-x-auto rounded-xl border border-app-border">
-              <table aria-label={group.label} className="w-full text-left text-sm">
+              <table aria-label={group.label} className="w-full min-w-[400px] table-fixed text-left text-sm">
+                <colgroup>
+                  <col className="w-[22%]" />
+                  <col className="w-[48%]" />
+                  <col className="w-[30%]" />
+                </colgroup>
                 <thead className="bg-app-bg/50 text-xs text-app-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2">Zone number</th>
                     <th scope="col" className="px-3 py-2">Zone title</th>
                     <th scope="col" className="px-3 py-2">Zone percent range</th>
-                    <th scope="col" aria-label="Actions" className="px-3 py-2 text-right" />
                   </tr>
                 </thead>
                 <tbody>
@@ -46,13 +47,9 @@ export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
                     <tr key={group.kind + '-' + index} className="border-t border-app-border">
                       <td className="px-3 py-2 tabular-nums">{index + 1}</td>
                       <th scope="row" className="px-3 py-2 font-medium">
-                        <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} />{zone.name.replace(/^Z\d+\s+/i, '')}</span>
+                        <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: zone.color }} /><span className="min-w-0 break-words">{zone.name.replace(/^Z\d+\s+/i, '')}</span></span>
                       </th>
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{Number.isFinite(zone.percentMin) ? zone.percentMin + '%' : 'Invalid'} to {zone.percentMax >= 999 ? '∞' : Number.isFinite(zone.percentMax) ? zone.percentMax + '%' : 'Invalid'}</td>
-                      <td className="px-3 py-2 text-right">
-                        <button type="button" aria-label={'Edit ' + group.label + ' ' + (index + 1)} onClick={() => editZone(group.kind, index)}
-                          className="text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2">Edit</button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -60,8 +57,8 @@ export function TrainingZoneConfiguration(p: TrainingZoneConfigurationProps) {
             </div>
             <button type="button" aria-expanded={expanded[group.kind] !== undefined}
               aria-controls={group.kind + '-editor'} onClick={() => toggleEditor(group.kind)}
-              className="mt-3 w-full text-left rounded-lg border border-app-border px-3 py-2 font-bold text-sm">
-              Edit {group.label} {expanded[group.kind] === undefined ? '▾' : '▴'}
+              className="mt-3 w-full text-left rounded-lg border border-app-border px-3 py-2 font-bold text-sm text-orange-500 focus-visible:outline focus-visible:outline-2">
+              Edit {group.label}s {expanded[group.kind] === undefined ? '▾' : '▴'}
             </button>
             {expanded[group.kind] !== undefined && <div id={group.kind + '-editor'}>
               <TrainingZoneEditor kind={group.kind} index={expanded[group.kind]!} zones={group.zones}

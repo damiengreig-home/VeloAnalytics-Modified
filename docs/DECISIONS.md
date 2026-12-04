@@ -38,5 +38,6 @@
 | 2026-12-04 | VA-ATH-004: relocate Training Zone Configuration and Equipment exclusively to Settings Zones/Equipment; Athlete retains physiological configuration, history and summary | Owner requested UI relocation; existing zone-specific validation/save and equipment persistence retained, activity equipment assignment unchanged | Authorised |
 | 2026-12-04 | VA-ATH-004: single Save Settings for independent zone drafts; Recalculate affected cached activities | Owner V74 failure and explicit refinements; preserve provenance and guarded commits | Authorised |
 | 2026-12-04 | Allocate VA-UI-024 for Athlete Performance shared date range and Activity catalogue pane | Owner requested new package definition only; separate feature branch after assignment | Proposed |
+| 2026-12-04 | VA-ATH-004: remove row-level zone Edit controls, align three table columns, use orange group editor labels and order Athlete Summary before configuration and history | Owner confirmed V74a–g and V78–81; presentation-only refinement | Authorised |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.

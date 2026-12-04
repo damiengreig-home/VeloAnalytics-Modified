@@ -41,3 +41,7 @@ V65–V70 owner-confirmed. Owner requested zones and equipment configuration exc
 ### V74 remediation and follow-on package checkpoint (2026-12-04 AWST)
 
 V71–V73 and V75–V77 confirmed; V74 failed. Implemented two independent staged zone editors, single canonical Settings save and warning-level Recalculate for affected cache entries with blocked-reason reporting. No original reimport, selection mutation or change to unrelated live-saving preferences. Full 134-case expected regression, lint/build and targeted owner qualification pending. VA-UI-024 Proposed in roadmap and work packages for Athlete Performance rename, shared date selector and left Activity History pane; definition only, no follow-on implementation. PR remains draft pending qualification and review.
+
+### Presentation refinement checkpoint (2026-12-04 AWST)
+
+V74a–g and V78–81 owner-confirmed for `b9693755e6e6dbfb0aff197390601981ddaa2619`; screenshot shows 8/8 processed, 8 qualified, 0 blocked. Removed redundant zone row Edit actions, aligned three table columns, orange plural group toggles; moved Athlete Summary above configuration and history. Presentation only, zone draft and bulk refresh logic unchanged. Expected regression inventory 135; complete technical receipt and focused final browser checks pending. VA-UI-024 remains Proposed; final review and independent review disposition outstanding. PR remains draft.
