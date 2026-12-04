@@ -31,6 +31,9 @@ import { usePageNavigation } from './hooks/usePageNavigation';
 import type { AppPage } from './lib/navigation';
 import type { SportCategory } from './types';
 import { ActivityPage } from './components/pages/ActivityPage';
+import { HistorySidebar } from './components/layout/HistorySidebar';
+import type { CatalogueFilter } from './lib/catalogueFilter';
+import { ChevronsRight, ChevronsLeft } from 'lucide-react';
 import { ActivityHistoryPage } from './components/pages/ActivityHistoryPage';
 import { AthletePage } from './components/pages/AthletePage';
 import { useDataSmoothing } from './hooks/useDataSmoothing';
@@ -157,7 +160,7 @@ export default function App() {
   const { page } = navigation;
   const [historySearch, setHistorySearch] = useState('');
   const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
-  const [historySport, setHistorySport] = useState<'all' | SportCategory>('all');
+  const [historySport, setHistorySport] = useState<CatalogueFilter>('all');
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [isLoadingActivity, setIsLoadingActivity] = useState(false);
   const [pendingScroll, setPendingScroll] = useState<'overview' | 'curve' | 'pmc' | null>(null);
@@ -462,7 +465,7 @@ export default function App() {
 
   const handleActivityHistoryClick = () => {
     dashboardState.setIsHistoryExpanded(true);
-    navigate('activity-history');
+    navigate('activity');
   };
 
   const handleLoadFromHistory = useCallback(async (id: string): Promise<boolean> => {
@@ -942,7 +945,9 @@ export default function App() {
   const panels: PanelControl[] = page === 'athlete' ? [
     [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
     [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded],
-  ] : page === 'activity' ? (summary && activityProfileCurrent ? [
+  ] : page === 'activity' ? [
+    [dashboardState.isHistoryExpanded, dashboardState.setIsHistoryExpanded],
+    ...(summary && activityProfileCurrent ? [
     [isOverviewExpanded, setIsOverviewExpanded],
     ...(summary.sportCategory === 'strength' ? [[isStrengthExpanded, setIsStrengthExpanded] as PanelControl] : []),
     ...(summary.sportCategory === 'swimming' && summary.swimSummary ? [[isSwimExpanded, setIsSwimExpanded] as PanelControl] : []),
@@ -953,8 +958,8 @@ export default function App() {
     ...(showPower ? [[isWPrimeExpanded, setIsWPrimeExpanded] as PanelControl, [isPowerCurveExpanded, setIsPowerCurveExpanded] as PanelControl] : []),
     [isZonesExpanded, setIsZonesExpanded],
     ...(showLaps ? [[isLapsExpanded, setIsLapsExpanded] as PanelControl] : []),
-  ] : []) : [
-    [dashboardState.isHistoryExpanded, dashboardState.setIsHistoryExpanded],
+  ] : []) as PanelControl[],
+  ] : [
     ...(hasHistoryCurves ? [[isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] as PanelControl] : []),
     ...(history.length ? [[isPmcExpanded, setIsPmcExpanded] as PanelControl, [isTrainingLoadExpanded, setIsTrainingLoadExpanded] as PanelControl, [isVolumeTrendsExpanded, setIsVolumeTrendsExpanded] as PanelControl] : []),
   ];
@@ -1014,7 +1019,7 @@ export default function App() {
         isGarminSyncing={isGarminSyncing}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className={cn("mx-auto px-4 sm:px-6 py-8", page === 'athlete' ? 'max-w-7xl' : 'max-w-[1800px]')}>
         <UploadView 
           showUploadView={showUploadView}
           setShowUploadView={setShowUploadView}
@@ -1049,7 +1054,7 @@ export default function App() {
         />
 
         <h2 ref={pageHeadingRef} tabIndex={-1} className="text-xl sm:text-2xl font-bold tracking-tight mb-6 outline-none">
-          {page === 'athlete' ? 'Athlete' : page === 'activity' ? 'Activity' : 'Activity History'}
+          {page === 'athlete' ? 'Athlete' : page === 'activity' ? 'Activity' : 'Performance'}
         </h2>
         {selectionError && <p role="alert" className="mb-4 text-sm text-red-500">{selectionError}</p>}
         {isLoadingActivity && <p role="status" className="mb-4 text-sm text-app-muted">Loading activity…</p>}
@@ -1064,7 +1069,13 @@ export default function App() {
           />
         )}
         {page === 'activity' && (
-          summary && activityProfileCurrent ? (
+          <div className={cn("grid items-start gap-4", dashboardState.isHistoryExpanded ? "grid-cols-[minmax(320px,25%)_minmax(0,1fr)]" : "grid-cols-[48px_minmax(0,1fr)]")}>
+            <aside aria-label="Activity catalogue" className="sticky top-36 min-w-0 space-y-2">
+              <button type="button" aria-label={dashboardState.isHistoryExpanded ? 'Collapse Activity Catalogue' : 'Expand Activity Catalogue'} aria-expanded={dashboardState.isHistoryExpanded} onClick={() => dashboardState.setIsHistoryExpanded(!dashboardState.isHistoryExpanded)} className="w-12 h-10 rounded-xl border border-app-border text-orange-500 flex items-center justify-center focus-visible:outline focus-visible:outline-orange-500">{dashboardState.isHistoryExpanded ? <ChevronsLeft className="w-5 h-5" /> : <ChevronsRight className="w-5 h-5" />}</button>
+              {dashboardState.isHistoryExpanded && <HistorySidebar {...{ staleProfileActivityIds, isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }} />}
+            </aside>
+            <div className="min-w-0 space-y-4">
+          {summary && activityProfileCurrent ? (
             <>
             <div role="status" className="mb-4 text-sm text-app-muted">
               Applied athlete profile: {summary.profileSnapshot?.date.date ?? 'Unknown activity date; undated fallbacks only'}.
@@ -1095,20 +1106,22 @@ export default function App() {
                 {currentActivityId && <button type="button" disabled={isLoadingActivity} className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => void handleLoadFromHistory(currentActivityId)}>Refresh calculations</button>}
                 {originalFile && <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => void exportOriginal()}>Export original</button>}
                 <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={() => selectPage('athlete')}>Athlete profile</button>
-                <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={handleActivityHistoryClick}>Activity History</button>
+                <button type="button" className="rounded-full border border-app-border px-4 py-2 font-bold" onClick={handleActivityHistoryClick}>Activity Catalogue</button>
               </div>
             </div>
           ) : (
             <div className="bg-app-card border border-app-border rounded-3xl p-6 sm:p-8">
               <h3 className="font-bold">No activity selected</h3>
-              <p className="text-sm text-app-muted mt-2">Select a recorded activity from Activity History, or import or log an activity.</p>
+              <p className="text-sm text-app-muted mt-2">Select a recorded activity from the Activity Catalogue, or import or log an activity.</p>
               <div className="flex flex-wrap gap-3 mt-4">
-                <button type="button" className="rounded-full bg-orange-500 text-black px-4 py-2.5 font-bold" onClick={handleActivityHistoryClick}>Activity History</button>
+                <button type="button" className="rounded-full bg-orange-500 text-black px-4 py-2.5 font-bold" onClick={handleActivityHistoryClick}>Activity Catalogue</button>
                 <button type="button" className="rounded-full border border-app-border px-4 py-2.5 font-bold" onClick={() => setShowUploadView(true)}>Upload</button>
                 <button type="button" className="rounded-full border border-app-border px-4 py-2.5 font-bold" onClick={() => setShowQuickLogModal(true)}>Quick Log</button>
               </div>
             </div>
-          )
+          )}
+            </div>
+          </div>
         )}
         {page === 'activity-history' && (
           <ActivityHistoryPage
@@ -1118,7 +1131,7 @@ export default function App() {
               pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC, pmcData, pmcFocus, setPmcFocus, pmcDateRange, setPmcDateRange, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
               volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: volumeTrendsData, pmcSportFilter, setPmcSportFilter, availableSports: availablePmcSports }}
-              catalogue={{ staleProfileActivityIds, isHistoryExpanded: dashboardState.isHistoryExpanded, setIsHistoryExpanded: dashboardState.setIsHistoryExpanded, selectedHistoryIds, setSelectedHistoryIds, history, sortedHistory, historySortOrder, setHistorySortOrder, handleCompare, loadFromHistory: handleLoadFromHistory, removeFromHistory, removeMultipleFromHistory, onOpenQuickLog: () => setShowQuickLogModal(true), weightUnit, currentActivityId, searchQuery: historySearch, setSearchQuery: setHistorySearch, sportFilter: historySport, setSportFilter: setHistorySport, isLoading: isLoadingActivity }}
+              history={history}
               curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve, rolling90DayBestCurve, getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
             hasPowerCurves={hasHistoryCurves}

@@ -6,9 +6,9 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work.
+Status: in-progress.
 
-VA-ATH-004 is implemented and validated for the authorised web scope. Formal owner package acceptance is separate and not asserted by this checkpoint. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 authorised, desktop design refined and implementation in progress. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -21,4 +21,4 @@ VA-ATH-004 is implemented and validated for the authorised web scope. Formal own
 
 ## Next authorised action
 
-Reconcile owner acceptance and actual integration state before any further implementation. VA-UI-024 (Athlete Performance navigation, shared date range and Activity catalogue pane) is recommended as the next separately assigned package; coordinate VA-ACT-006 and VA-HIS-010, with VA-CHT-005 chart composition remaining proposed. No new package implementation authorised here. Owner controls integration, release and new scope. Use one scoped feature branch, no worktrees, forced pushes or private-data commits. No session transfer without explicit request.
+Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Complete Activity tabs and chart focus, shared date and cycling qualification, full regression and owner-local browser evidence. Initial changes unqualified. No release or merge authority. Direct container Git failed DNS; Bun unavailable. Repository connector writes available.

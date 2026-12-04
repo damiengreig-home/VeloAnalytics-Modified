@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ProfileRefreshProgress } from '../../services/profileRecalculation';
-import { HistorySidebar } from '../layout/HistorySidebar';
+import type { HistoricalActivity } from '../../types';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
 import { PmcAnalysis } from '../analysis/PmcAnalysis';
 import { TrainingLoadAnalysis } from '../analysis/TrainingLoadAnalysis';
@@ -13,7 +13,7 @@ interface ActivityHistoryPageProps {
   isRecalculating: boolean;
   recalculationDisabled: boolean;
   loadAnalyticsBlocked: boolean;
-  catalogue: React.ComponentProps<typeof HistorySidebar>;
+  history: HistoricalActivity[];
   curve: React.ComponentProps<typeof PowerCurveAnalysis>;
   pmc: React.ComponentProps<typeof PmcAnalysis>;
   load: React.ComponentProps<typeof TrainingLoadAnalysis>;
@@ -25,7 +25,7 @@ interface ActivityHistoryPageProps {
 }
 
 export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
-  const hasHistory = p.catalogue.history.length > 0;
+  const hasHistory = p.history.length > 0;
   return (
     <div className="space-y-4 sm:space-y-8">
       {!hasHistory && (
@@ -46,12 +46,11 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           <p>{p.isRecalculating ? 'Recalculating' : 'Recalculation finished'}: {p.recalculationProgress.completed}/{p.recalculationProgress.total} processed; {p.recalculationProgress.refreshed} qualified; {p.recalculationProgress.blocked.length} blocked.</p>
           {p.recalculationProgress.blocked.length > 0 && <details>
             <summary className="cursor-pointer">Blocked activity reasons</summary>
-            <ul className="list-disc pl-5 mt-2">{p.recalculationProgress.blocked.map(item => <li key={item.id}>{p.catalogue.history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul>
+            <ul className="list-disc pl-5 mt-2">{p.recalculationProgress.blocked.map(item => <li key={item.id}>{p.history.find(h => h.id === item.id)?.name ?? item.id}: {item.reason}</li>)}</ul>
           </details>}
           <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Blocked activities remain excluded until qualified.</p>
         </div>}
       </section>}
-      <HistorySidebar {...p.catalogue} />
       <div ref={p.curveSectionRef} className="scroll-mt-36">
         {p.hasPowerCurves ? <PowerCurveAnalysis {...p.curve} /> : (
           <div className="bg-app-card border border-app-border rounded-3xl p-6">

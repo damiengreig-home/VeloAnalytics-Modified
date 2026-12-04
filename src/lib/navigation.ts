@@ -3,7 +3,7 @@ export type AppPage = 'athlete' | 'activity' | 'activity-history';
 export const PAGES: ReadonlyArray<{ id: AppPage; label: string }> = [
   { id: 'athlete', label: 'Athlete' },
   { id: 'activity', label: 'Activity' },
-  { id: 'activity-history', label: 'Activity History' },
+  { id: 'activity-history', label: 'Performance' },
 ];
 
 export function resolveNavigation(search: string): { page: AppPage; openPmc: boolean } {

@@ -43,3 +43,4 @@
 | 2026-12-04 | VA-ATH-004: revised runtime 7e17ad803ece071cf483ad43314131988f59cf72 passed 138 regression cases, lint, build and owner V86–V92 | Owner-local complete console receipt and browser confirmation; final review and package acceptance separate | Implemented |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
+| 2026-12-04 | VA-UI-024 D1 A, D2 A, D3 A, D4 C, D5 A, D6 A, D7 A; refined desktop concept: Performance, cycling-only analytics, All/Cycling/Indoor Cycling catalogue, five Activity tabs, map on Overview, chart expanded view; defer tablet/mobile | Owner explicitly approved and instructed implementation on new feature branch | Authorised |

@@ -16,8 +16,8 @@ Alternatives: minimal conditional rendering would retain App.tsx coupling; full 
 | --- | --- |
 | Athlete | Effective-dated physiological configuration, parameter history and activity summary |
 | Settings | Application configuration, global power/HR zone editor (cadence zones remain planned), equipment management and local timezone |
-| Activity | Overview; Metric Analysis; Cycling Dynamics Timeline; Cycling Dynamics; Map; Details; W' Balance; Power Curve; Training Zones; Lap Breakdown |
-| Activity History | Period-scoped Activity Overview, Power Curve, Training Zones, PMC, Training Load Summary, Volume Trends and selectable Activity History catalogue |
+| Activity | Approved desktop target: collapsible catalogue; Overview (map), Details (laps), Metric Analysis (retained curve and zones), Cycling Dynamics, W' Balance |
+| Performance | Approved desktop target: cycling-only shared period; existing Power Curve, PMC, Training Load Summary and Volume Trends grid with chart expansion |
 
 Shared shell owns navigation, upload/sync, theme and application settings; selected activity state is independent of history filters. Selection in catalogue opens Activity; preserve selection when returning to history. History works without selected activity; Athlete works with empty library. Keep collapsibility, capsules, responsive design, exports and existing colour tokens. Activity Details groups identity/source, equipment, timing, physiological parameters, performance and exports.
 
