@@ -6,9 +6,9 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: in-progress.
+Status: no-active-work.
 
-VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 authorised, desktop design refined and implementation in progress. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
+VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 implemented and owner-local qualified within the demonstrated desktop web scope; PR #7 awaits final owner review and integration. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
 ## Delivered capability and evidence
 
@@ -19,14 +19,11 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 authorised, deskt
 - Security baseline Node 24.23.0, Bun 1.4.5, Rust 1.100.1; frozen Bun lock with lifecycle scripts blocked. Prior dependency audit evidence retained under VA-SEC-023. D7 accepted inactive chrono 0.4.45 (RUSTSEC-2026-0543); reassess dependency/feature/target changes by 2027-03-02 or before release qualification. No new dependency changes or release authority.
 - Retained limits: mixed Tauri filesystem import warning and integrated accessibility/release checks VA-QA-014; source/date uncertainty and blocked legacy refresh; current-day reference not updated by background timer; exact duration/coverage semantics not introduced. PCO/rider position VA-DYN-007. Current AOS at `bb7555eacac3c81f35e04939fefd90c19c8b4193` applied by manual retrieval; verify current instructions on resumption.
 
+## VA-UI-024 completion evidence
+
+- Qualified runtime/test revision `7e8a669a0466958ed19374ad56f5a9c1a0671ecd`: owner-local 154/154 regression cases, TypeScript lint, production build, clean repository and preview PASS. F01–F05 confirmed; F06 qualified PASS. Recalculation 7/7 qualified, eight dated cycling activities, no unresolved or blocked records. Original FIT fallback execution trace and independent original-byte hash evidence not supplied; no broader recovery guarantee. See final receipt in WORK-PACKAGES.md.
+- Retained VA-QA-014 findings: existing Tauri filesystem import warning, Recharts nonpositive chart measurement warnings, form id/name and label accessibility issues. Honey DNS error appears extension-related. Agent self-review and owner-local evidence, no independent reviewer or native build. Actual workflow is manual main-only non-publishing native build, not PR CI. No release, merge or deployment action.
+
 ## Next authorised action
 
-Continue VA-UI-024 on feature/va-ui-024-athlete-performance-navigation. Candidate desktop UI and shared date/cycling scope committed; source review and governance reconciliation performed. Complete exact-head regression, TypeScript lint, build, browser qualification and any necessary corrections, particularly period boundaries, PMC predecessors, identity, empty and blocked states, catalogue scroll/collapse and chart focus. Candidate remains unqualified; keep PR draft. No release or merge authority. Direct container Git failed DNS; Bun unavailable. Repository connector writes available.
-
-Desktop feedback: user reports eight unresolved dates and seven legacy refresh blocks; deleted/reloaded locally. Do not request further deletion. Catalogue and Custom controls revised; date diagnostics added, source repair remains unresolved. Activity Details concepts require owner approval. Restore Velo Coach without Apple/Siri subject to provider/security review. Exact-head runtime validation pending.
-
-Latest UI candidate 62b82fd1e24d0054553a8a832190107925749c59 plus documentation reconciliation: one chart, distinct unit axes, CP labels and tests added. VA-UI-025 allocated as proposed separate restoration package; no provider or Apple/Siri enabled. Retain draft PR #7; do not treat unresolved-date diagnostics as repaired source evidence.
-
-D8–D10 confirmed. Details scorecard and original FIT recovery candidate committed; exact-head runtime and data preservation acceptance pending. VA-UI-025 authorised separately after VA-UI-024. No AI or Apple/Siri integration enabled. Keep PR #7 Draft.
-
-Current VA-UI-024 desktop refinements: Activity statistics and catalogue Refresh All (04def890489e9352af4554bc8aea6ef50f199e50), separate dose/RI and equal chart sizing (d0d0503f3203ef5324c1633311953c1d8e464776), guard and documentation refinement. Standalone W' Balance hidden; calculations and Metric Analysis series retained. Local timezone must be configured for source time; xPower not renamed NP. StdDev deferred recommendation. Owner-local exact-head regression/lint/build, UI acceptance and legacy recovery preservation still outstanding. Direct Git DNS failure reconfirmed and Bun absent. Do not move PR #7 out of Draft before qualification. VA-UI-025 remains separately authorised, not commenced.
+Owner final review/approval and integration of PR #7. Roadmap VA-UI-024 Implemented pending package acceptance; VA-UI-025 Velo Coach restoration separately authorised after integration, with Apple/Siri excluded. No further active implementation in this child session; master coordinates subsequent session. No merge or release authority delegated. Recheck exact PR head and repository state before owner integration.
