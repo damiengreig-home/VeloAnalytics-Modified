@@ -1,5 +1,4 @@
 # Decision register
-
 | Date | Decision | Authority | Status |
 | --- | --- | --- | --- |
 | 2026-12-02 | Rename fork VeloAnalytics-Modified; prepare documentation-only PR | Owner request and confirmed rename | Recorded |
@@ -30,8 +29,8 @@
 | 2026-12-03 | VA-ATH-004: deletion resequences retained business versions; zone history versioning keyed by type and zone number rather than complete set; lower boundary owned by zone, preceding upper derived; independent history uses profile schema 2 | Owner supersedes prior deletion/version policy; shared-boundary ownership and fail-closed schema migration implementation judgement | Authorised |
 | 2026-12-03 | VA-ATH-004: new zone configuration edits version all changed complete ranges, including adjoining upper thresholds; historical correction/deletion remains independent. Upgrade earlier lower-only histories at attributable dates | Owner V34 rejection; supersedes lower-bound-only allocation decision | Authorised |
 | 2026-12-03 | VA-ATH-004: zone version has one effective range for its interval; historical correction preserves business version and reconciles compatible shared boundaries/uniquely linked dates; reject mutations requiring inconsistent intervals | Owner defect report; fail-closed reconciliation implementation judgement | Implemented, pending acceptance |
-
 | 2026-12-03 | VA-ATH-004: retire dated power/HR zone history and mutation; retain global editable percentages with final unbounded range and historical physiological thresholds. Migrate effective policy once into schema 3 and retain inactive legacy zone evidence | Owner approval supersedes prior zone-specific temporal and correction requirements; migration date and archival representation are implementation judgement | Authorised |
 | 2026-12-04 | VA-ATH-004: remove inspection-date and fallback activity timezone controls from Athlete Configuration; current parameters use today's device-local date. Retain dated version editing and historical activity attribution, including previously stored fallback timezone | Owner supersedes presentational inspection/UTC reference policy; preservation of existing activity timezone evidence is implementation judgement | Authorised |
+| 2026-12-04 | VA-ATH-004: final revised web candidate 97e53d08afa2d2853f1fe7fef79fed34ebd6eb93 passed 123 regression tests, lint, build and V56–V60 | Owner-local console receipt and explicit browser confirmations; package-level acceptance and final review separate | Implemented |
 
 Approval of documentation does not authorise application implementation, binary distribution, scientific model acceptance or protected integration.
