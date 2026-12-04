@@ -1082,7 +1082,8 @@ export default function App() {
               Reference CP: {activitySettings.cp} W ({summary.profileSnapshot?.inputs.cp.provenance}).
               {loadAnalyticsBlocked && ' Historical load analytics are withheld until affected activities are refreshed.'}
             </div>
-            <ActivityPage overviewRef={overviewRef}
+            <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef}
+              onDelete={currentActivityId && !isLoadingActivity ? () => { if (window.confirm('Delete this recorded activity?')) { const id = currentActivityId; void removeFromHistory(id); setCurrentActivityId(null); setSummary(null); setData([]); setOriginalFile(null); setEstimatedCp(null); setCpWPrime(null); setActivePoint(null); setIsPointLocked(false); } } : undefined}
               showMetrics={showMetrics} showDynamics={showDynamics} showMap={showMap} showPower={showPower} showLaps={showLaps}
               overview={{ summary, data, currentPMC, history, userWeight: activitySettings.userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}

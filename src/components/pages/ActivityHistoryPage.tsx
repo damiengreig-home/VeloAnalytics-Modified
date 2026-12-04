@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import type { ProfileRefreshProgress } from '../../services/profileRecalculation';
 import type { HistoricalActivity } from '../../types';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
@@ -26,6 +27,9 @@ interface ActivityHistoryPageProps {
 
 export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
   const hasHistory = p.history.length > 0;
+  const [focused, setFocused] = useState<string | null>(null);
+  useEffect(() => { if (!hasHistory || (focused === 'load' && p.loadAnalyticsBlocked)) setFocused(null); }, [hasHistory, focused, p.loadAnalyticsBlocked]);
+  const focusButton = (id: string, label: string, expand: () => void) => <button type="button" aria-label={(focused === id ? 'Restore ' : 'Expand ') + label} aria-pressed={focused === id} onClick={() => { if (focused !== id) expand(); setFocused(previous => previous === id ? null : id); }} className="ml-auto flex items-center gap-2 text-xs text-orange-500 border border-app-border rounded-full px-3 py-1.5 focus-visible:outline focus-visible:outline-orange-500">{focused === id ? <><Minimize2 className="w-4 h-4" /> Restore grid</> : <><Maximize2 className="w-4 h-4" /> Expand</>}</button>;
   return (
     <div className="space-y-4 sm:space-y-8">
       {!hasHistory && (
@@ -51,7 +55,9 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Blocked activities remain excluded until qualified.</p>
         </div>}
       </section>}
-      <div ref={p.curveSectionRef} className="scroll-mt-36">
+      <div className={focused ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-4"}>
+      <div ref={p.curveSectionRef} className="scroll-mt-36 min-w-0 space-y-2" hidden={focused !== null && focused !== 'curve'}>
+        {focusButton('curve', 'Power Curve', () => p.curve.setIsPowerCurveExpanded(true))}
         {p.hasPowerCurves ? <PowerCurveAnalysis {...p.curve} /> : (
           <div className="bg-app-card border border-app-border rounded-3xl p-6">
             <h3 className="font-bold">Historical Power Curve</h3>
@@ -62,7 +68,8 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           <p role="status" className="text-sm text-app-muted mt-2">Some selected activities have no available power curve; only available curves can be displayed.</p>
         )}
       </div>
-      <div ref={p.pmcSectionRef} className="scroll-mt-36">
+      <div ref={p.pmcSectionRef} className="scroll-mt-36 min-w-0 space-y-2" hidden={focused !== null && focused !== 'pmc'}>
+        {focusButton('pmc', 'PMC Analysis', () => p.pmc.setIsPmcExpanded(true))}
         {p.loadAnalyticsBlocked ? (
           <div className="bg-app-card border border-app-border rounded-3xl p-6"><h3 className="font-bold">PMC and training load withheld</h3><p className="mt-2 text-sm text-app-muted">The selected sport scope contains activities with unqualified profile-dependent results. Refresh those activities or select an unaffected scope using the volume controls below.</p></div>
         ) : hasHistory ? <PmcAnalysis {...p.pmc} /> : (
@@ -72,8 +79,9 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           </div>
         )}
       </div>
-      {hasHistory && !p.loadAnalyticsBlocked && <TrainingLoadAnalysis {...p.load} />}
-      {hasHistory && <VolumeTrendsAnalysis {...p.volume} />}
+      {hasHistory && !p.loadAnalyticsBlocked && <div className="min-w-0 space-y-2" hidden={focused !== null && focused !== 'load'}>{focusButton('load', 'Training Load Summary', () => p.load.setIsTrainingLoadExpanded(true))}<TrainingLoadAnalysis {...p.load} /></div>}
+      {hasHistory && <div className="min-w-0 space-y-2" hidden={focused !== null && focused !== 'volume'}>{focusButton('volume', 'Volume Trends', () => p.volume.setIsExpanded(true))}<VolumeTrendsAnalysis {...p.volume} /></div>}
+      </div>
       <p className="text-sm text-app-muted">Period-scoped activity overview and historical training-zone aggregation are not yet implemented.</p>
     </div>
   );

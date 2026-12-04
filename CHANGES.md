@@ -123,3 +123,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 ### VA-UI-024 (in progress)
 
 - Retain legacy route and introduce Performance label; relocate activity catalogue and provide cycling subtype filters. Remaining UI and shared-period analytics pending; no qualification claimed.
+- Group retained activity panels into the approved five tabs, put map on Overview, compact existing metric cards, expose edit and confirmed delete actions, and add Performance chart grid/expanded view. Runtime validation pending.
