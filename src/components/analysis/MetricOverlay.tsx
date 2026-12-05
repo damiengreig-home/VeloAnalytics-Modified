@@ -8,6 +8,7 @@ interface Config { label: string; color: string; unit: string }
 interface Props {
   metrics: string[]; config: Record<string, Config>; data: CyclingDataPoint[];
   activePoint: number | null;
+  averages?: Record<string, number | null>;
   onMouseMove: (e: any) => void; onMouseLeave: () => void; onClick: (e: any) => void;
   cp: number; estimatedCp: number | null; maxHR: number;
   powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
@@ -47,6 +48,10 @@ export function MetricOverlay(p: Props) {
             {zoneBands('heartRate', p.hrZoneDefinitions, p.maxHR)}
             {p.metrics.includes('power') && p.cp > 0 && <RefLine yAxisId={axis('power')} y={p.cp} stroke="var(--app-muted)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Reference CP: ' + Math.round(p.cp) + ' W', position: 'insideTopLeft', fill: 'var(--app-text)', fontSize: 10 }} />}
             {p.metrics.includes('power') && typeof p.estimatedCp === 'number' && p.estimatedCp > 0 && <RefLine yAxisId={axis('power')} y={p.estimatedCp} stroke="var(--app-muted)" strokeDasharray="2 4" ifOverflow="extendDomain" label={{ value: 'Activity Estimate: ' + Math.round(p.estimatedCp) + ' W', position: 'insideTopRight', fill: 'var(--app-text)', fontSize: 10 }} />}
+            {p.metrics.map(key => {
+              const value = p.averages?.[key];
+              return typeof value === 'number' && Number.isFinite(value) ? <RefLine key={'average-' + key} yAxisId={axis(key)} y={value} stroke={p.config[key].color} strokeDasharray="6 3" ifOverflow="extendDomain" label={{ value: 'Avg ' + p.config[key].label + ': ' + formatValue(key, value) + ' ' + p.config[key].unit, position: 'insideBottomRight', fill: p.config[key].color, fontSize: 10 }} /> : null;
+            })}
             {point && axes.length > 0 && <RefLine yAxisId={axes[0]} x={point.timestamp} stroke="var(--app-muted)" />}
             <Tooltip isAnimationActive={false} content={({active, payload}) => active && payload?.length ? <div className="bg-app-card border border-app-border rounded-xl p-3 text-xs space-y-1">{payload.map(entry => {
               const key = String(entry.dataKey);
