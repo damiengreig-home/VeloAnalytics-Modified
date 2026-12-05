@@ -81,7 +81,7 @@ export function ActivityPage(p: ActivityPageProps) {
         {p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />
       </section>}
-      {tab === 'Custom' && <CustomChart data={p.overview.data} metricsConfig={p.metrics.metricsConfig} />}
+      <CustomChart visible={tab === 'Custom'} data={p.metrics.rawData} metricsConfig={p.metrics.metricsConfig} sportCategory={p.metrics.sportCategory} />
       {tab === 'Cycling Dynamics' && <section className="space-y-4">
         {p.showDynamics ? <><CyclingDynamicsCharts {...p.dynamicsTimeline} /><CyclingDynamicsSection {...p.dynamics} /></> : <p className="text-sm text-app-muted">Cycling dynamics unavailable for this activity.</p>}
       </section>}

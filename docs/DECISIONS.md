@@ -61,3 +61,13 @@ Approval of documentation does not authorise application implementation, binary 
 | 2026-12-04 | VA-UI-025 accepted and integrated at 7893aecbacda88da695fdb62c43e41bee69bbb7f (PR #8); browser-only disposition retained | Owner confirmation and verified merge | Accepted |
 | 2026-12-04 | VA-SEC-026 bounded targeted native dependency remediation; no native execution or release | Owner instructed continuation of proposed assignment | Authorised |
 | 2026-12-04 | VA-SEC-026 D09–D12: adopt verified pin-project-lite 0.2.19 candidate, retain D7 chrono conditions, exclude unrelated updates, retain native execution restriction | Owner explicitly approved D09–D12; candidate archive and exact Git blob verified | Authorised |
+
+---
+
+## VA-CHT-005 decisions
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-04 | VA-SEC-026 accepted and integrated at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82 (PR #9); separate native execution/release gates retained | Owner acceptance and verified merge | Accepted |
+| 2026-12-05 | Preserve existing charts; add Custom Activity tab, Metric Analysis average visibility and Power Curve zone overlays; only one axis may have multiple fields | Owner requested scope and one-axis restriction, then instructed continuation | Authorised |
+| 2026-12-05 | D01–D07 revised candidate: four field picklists, compatible shared scales, explicit associations, line/scatter, session-local settings, activity-summary/raw-sample average references, activity CP or current reference CP for historical comparison, no broader chart refactor | Engineering recommendations presented before owner continuation; candidate subject to runtime qualification and owner review | Authorised implementation |

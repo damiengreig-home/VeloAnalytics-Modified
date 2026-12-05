@@ -13,7 +13,7 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-UI-003 | Three-page navigation and shared state | 002 | Accepted |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Accepted |
 | VA-UI-024 | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Accepted |
-| VA-CHT-005 | Reusable multi-metric multi-axis chart composition | 003 | Proposed |
+| VA-CHT-005 | Custom chart composition and analytical reference overlays | 003 | In progress |
 | VA-ACT-006 | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
 | VA-DYN-007 | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
 | VA-ANA-008 | Metric-duration engine and activity curve | 004, 006 | Proposed |
@@ -24,12 +24,12 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
 | VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Accepted |
-| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Implemented |
+| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Accepted |
 | VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–026 | Proposed |
 
 ---
 
-VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-026 is newly allocated for targeted native dependency maintenance. Owner-approved VA-UI-025 browser-only disposition does not permit native build or release before VA-SEC-026 acceptance. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
+VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-026 is newly allocated for targeted native dependency maintenance. VA-SEC-026 was owner accepted and integrated via PR #9 at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82; its remediation prerequisite is satisfied, but native execution and release remain separately authority-gated. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
 
 ## Future delivery
 
