@@ -5,6 +5,7 @@ import { ActivityOverview } from '../analysis/ActivityOverview';
 import { StrengthAnalysisSection } from '../analysis/StrengthAnalysisSection';
 import { SwimAnalysisSection } from '../analysis/SwimAnalysisSection';
 import { MetricAnalysis } from '../analysis/MetricAnalysis';
+import { CustomChart } from '../analysis/CustomChart';
 import { CyclingDynamicsCharts } from '../analysis/CyclingDynamicsCharts';
 import { CyclingDynamicsSection } from '../analysis/CyclingDynamicsSection';
 import { ActivityDetails } from '../analysis/ActivityDetails';
@@ -38,7 +39,7 @@ interface ActivityPageProps {
 }
 
 // Analytical inputs and callbacks originate in the persistent application shell.
-const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics'] as const;
+const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics', 'Custom'] as const;
 type ActivityTab = typeof activityTabs[number];
 
 export function ActivityPage(p: ActivityPageProps) {
@@ -80,6 +81,7 @@ export function ActivityPage(p: ActivityPageProps) {
         {p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />
       </section>}
+      <CustomChart visible={tab === 'Custom'} data={p.metrics.rawData} metricsConfig={p.metrics.metricsConfig} sportCategory={p.metrics.sportCategory} />
       {tab === 'Cycling Dynamics' && <section className="space-y-4">
         {p.showDynamics ? <><CyclingDynamicsCharts {...p.dynamicsTimeline} /><CyclingDynamicsSection {...p.dynamics} /></> : <p className="text-sm text-app-muted">Cycling dynamics unavailable for this activity.</p>}
       </section>}

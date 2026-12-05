@@ -6,7 +6,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work.
+Status: in-progress. Active package: VA-CHT-005, Custom chart composition and analytical reference overlays.
 
 VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 owner accepted and integrated via PR #8 at `7893aecbacda88da695fdb62c43e41bee69bbb7f` on 2026-12-04 AWST within bounded desktop web scope. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
@@ -33,7 +33,7 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 ## Security disposition
 
 - Fresh owner-local audit at b2597b32b366aea57d64585fcf646c78e37e92db: zero Bun advisories, zero Cargo vulnerabilities, existing inactive chrono warning and new yanked pin-project-lite 0.2.18 warning. Owner explicitly selected Option A. Browser-only scope accepted for security disposition; native build and release qualification blocked pending VA-SEC-026 acceptance. No suppression, dependency update or native execution.
-- VA-SEC-026 implemented and owner-local qualified within the native resolution and bounded web regression scope; owner approved D09–D12. VA-QA-014 depends on its acceptance. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
+- VA-SEC-026 owner accepted and integrated via PR #9 at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82; owner-local native resolution and bounded web qualification retained. VA-QA-014 remediation prerequisite satisfied; separate native execution and release gates remain. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
 
 ## VA-SEC-026 candidate evidence
 
@@ -42,4 +42,4 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 
 ## Next authorised action
 
-Remaining: no further implementation proposed in VA-SEC-026. Next authorised implementation action: None. Owner acceptance is separate from implementation; retain native build/release restriction until acceptance and separate authority. Master coordinates any further separately authorised work; VA-DYN-007 clipped angular labels and VA-QA-014 accessibility follow-ups retained.
+VA-CHT-005 initial candidate at 6a88cff35e6902b967a7e0d433e177c3a67710cc adds isolated Custom chart composition with one multi-field axis, average lines and power-zone overlays; subsequent scoped UI/docs refinement retains the tested logic blobs. Five focused synthetic tests executed with matching Git blobs on Node 22.16.0; full owner-environment validation, browser/rendering/export acceptance and final scope review outstanding. Remaining: exact candidate frozen install, full regression, lint/build, browser checks and evidence reconciliation. Next authorised action: qualify the candidate on the dedicated feature branch without native execution or unrelated changes. Preserve VA-DYN-007 clipped angular labels and VA-QA-014 accessibility/measurement follow-ups; owner alone integrates.

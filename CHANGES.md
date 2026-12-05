@@ -144,3 +144,8 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 ### VA-SEC-026 native dependency remediation
 
 - Replace the yanked native pin-project-lite 0.2.18 lock entry with owner-approved Cargo-generated 0.2.19. No other dependency, manifest, application code, licence, workflow or native permission changes. Owner-local candidate resolution and raw advisory evidence reviewed; existing inactive chrono maintenance warning remains subject to D7. Owner-local final qualification passed 164 regression cases, lint, web build, fresh Bun audit, locked guard and HTTP smoke; prior browser/FIT evidence retained for unchanged frontend scope. No fresh FIT runtime or native build/release qualification; owner acceptance separate.
+
+### VA-CHT-005 custom charts and reference overlays (2026-12-05, Damien Greig / assisted implementation)
+
+- Add a dedicated Activity Custom chart with four axis field picklists, one multi-field axis at a time, semantic compatibility, explicit series associations and line/scatter rendering. Preserve the accepted Metric Analysis and Cycling Dynamics layouts.
+- Add optional Metric Analysis average references and Power Curve/Historical Power Curve power-zone shading with labelled CP basis. Retain existing scientific calculations, duration samples, storage and dependency locks. Focused synthetic tests passed; complete desktop web qualification remains outstanding.

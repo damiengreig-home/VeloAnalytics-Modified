@@ -16,7 +16,7 @@ Alternatives: minimal conditional rendering would retain App.tsx coupling; full 
 | --- | --- |
 | Athlete | Effective-dated physiological configuration, parameter history and activity summary |
 | Settings | Application configuration, global power/HR zone editor (cadence zones remain planned), equipment management and local timezone |
-| Activity | Desktop: collapsible catalogue with guarded Refresh All; Overview (map), Details (laps), Metric Analysis (retained curve, zones and W' Balance series), Cycling Dynamics. Dedicated W' Balance tab hidden. |
+| Activity | Desktop: collapsible catalogue with guarded Refresh All; Overview (map), Details (laps), Metric Analysis (retained curve, zones and W' Balance series), Cycling Dynamics, Custom. Dedicated W' Balance tab hidden. |
 | Performance | Cycling-only shared period; Power Curve, PMC, Daily Training Dose & Intensity and Volume Trends grid, equal initial chart heights (400 px) and in-pane focus controls (560 px focused). |
 
 Shared shell owns navigation, upload/sync, theme and application settings; selected activity state is independent of history filters. Selection in catalogue opens Activity; preserve selection when returning to history. History works without selected activity; Athlete works with empty library. Keep collapsibility, capsules, responsive design, exports and existing colour tokens. Activity Details groups identity/source, equipment, timing, physiological parameters, performance and exports.
@@ -32,7 +32,7 @@ Remove Siri, Intelligence (including settings and drawer), Sleep Trends, Recover
 | Athlete profile | Resolve parameter as of activity timestamp; non-overlapping effective intervals per kind, explicit unknown and provenance; migrate current settings without fabricated historical dates |
 | Activity repository | List/filter summaries and retrieve selected telemetry; retain original bytes and existing IDs |
 | Telemetry availability | Per metric measured count, coverage, provenance and unavailable reason; zero valid; no blanket activity exclusion |
-| Chart composition | Accept selected series, axis assignments, shared domain and cursor; preserve compatible units, labels and colours |
+| Custom chart composition | Four field picklists, one multi-series axis at a time, explicit X/Y associations, compatible quantities and independent labelled scales; preserve raw values and colours |
 | Duration curve | Compute exact qualifying contiguous duration statistic with coverage and source interval; use timestamps or verified 1-second grain; cache by activity/version/metric/policy |
 | Zone analysis | Apply global power/HR percentage policy to each activity's effective physiological thresholds; planned duration/timeline and cadence work keeps unknown separate from valid zero |
 | History aggregation | Resolve date interval and bucket grain; aggregate eligible activities; compare matching previous period |
@@ -44,7 +44,7 @@ These are conceptual interfaces. Implementation packages must define exact contr
 
 ## Chart and metric semantics
 
-Metric Analysis, Cycling Dynamics Timeline and W' Balance support separate lanes, multiple compatible series on one axis and multiple explicitly labelled axes; mixed units cannot silently share an axis. Reuse existing metric palette, tooltip and cursor behaviour. Categorical position remains a discrete track; no numeric normalisation by default. Optional normalised comparison requires separate explicit approval.
+VA-CHT-005 isolates exploratory composition in the Custom Activity tab, retaining the accepted Metric Analysis and Cycling Dynamics layouts and the hidden standalone W' Balance tab. Primary X/Y are required, secondary X/Y optional; only one axis can have multiple fields and shared scales require semantic compatibility. Associations are explicit when two X scales are selected. Line mode uses recording order, scatter is mandatory for circular fields, and missing observations are not filled. Configuration is session-local to the selected Activity view, without storage changes. Metric Analysis can show colour-matched average reference lines from existing activity summaries or finite raw-sample means for altitude, slope and W' Balance, independent of smoothing. Power Curve can show existing power-zone bands against the activity's applied dated reference CP, or today's effective reference CP for historical comparison. Zone shading does not imply sustainable duration or historical time in zone. No numeric normalisation, scientific calculation changes or broader chart refactor.
 
 PCO and rider position each have independent persisted visibility settings: Auto (default; hide when unavailable), Show (show unavailable explanation, not fabricated data), Hide (suppress relevant chart and card regardless of data). Apply to summary graphics, timeline and exports consistently; preserve raw values and valid TE/PS/balance. Availability must reflect source measurements rather than aggregate fallback. Missing PCO is not 0 MM; missing position is unknown, not seated or zero duration. Hold only within explicit metric-specific age and timer rules; label carried-forward samples. Time-weight position by intervals and classify FIT transition codes without inferring unrecorded periods.
 

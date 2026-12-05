@@ -166,6 +166,16 @@ const FAQ_DATA: FAQCategory[] = [
     name: "Cycling Dynamics & Biomechanics",
     items: [
       {
+        question: "How do I configure a Custom activity chart?",
+        beginnerAnswer: "Open Activity > Custom. Choose fields for the primary and optional secondary X and Y axes. One axis may contain multiple compatible fields at a time. When using two X axes, select the series associations. Choose Line or Scatter and export the chart as PNG.",
+        technicalAnswer: "Custom charts use finite recorded telemetry values and independent numeric scales, without changing the established Metric Analysis or Cycling Dynamics charts. Shared-axis fields require the same quantity, unit and scale semantics; a maximum of one axis may have multiple fields. Angular metrics use scatter; line segments follow acquisition order and missing observations are not filled. Selections remain local to the selected activity view and are not saved to the settings database."
+      },
+      {
+        question: "How do I display average lines and power zones?",
+        beginnerAnswer: "In Metric Analysis, enable Show Averages to see the selected metrics' activity-average reference lines. In Power Curve or Historical Power Curve, enable Power Zones to see the configured power intensity bands.",
+        technicalAnswer: "Average lines are independent of smoothing: existing activity summary averages are retained, while altitude, slope and W' Balance use finite raw-sample means. Missing averages are omitted. The activity power curve uses the applied activity reference CP; the historical curve uses the current dated reference CP as a comparison benchmark, not a claim about historical zone membership."
+      },
+      {
         question: "How are Cycling Dynamics presented in VeloAnalytics?",
         beginnerAnswer: "VeloAnalytics presents Cycling Dynamics across a synchronized three-tier architecture: (1) In Metric Analysis, core engine metrics (Power, Cadence, HR, Speed) scrub synchronously with your route. (2) In the Cycling Dynamics Timeline panel, dedicated scatter charts display your Left/Right Balance, Left and Right Platform Center Offset (PCO), Power Phase Start/End angles, and Seated vs. Standing status. (3) In the Cycling Dynamics Biomechanics panel below, 360° circular crank dials and anatomical pedal models provide visual readouts of your drive arcs and foot pressure.",
         technicalAnswer: "VeloAnalytics implements a three-tier synchronized architecture: Tier 1 (Metric Analysis) provides physiological and environmental streams; Tier 2 (Cycling Dynamics Timeline - CyclingDynamicsCharts) delivers high-resolution scatter channels for L/R Balance, Left/Right PCO (centered at 0 mm with Avg benchmarks), Power Phase Start/End (with Drive vs. Peak toggles), Rider Position, Torque Effectiveness, and Pedal Smoothness, featuring Time vs. Distance axes, Power Heatmap coloring, and 30s trendlines; Tier 3 (Cycling Dynamics Biomechanics - CyclingDynamicsSection) renders open 360° polar vector dials, anatomical pedal models with ±15 mm safety clamping, and Max Avg Power sliding windows (5s, 1m, 5m, 20m). All tiers are cross-wired via a global synchronized scrubber.",

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { getZonesFromDefinitions } from '../../services/metrics';
 import { motion, AnimatePresence } from 'motion/react';
 import { Zap, Image } from 'lucide-react';
 import { 
@@ -9,10 +10,11 @@ import {
   YAxis, 
   Tooltip, 
   Legend, 
-  Line 
+  Line,
+  ReferenceArea
 } from 'recharts';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
-import { ActivitySummary, PowerCurvePoint } from '../../types';
+import { ActivitySummary, PowerCurvePoint, ZoneDefinition } from '../../types';
 import { exportComponentAsImage } from '../../lib/chartExport';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
@@ -29,6 +31,7 @@ interface PowerCurveAnalysisProps {
   getComparisonCurves: () => { id: string, name: string, curve: PowerCurvePoint[] }[];
   mmpCurveRef: React.RefObject<HTMLDivElement>;
   theme: 'light' | 'dark';
+  zoneReference: { cp: number; date: string | null; definitions: ZoneDefinition[]; label: string };
 }
 
 export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
@@ -42,8 +45,12 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
   getComparisonCurves,
   mmpCurveRef,
   theme,
+  zoneReference,
   panelAction, chartHeight = 400
 }) => {
+  const [showPowerZones, setShowPowerZones] = useState(false);
+  const validReference = Number.isFinite(zoneReference.cp) && zoneReference.cp > 0 && !!zoneReference.date;
+  const zones = validReference && showPowerZones ? getZonesFromDefinitions(zoneReference.definitions, zoneReference.cp) : [];
   const exportActions: ExportAction[] = [
     {
       label: 'Full Panel (PNG)',
@@ -84,6 +91,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
           >
             <div className="space-y-6">
               <div className="flex items-center justify-between export-ignore">
+                <button type="button" aria-pressed={showPowerZones} disabled={!validReference} onClick={() => setShowPowerZones(value => !value)} className={'rounded-full px-3 py-2 border border-app-border text-xs font-bold disabled:opacity-50 ' + (showPowerZones ? 'bg-orange-500 text-black' : 'text-app-muted')}>Power Zones</button>
                 {selectedHistoryIds.length >= 2 && (
                   <div className="flex items-center gap-4">
                     <div className="text-[10px] text-app-muted uppercase tracking-widest font-bold">
@@ -99,6 +107,11 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                 )}
               </div>
               
+              {showPowerZones && validReference && <div className="text-xs text-app-muted space-y-2">
+                <p>{zoneReference.label}: {Math.round(zoneReference.cp)} W · Reference date {zoneReference.date}. Power intensity bands, not time in zone.</p>
+                <div className="flex flex-wrap gap-2">{zones.map(zone => <span key={zone.name} style={{ borderLeft: '4px solid ' + zone.color }} className="pl-2">{zone.name}: {Math.round(zone.min)}–{Number.isFinite(zone.max) ? Math.round(zone.max) + ' W' : 'unbounded'}</span>)}</div>
+              </div>}
+              {!validReference && <p className="text-xs text-app-muted">Power Zones unavailable: no dated positive reference CP.</p>}
               <div className="w-full min-w-0" style={{height:chartHeight}}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={chartHeight}>
                   <LineChart data={(() => {
@@ -141,6 +154,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
                       tickLine={false}
                     />
                     <YAxis stroke="var(--app-muted)" fontSize={10} unit="W" axisLine={false} tickLine={false} />
+                    {zones.map(zone => <ReferenceArea key={zone.name} y1={zone.min} y2={Number.isFinite(zone.max) ? zone.max : undefined} fill={zone.color} fillOpacity={0.10} stroke="none" ifOverflow="hidden" />)}
                     <Tooltip 
                       contentStyle={{ 
                         backgroundColor: 'var(--app-tooltip-bg)', 

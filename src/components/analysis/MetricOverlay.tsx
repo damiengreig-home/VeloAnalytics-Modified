@@ -8,6 +8,7 @@ interface Config { label: string; color: string; unit: string }
 interface Props {
   metrics: string[]; config: Record<string, Config>; data: CyclingDataPoint[];
   activePoint: number | null;
+  averages?: Record<string, number | null>;
   onMouseMove: (e: any) => void; onMouseLeave: () => void; onClick: (e: any) => void;
   cp: number; estimatedCp: number | null; maxHR: number;
   powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
@@ -32,6 +33,13 @@ export function MetricOverlay(p: Props) {
           return <span key={key} style={{ color: p.config[key].color }}>{p.config[key].label} ({p.config[key].unit}){typeof value === 'number' && Number.isFinite(value) ? ': ' + formatValue(key, value) : ''}</span>;
         })}
       </div>
+      {p.averages && p.metrics.some(key => typeof p.averages?.[key] === 'number') && <div aria-label="Activity average reference lines" className="flex flex-wrap gap-3 px-2 pb-2 text-xs">
+        {p.metrics.map(key => {
+          const value = p.averages?.[key];
+          return typeof value === 'number' && Number.isFinite(value) ? <span key={key} style={{ color: p.config[key].color }} className="flex items-center gap-1"><span aria-hidden="true" className="w-4 border-t-2 border-dashed" />Avg {p.config[key].label}: {formatValue(key, value)} {p.config[key].unit}</span> : null;
+        })}
+        <span className="text-app-muted">Activity summary averages; altitude, slope and W' Balance use finite raw-sample means.</span>
+      </div>}
       <div className="h-[420px] w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={p.data} syncId="activity-sync" margin={{ top: 24, right: 12, left: 12, bottom: 10 }} onMouseMove={p.onMouseMove} onMouseLeave={p.onMouseLeave} onClick={p.onClick}>
@@ -47,6 +55,10 @@ export function MetricOverlay(p: Props) {
             {zoneBands('heartRate', p.hrZoneDefinitions, p.maxHR)}
             {p.metrics.includes('power') && p.cp > 0 && <RefLine yAxisId={axis('power')} y={p.cp} stroke="var(--app-muted)" strokeDasharray="4 4" ifOverflow="extendDomain" label={{ value: 'Reference CP: ' + Math.round(p.cp) + ' W', position: 'insideTopLeft', fill: 'var(--app-text)', fontSize: 10 }} />}
             {p.metrics.includes('power') && typeof p.estimatedCp === 'number' && p.estimatedCp > 0 && <RefLine yAxisId={axis('power')} y={p.estimatedCp} stroke="var(--app-muted)" strokeDasharray="2 4" ifOverflow="extendDomain" label={{ value: 'Activity Estimate: ' + Math.round(p.estimatedCp) + ' W', position: 'insideTopRight', fill: 'var(--app-text)', fontSize: 10 }} />}
+            {p.metrics.map(key => {
+              const value = p.averages?.[key];
+              return typeof value === 'number' && Number.isFinite(value) ? <RefLine key={'average-' + key} yAxisId={axis(key)} y={value} stroke={p.config[key].color} strokeDasharray="6 3" ifOverflow="extendDomain" /> : null;
+            })}
             {point && axes.length > 0 && <RefLine yAxisId={axes[0]} x={point.timestamp} stroke="var(--app-muted)" />}
             <Tooltip isAnimationActive={false} content={({active, payload}) => active && payload?.length ? <div className="bg-app-card border border-app-border rounded-xl p-3 text-xs space-y-1">{payload.map(entry => {
               const key = String(entry.dataKey);
