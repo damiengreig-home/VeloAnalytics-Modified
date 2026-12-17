@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Image, Table, Mountain } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -8,10 +8,12 @@ import { exportComponentAsImage } from '../../lib/chartExport';
 import { getZonesFromDefinitions } from '../../services/metrics';
 import { activityTelemetry, bestDurationCurve, CURVE_METRICS, CURVE_DURATIONS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint } from '../../lib/activityAnalytics';
 import type { ActivitySummary, CyclingDataPoint, ZoneDefinition } from '../../types';
-import { bestHistoricalCurves, recentPeriod, scopedCurves, type HistoricalMetricScan, type MetricCurves } from '../../lib/historicalMetricCurves';
+import { bestHistoricalCurves, recentPeriod, scopedCurves, type MetricCurves } from '../../lib/historicalMetricCurves';
+import type { HistoricalView } from '../../hooks/usePersistentHistoricalMetrics.ts';
+import { analyticalFingerprint } from '../../lib/historicalCurveRecords.ts';
 import type { PerformancePeriod } from '../../lib/performanceScope';
 
-type Props = { summary: ActivitySummary; points: CyclingDataPoint[]; powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[]; historical: HistoricalMetricScan; today: string };
+type Props = { summary: ActivitySummary; points: CyclingDataPoint[]; powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[]; historical: HistoricalView; today: string };
 const METRICS: Record<CurveMetric, { label: string; unit: string; decimals: number; colour: string }> = {
   power: { label: 'Power', unit: 'W', decimals: 0, colour: METRIC_COLORS.power.hex },
   speed: { label: 'Speed', unit: 'KM/H', decimals: 1, colour: METRIC_COLORS.speed.hex },
@@ -22,7 +24,7 @@ const durationLabel = (seconds: number) => seconds < 60 ? seconds + 's' : second
 const number = (value: number | null | undefined, decimals = 0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(decimals) : '—';
 
 type MetricCurveProps = {
-  summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalMetricScan; today: string;
+  summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalView; today: string;
   period?: PerformancePeriod; currentReference?: { cp: number; maxHR: number; date: string };
   powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
   selectedHistoryIds?: string[]; onClearComparisons?: () => void; panelAction?: React.ReactNode; chartHeight?: number;
@@ -44,20 +46,22 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
   const validReference = validThreshold && definitions.length > 0;
   const historicalSeries = useMemo(() => {
     if (historical.pending) return [];
-    const all = bestHistoricalCurves(historical.rows);
+    const persisted = historical.persistent?.result;
+    if (summary && !date) return [];
+    const all = persisted?.allTimeBest ?? bestHistoricalCurves(summary ? historical.rows.filter(row => !!date && row.date <= date) : historical.rows);
     if (summary) return [
       { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
-      { key: 'recent', name: '90 Day Best', curves: bestHistoricalCurves(scopedCurves(historical.rows, recentPeriod(today))), colour: '#94a3b8', dash: '5 5' },
+      { key: 'recent', name: '90 Day Best', curves: persisted?.comparison ?? bestHistoricalCurves(scopedCurves(historical.rows, recentPeriod(date!))), colour: '#94a3b8', dash: '5 5' },
     ];
     const scoped = scopedCurves(historical.rows, period);
     const primary = period ? [
       { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
-      { key: 'period', name: 'Period Best', curves: bestHistoricalCurves(scoped), colour: config.colour, dash: '' },
+      { key: 'period', name: 'Period Best', curves: persisted?.comparison ?? bestHistoricalCurves(scoped), colour: config.colour, dash: '' },
     ] : [{ key: 'best', name: 'Best', curves: all, colour: config.colour, dash: '' }];
     return [...primary, ...scoped.filter(row => selectedHistoryIds.includes(row.id)).map((row, i) => ({
       key: 'comparison' + i, name: row.name, curves: row.curves, colour: ['#3b82f6','#10b981','#a855f7','#f43f5e'][i % 4], dash: '2 2'
     }))];
-  }, [historical, summary, period, today, config.colour, selectedHistoryIds]);
+  }, [historical, summary, period, date, config.colour, selectedHistoryIds]);
   const series = [...historicalSeries, ...(curves ? [{ key: 'current', name: 'Current Activity', curves, colour: config.colour, dash: '' }] : [])];
   const visibleSeries = series.filter(item => item.curves[metric].some(point => point.value !== null));
   const seriesOrder = (item: { dataKey?: unknown }) => {
@@ -95,8 +99,20 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
         <button type="button" onClick={onClearComparisons} className="text-orange-500 font-bold">Clear Comparison</button>
       </div>}
       {cpLine && <p className="text-xs text-app-muted">{referenceLabel}: {number(reference)} W · {date}{summary ? '' : ' · Current comparison benchmark'}</p>}
-      {historical.pending ? <p role="status" className="text-xs text-app-muted">Calculating historical curves: {historical.completed}/{historical.total} activities.</p> :
-        <p role="status" className="text-xs text-app-muted">Historical coverage: {historical.rows.length}/{historical.total + historical.stale + historical.unknownDates} cycling activities have at least one qualified curve; {historical.excluded} missing or unusable, {historical.stale} stale, {historical.unknownDates} unresolved dates. {!summary && period ? ' Period: ' + scopedCurves(historical.rows, period).length + ' with at least one qualified curve.' : ''} Individual metrics and durations may have lower coverage.{summary ? ' 90 Day Best uses the 90 calendar days ending today (' + today + ').' : ''}</p>}
+      {historical.persistent ? <div className="space-y-1 text-xs text-app-muted">
+        <p role="status">{historical.persistent.status === 'ready' && historical.persistent.result
+          ? 'Historical coverage: ' + historical.persistent.result.coverage.ready + '/' + historical.persistent.result.coverage.total + ' cycling activities qualified; ' + historical.excluded + ' missing, manual or unusable, ' + historical.stale + ' stale, ' + historical.unknownDates + ' unresolved dates. Individual metrics and durations may have lower coverage.'
+          : historical.persistent.status === 'failed' ? 'Historical calculation failed. Results withheld; retry to resume.'
+          : historical.persistent.status === 'paused' ? 'Historical calculation paused. Results withheld.'
+          : historical.persistent.status === 'blocked' ? 'Catalogue or profile changed outside this tab. Reload to reconcile; historical results withheld.'
+          : historical.persistent.status === 'unresolved' ? 'Historical comparison unavailable without a qualified activity date.'
+          : 'Calculating historical curves: ' + historical.completed + '/' + historical.total + ' activities.'}
+          {summary && date ? ' Historical bests as of ' + date + '; 90 Day Best ends on that date.' : ''}</p>
+        {historical.persistent.status === 'pending' && <button type="button" className="text-orange-500 font-bold export-ignore" onClick={historical.persistent.pause}>Pause historical calculation</button>}
+        {historical.persistent.status === 'paused' && <button type="button" className="text-orange-500 font-bold export-ignore" onClick={historical.persistent.resume}>Resume historical calculation</button>}
+        {historical.persistent.status === 'failed' && <button type="button" className="text-orange-500 font-bold export-ignore" onClick={historical.persistent.retry}>Retry historical calculation</button>}
+      </div> : historical.pending ? <p role="status" className="text-xs text-app-muted">Calculating historical curves: {historical.completed}/{historical.total} activities.</p> :
+        <p role="status" className="text-xs text-app-muted">Historical coverage: {historical.rows.length}/{historical.total + historical.stale + historical.unknownDates} cycling activities have at least one qualified curve; {historical.excluded} missing or unusable, {historical.stale} stale, {historical.unknownDates} unresolved dates. {!summary && period ? ' Period: ' + scopedCurves(historical.rows, period).length + ' with at least one qualified curve.' : ''} Individual metrics and durations may have lower coverage.{summary && date ? ' 90 Day Best uses the 90 calendar days ending on the activity date (' + date + ').' : ''}</p>}
       {showZones && validReference && <div className="space-y-2 text-xs text-app-muted">
         <p>{referenceLabel}: {number(reference)} {config.unit} · Reference date {date}. Intensity bands, not time in zone.</p>
         <div className="flex flex-wrap gap-2">{zones.map(zone => <span key={zone.name} style={{ borderLeft: '4px solid ' + zone.color }} className="pl-2">{zone.name}: {number(zone.min, 1)}–{Number.isFinite(zone.max) ? number(zone.max, 1) + ' ' + config.unit : 'unbounded'}</span>)}</div>
@@ -143,12 +159,22 @@ function AnalyticsTable({ title, columns, rows, note, icon }: { title: string; c
 }
 
 export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions, hrZoneDefinitions, historical, today }: Props) {
-  const analysis = useMemo(() => {
-    const telemetry = activityTelemetry(summary, points);
-    const curves = Object.fromEntries(CURVE_METRICS.map(metric => [metric, bestDurationCurve(telemetry.timeline, metric, telemetry.powerAvailable)])) as Record<CurveMetric, CurvePoint[]>;
-    return { telemetry, curves };
-  }, [summary, points]);
-  const { telemetry, curves } = analysis;
+  const telemetry = useMemo(() => activityTelemetry(summary, points), [summary, points]);
+  const record = historical.persistent?.result?.selected[0];
+  // The selected view can retain an older source snapshot after a cross-tab replacement.
+  // Verify only this selected payload before reusing its persisted curve, never historical telemetry.
+  const [checked, setChecked] = useState<{ summary: ActivitySummary; points: CyclingDataPoint[]; fingerprint: string } | null>(null);
+  useEffect(() => {
+    if (!record) return;
+    let disposed = false;
+    void analyticalFingerprint(summary, points).then(fingerprint => {
+      if (!disposed) setChecked({ summary, points, fingerprint });
+    }).catch(() => { /* keep the independent selected-activity calculation */ });
+    return () => { disposed = true; };
+  }, [summary, points, record?.analyticalIdentity]);
+  const persisted = record && checked?.summary === summary && checked.points === points &&
+    checked.fingerprint === record.analyticalIdentity ? record.curves : undefined;
+  const curves = useMemo(() => persisted ?? Object.fromEntries(CURVE_METRICS.map(metric => [metric, bestDurationCurve(telemetry.timeline, metric, telemetry.powerAvailable)])) as Record<CurveMetric, CurvePoint[]>, [persisted, telemetry]);
   const groups = telemetry.byGradient;
   const classified = telemetry.classified > 0;
   const duration = (value: number) => classified ? formatNumericalDuration(Math.round(value)) : '—';

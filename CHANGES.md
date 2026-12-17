@@ -182,3 +182,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added incremental compact historical change-point reconstruction, guarded generation publication and indexed historical comparison queries with contributor provenance and exclusion counts. Existing application consumers remain unchanged pending lifecycle integration and browser qualification.
 
 - Prepared version-aware application storage mutation adapters, commit-before-catalogue deletion and guarded original-file-only caching for Garmin exports; restricted strength summary edits to their edited fields. Production opener remains at version 1 pending scheduler and query integration. Added focused backfill tests and synthetic original-cache browser fixture.
+
+- Connected persistent historical scheduling, source-change notifications, guarded catalogue and query coordination, Activity as-of and Performance period consumers behind a temporary VITE_HISTORICAL_CURVES_V2=true qualification switch. Added bounded scheduling tests and integration source assertions. Existing default database remains version 1 pending qualification.

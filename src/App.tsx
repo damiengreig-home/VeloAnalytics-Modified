@@ -165,7 +165,12 @@ export default function App() {
   const [showUploadView, setShowUploadView] = useState(false);
   const { navigation, navigate } = usePageNavigation();
   const { page } = navigation;
-  const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, page === 'activity' || page === 'activity-history');
+  const historicalDate = summary?.profileSnapshot?.date.date;
+  const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds,
+    page === 'activity' || page === 'activity-history',
+    page === 'activity-history' ? { kind: 'performance', period: performance.period, selectedIds: selectedHistoryIds }
+      : page === 'activity' && historicalDate ? { kind: 'activity', date: historicalDate, selectedId: currentActivityId ?? undefined } : null,
+    settings.requireCurrentProfile);
   const [historySearch, setHistorySearch] = useState('');
   const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
   const [historySport, setHistorySport] = useState<CatalogueFilter>('all');

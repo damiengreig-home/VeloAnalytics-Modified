@@ -4,11 +4,14 @@ import { performancePopulation } from '../lib/performanceScope';
 import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculationProfile';
 import { scanHistoricalMetrics, type HistoricalMetricScan } from '../lib/historicalMetricCurves';
 import { readActivityMetricData } from '../services/storage';
+import { PERSISTENT_HISTORY_ENABLED } from '../lib/historicalRuntime.ts';
+import { usePersistentHistoricalMetrics, type HistoricalView } from './usePersistentHistoricalMetrics.ts';
+import type { HistoricalQuery } from '../services/historicalGenerationStore.ts';
 
 /** Session-only compact results; catalogue/profile/date changes invalidate the complete scan.
  * No writes, source parsing, or changes to the selected activity.
  */
-export function useHistoricalMetricCurves(history: HistoricalActivity[], timezone: string | null, stale: ReadonlySet<string>, enabled: boolean): HistoricalMetricScan {
+function useLegacyHistoricalMetricCurves(history: HistoricalActivity[], timezone: string | null, stale: ReadonlySet<string>, enabled: boolean): HistoricalMetricScan {
   const population = useMemo(() => performancePopulation(history, timezone, null), [history, timezone]);
   const input = useMemo(() => ({
     eligible: population.dated.filter(row => !stale.has(row.activity.id)),
@@ -39,4 +42,13 @@ export function useHistoricalMetricCurves(history: HistoricalActivity[], timezon
     return () => { cancelled = true; };
   }, [enabled, input, ready]);
   return state?.input === input ? state.scan : initial;
+}
+
+/** Qualification switch keeps the original store untouched in ordinary builds.
+ * Persistent work is independent of page/scope changes; only the legacy path scans telemetry. */
+export function useHistoricalMetricCurves(history: HistoricalActivity[], timezone: string | null, stale: ReadonlySet<string>,
+  enabled: boolean, query: HistoricalQuery | null, requireCurrentProfile: () => unknown): HistoricalView {
+  const legacy = useLegacyHistoricalMetricCurves(history, timezone, stale, enabled && !PERSISTENT_HISTORY_ENABLED);
+  const persistent = usePersistentHistoricalMetrics(history, timezone, stale, PERSISTENT_HISTORY_ENABLED, query, requireCurrentProfile);
+  return PERSISTENT_HISTORY_ENABLED ? persistent : legacy;
 }

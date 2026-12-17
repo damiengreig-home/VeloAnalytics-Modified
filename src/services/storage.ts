@@ -1,6 +1,7 @@
 import { getActivitySignature } from '../lib/utils';
 import { planOriginalFileBackfill, type OriginalFileBackfill } from '../lib/originalFileBackfill.ts';
-import { HISTORICAL_DB_VERSION } from './historicalCurveSchema.ts';
+import { HISTORICAL_DB_VERSION, openHistoricalDatabase } from './historicalCurveSchema.ts';
+import { PERSISTENT_HISTORY_ENABLED, notifyHistoricalSourceChange } from '../lib/historicalRuntime.ts';
 import { commitHistoricalSourceChanges, SourceConflictError } from './historicalSourceTransactions.ts';
 
 /**
@@ -11,6 +12,7 @@ const STORE_NAME = 'activities';
 const DB_VERSION = 1;
 
 export async function openDB(): Promise<IDBDatabase> {
+  if (PERSISTENT_HISTORY_ENABLED) return openHistoricalDatabase();
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
@@ -31,6 +33,7 @@ export async function saveActivityData(id: string, data: any): Promise<void> {
   try {
     if (db.version === HISTORICAL_DB_VERSION) {
       await commitHistoricalSourceChanges(db, [{ kind: 'put', row: { id, data } }]);
+      notifyHistoricalSourceChange();
       return;
     }
     await new Promise<void>((resolve, reject) => {
@@ -80,6 +83,7 @@ export async function deleteMultipleActivityData(ids: readonly string[]): Promis
   try {
     if (db.version === HISTORICAL_DB_VERSION) {
       await commitHistoricalSourceChanges(db, unique.map(id => ({ kind: 'delete', id })));
+      notifyHistoricalSourceChange();
       return;
     }
     await new Promise<void>((resolve, reject) => {
@@ -103,6 +107,7 @@ export async function saveAllHistory(history: any[]): Promise<void> {
   try {
     if (db.version === HISTORICAL_DB_VERSION) {
       await commitHistoricalSourceChanges(db, rows.map(row => ({ kind: 'put', row })), true);
+      notifyHistoricalSourceChange();
       return;
     }
     await new Promise<void>((resolve, reject) => {
@@ -267,6 +272,7 @@ export async function commitActivityProfileRefresh(
     if (db.version === HISTORICAL_DB_VERSION) {
       try {
         await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id, expected, replacement, isCurrent }]);
+      notifyHistoricalSourceChange();
         return true;
       } catch (error) {
         if (error instanceof SourceConflictError) return false;
