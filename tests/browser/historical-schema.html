@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 IndexedDB schema regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+
+const output = document.getElementById('result');
+const prefix = 'va-his-011-synthetic-' + crypto.randomUUID();
+const names = ['upgrade', 'blocked', 'fresh', 'abort'].map(suffix => prefix + '-' + suffix);
+const results = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const request = req => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+const complete = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error || new Error('Aborted')); tx.onerror = () => reject(tx.error); });
+async function versionOne(name) {
+  const req = indexedDB.open(name, 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('activities', { keyPath: 'id' });
+  return request(req);
+}
+async function seed(db) {
+  const tx = db.transaction('activities', 'readwrite');
+  const done = complete(tx);
+  tx.objectStore('activities').put({ id: 'ride', data: { fullSummary: { name: 'Synthetic' }, fullData: [{ timestamp: new Date(1000), power: 0 }], originalFileBytes: new Uint8Array([0, 1, 255]).buffer, originalFile: new Blob([new Uint8Array([4, 5, 6])]) } });
+  tx.objectStore('activities').put({ id: 'hidden', data: { marker: 'preserve' } });
+  await done;
+}
+async function verifySource(db) {
+  const tx = db.transaction('activities', 'readonly');
+  const rows = await request(tx.objectStore('activities').getAll());
+  check(rows.length === 2 && rows[0].id === 'hidden' && rows[0].data.marker === 'preserve', 'source row inventory changed');
+  const data = rows[1].data;
+  check(rows[1].id === 'ride' && data.fullSummary.name === 'Synthetic' && data.fullData[0].timestamp.getTime() === 1000 && data.fullData[0].power === 0, 'source telemetry changed');
+  check(String(new Uint8Array(data.originalFileBytes)) === '0,1,255', 'original ArrayBuffer changed');
+  check(String(new Uint8Array(await data.originalFile.arrayBuffer())) === '4,5,6', 'original Blob changed');
+}
+async function verifySchema(db) {
+  check(db.version === 2, 'wrong schema version');
+  check([...db.objectStoreNames].sort().join() === Object.values(HISTORICAL_STORES).sort().join(), 'wrong store inventory');
+  const tx = db.transaction(Object.values(HISTORICAL_STORES).filter(name => name !== 'activities'), 'readonly');
+  check(tx.objectStore(HISTORICAL_STORES.activityCurves).indexNames.contains('byDate'), 'missing date index');
+  check(String(tx.objectStore(HISTORICAL_STORES.historicalCurves).keyPath) === 'generationId,date', 'wrong historical key');
+  const state = await request(tx.objectStore(HISTORICAL_STORES.state).get(HISTORICAL_STATE_ID));
+  check(state.status === 'pending' && state.published === null && state.sourceEpoch === 0 && state.catalogueIdentity === null, 'migration published unqualified data');
+}
+async function run(name, fn) { await fn(); results.push(name + ': PASS'); }
+try {
+  await run('version-1 upgrade preserves source rows and original bytes', async () => {
+    const old = await versionOne(names[0]); await seed(old); old.close();
+    const db = await openHistoricalDatabase(names[0]);
+    try { await verifySource(db); await verifySchema(db); } finally { db.close(); }
+    const reopened = await openHistoricalDatabase(names[0]);
+    try { await verifySource(reopened); await verifySchema(reopened); } finally { reopened.close(); }
+  });
+  await run('blocked upgrade rejects and abandoned request does not migrate later', async () => {
+    const old = await versionOne(names[1]); await seed(old);
+    let failed = false;
+    try { await openHistoricalDatabase(names[1]); } catch (error) { failed = /blocked/i.test(String(error)); } finally { old.close(); }
+    check(failed, 'upgrade did not report blocked state');
+    const unchanged = await versionOne(names[1]);
+    try { check(unchanged.version === 1, 'abandoned upgrade mutated the database'); await verifySource(unchanged); } finally { unchanged.close(); }
+    const db = await openHistoricalDatabase(names[1]);
+    try { await verifySchema(db); await verifySource(db); } finally { db.close(); }
+  });
+  await run('fresh database and versionchange close', async () => {
+    const db = await openHistoricalDatabase(names[2]);
+    await verifySchema(db);
+    const newer = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(names[2], 3);
+      req.onblocked = () => reject(new Error('versionchange failed to close connection'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    newer.close();
+    let rejected = false;
+    try { db.transaction('activities'); } catch (error) { rejected = error.name === 'InvalidStateError'; }
+    check(rejected, 'old connection remained usable');
+  });
+  await run('aborted derivative transaction leaves published state and source unchanged', async () => {
+    const old = await versionOne(names[3]); await seed(old); old.close();
+    const db = await openHistoricalDatabase(names[3]);
+    try {
+      const tx = db.transaction(['activities', HISTORICAL_STORES.state], 'readwrite');
+      const done = complete(tx);
+      tx.objectStore('activities').delete('ride');
+      tx.objectStore(HISTORICAL_STORES.state).put({ id: HISTORICAL_STATE_ID, status: 'invalid-test-value' });
+      tx.abort();
+      let aborted = false; try { await done; } catch { aborted = true; }
+      check(aborted, 'transaction abort did not reject');
+      await verifySource(db); await verifySchema(db);
+    } finally { db.close(); }
+  });
+  output.textContent = results.join('\n') + '\n4/4 PASS';
+  output.dataset.status = 'pass';
+} catch (error) {
+  output.textContent = results.join('\n') + '\nFAIL: ' + String(error);
+  output.dataset.status = 'fail';
+} finally {
+  // Only the generated synthetic databases belonging to this test instance.
+  for (const name of names) indexedDB.deleteDatabase(name);
+}
+</script>
+</html>

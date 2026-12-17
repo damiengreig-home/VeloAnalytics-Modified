@@ -66,7 +66,8 @@ test('retired native snapshot and shortcut paths cannot publish or read telemetr
   assert.match(bridge, /async function syncAppleSiriSnapshot\(_snapshot: AppleSiriSnapshot\): Promise<boolean>\s*\{\s*return false;\s*\}/);
   assert.doesNotMatch(bridge, /localStorage\.setItem|invokeFn\(/);
   assert.doesNotMatch(bridge, /https:\/\/veloanalytics\.app\//);
-  assert.match(read('src/services/storage.ts'), /DB_NAME = 'VeloAnalyticsDB'/);
+  assert.match(read('src/services/historicalCurveSchema.ts'), /HISTORICAL_DB_NAME = 'VeloAnalyticsDB'/);
+  assert.match(read('src/services/storage.ts'), /return openHistoricalDatabase\(\)/);
 });
 
 test('release workflow is restricted and has no configured publication step', () => {

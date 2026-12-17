@@ -165,7 +165,11 @@ export default function App() {
   const [showUploadView, setShowUploadView] = useState(false);
   const { navigation, navigate } = usePageNavigation();
   const { page } = navigation;
-  const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, page === 'activity' || page === 'activity-history');
+  const historicalDate = summary?.profileSnapshot?.date.date;
+  const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds,
+    page === 'activity-history' ? { kind: 'performance', period: performance.period, selectedIds: selectedHistoryIds }
+      : page === 'activity' && historicalDate ? { kind: 'activity', date: historicalDate, selectedId: currentActivityId ?? undefined } : null,
+    settings.requireCurrentProfile);
   const [historySearch, setHistorySearch] = useState('');
   const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
   const [historySport, setHistorySport] = useState<CatalogueFilter>('all');
@@ -542,8 +546,12 @@ export default function App() {
       return;
     }
     if (!window.confirm('Delete this recorded activity?')) return;
-    await baseRemoveFromHistory(id);
-    clearRemovedSelection([id]);
+    try {
+      await baseRemoveFromHistory(id);
+      clearRemovedSelection([id]);
+    } catch {
+      window.alert('Activity deletion failed; the catalogue was not updated.');
+    }
   };
 
   const removeMultipleFromHistory = async (ids: string[]) => {
@@ -553,8 +561,12 @@ export default function App() {
       return;
     }
     if (!window.confirm('Delete ' + ids.length + ' recorded activities?')) return;
-    await baseRemoveMultipleFromHistory(ids);
-    clearRemovedSelection(ids);
+    try {
+      await baseRemoveMultipleFromHistory(ids);
+      clearRemovedSelection(ids);
+    } catch {
+      window.alert('Activity deletion failed; the catalogue was not updated.');
+    }
   };
 
   const updateActivityName = (id: string, newName: string) => {

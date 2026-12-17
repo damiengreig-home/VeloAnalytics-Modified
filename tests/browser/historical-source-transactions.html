@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 source transaction regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges, SourceConflictError } from '../../src/services/historicalSourceTransactions.ts';
+import { materialiseActivityCurve } from '../../src/lib/historicalCurveRecords.ts';
+import { collectStoredFitFiles } from '../../src/services/storage.ts';
+
+const output = document.getElementById('result');
+const name = 'va-his-011-source-tx-' + crypto.randomUUID();
+const results = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const done = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error || new Error('Aborted')); });
+const get = (db, store, id) => new Promise((resolve, reject) => {
+  const tx = db.transaction(store, 'readonly');
+  const request = tx.objectStore(store).get(id);
+  tx.oncomplete = () => resolve(request.result);
+  tx.onabort = () => reject(tx.error);
+});
+const keys = (db, store) => new Promise((resolve, reject) => {
+  const tx = db.transaction(store, 'readonly');
+  const request = tx.objectStore(store).getAllKeys();
+  tx.oncomplete = () => resolve(request.result);
+  tx.onabort = () => reject(tx.error);
+});
+const row = (id, power = 200, title = 'Synthetic') => ({ id, data: {
+  fullSummary: { name: title, source: 'fit', powerProcessing: { origin: 'source' }, startTime: '2026-01-01T00:00:00Z', duration: 5000, distance: 100 },
+  fullData: [0, 5].map(second => ({ timestamp: new Date(second * 1000), power, speed: 30, heartRate: 140, cadence: 80 })),
+  originalFileName: id + '.fit', originalFileBytes: new Uint8Array([1, 2, 3]).buffer,
+}});
+const put = row => ({ kind: 'put', row });
+const metadata = db => get(db, stores.state, HISTORICAL_STATE_ID);
+async function run(title, fn) { await fn(); results.push(title + ': PASS'); }
+
+let db;
+try {
+  db = await openHistoricalDatabase(name);
+  await run('append commits source and pending analytical identity together', async () => {
+    const receipt = await commitHistoricalSourceChanges(db, [put(row('a')), put(row('b'))]);
+    check(receipt.sourceEpoch === 1 && receipt.changedIds.join() === 'a,b', 'wrong committed receipt');
+    const source = await get(db, stores.activities, 'a');
+    const state = await get(db, stores.analyticalState, 'a');
+    check(source.data.fullData[0].power === 200 && state.analyticalIdentity.startsWith('sha256:') && state.status === 'pending', 'source/state mismatch');
+    const global = await metadata(db);
+    check(global.sourceEpoch === 1 && global.status === 'pending' && global.published === null, 'wrong publication state');
+    // Seed synthetic qualified derivatives for subsequent mutation tests; not production publication.
+    const record = await materialiseActivityCurve({ id: 'a', date: '2026-01-01', sourceRevision: state.sourceRevision }, source.data.fullSummary, source.data.fullData);
+    const tx = db.transaction([stores.analyticalState, stores.activityCurves, stores.state], 'readwrite');
+    const completed = done(tx);
+    tx.objectStore(stores.analyticalState).put({ ...state, date: record.date, status: 'ready' });
+    tx.objectStore(stores.activityCurves).put(record);
+    tx.objectStore(stores.state).put({ ...global, status: 'ready', catalogueIdentity: 'fixture', published: { id: 'fixture-generation', sourceEpoch: 1, catalogueIdentity: 'fixture', methodVersion: record.methodVersion } });
+    await completed;
+  });
+  await run('metadata-only write reuses numeric curve but invalidates old publication', async () => {
+    const before = await get(db, stores.activityCurves, 'a');
+    const receipt = await commitHistoricalSourceChanges(db, [put(row('a', 200, 'Renamed'))]);
+    const after = await get(db, stores.activityCurves, 'a');
+    const state = await get(db, stores.analyticalState, 'a');
+    const global = await metadata(db);
+    check(receipt.sourceEpoch === 2 && before.calculatedAt === after.calculatedAt && before.sourceRevision !== after.sourceRevision && after.sourceRevision === state.sourceRevision, 'curve not correctly reused');
+    check(global.status === 'pending' && global.published.sourceEpoch === 1 && global.sourceEpoch === 2 && global.dirtyDates.includes('2026-01-01'), 'old publication not invalidated');
+  });
+  await run('changed telemetry removes obsolete compact curve', async () => {
+    const receipt = await commitHistoricalSourceChanges(db, [put(row('a', 300))]);
+    const state = await get(db, stores.analyticalState, 'a');
+    check(receipt.sourceEpoch === 3 && state.status === 'pending' && !(await get(db, stores.activityCurves, 'a')), 'old curve survived changed telemetry');
+    check((await get(db, stores.activities, 'a')).data.fullData[0].power === 300, 'replacement missing');
+  });
+  await run('stale revision rolls back earlier batch writes and epoch', async () => {
+    let conflict = false;
+    try { await commitHistoricalSourceChanges(db, [put(row('c')), { kind: 'delete', id: 'a', expectedRevision: 'obsolete' }]); }
+    catch (error) { conflict = error instanceof SourceConflictError; }
+    check(conflict && !(await get(db, stores.activities, 'c')) && !(await get(db, stores.analyticalState, 'c')), 'partial batch survived conflict');
+    check((await metadata(db)).sourceEpoch === 3 && (await get(db, stores.activities, 'a')).data.fullData[0].power === 300, 'conflict changed source or epoch');
+  });
+  await run('guarded refresh preserves original bytes and rejects obsolete snapshot', async () => {
+    const source = await get(db, stores.activities, 'a');
+    const expected = { fullSummary: source.data.fullSummary, fullData: source.data.fullData };
+    const replacement = { fullSummary: { ...expected.fullSummary, name: 'Refreshed' }, fullData: row('a', 400).data.fullData };
+    await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id: 'a', expected, replacement, isCurrent: () => true }]);
+    const refreshed = await get(db, stores.activities, 'a');
+    check(String(new Uint8Array(refreshed.data.originalFileBytes)) === '1,2,3' && refreshed.data.fullData[0].power === 400, 'refresh lost original bytes or telemetry');
+    let conflict = false;
+    try { await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id: 'a', expected, replacement, isCurrent: () => true }]); }
+    catch (error) { conflict = error instanceof SourceConflictError; }
+    check(conflict && (await metadata(db)).sourceEpoch === 4, 'obsolete refresh committed');
+  });
+  await run('archive deduplicates projection without modifying source rows', async () => {
+    const a = await get(db, stores.activities, 'a'), b = await get(db, stores.activities, 'b');
+    const projected = await collectStoredFitFiles([a, b]);
+    check(projected.length === 1 && projected[0].id === 'a', 'wrong archive deduplication');
+    check((await keys(db, stores.activities)).join() === 'a,b' && (await metadata(db)).sourceEpoch === 4, 'archive changed source rows or epoch');
+  });
+  await run('delete and explicit full replacement reconcile orphan derivative keys', async () => {
+    const receipt = await commitHistoricalSourceChanges(db, [{ kind: 'delete', id: 'a' }]);
+    check(receipt.sourceEpoch === 5 && !(await get(db, stores.activities, 'a')) && !(await get(db, stores.analyticalState, 'a')), 'delete did not reconcile stores');
+    const tx = db.transaction(stores.analyticalState, 'readwrite');
+    const completed = done(tx);
+    tx.objectStore(stores.analyticalState).put({ id: 'orphan', sourceRevision: 'old', date: '2025-01-01', status: 'pending' });
+    await completed;
+    await commitHistoricalSourceChanges(db, [put(row('d'))], true);
+    check((await keys(db, stores.activities)).join() === 'd' && (await keys(db, stores.analyticalState)).join() === 'd', 'replacement left source or orphan rows');
+    const global = await metadata(db);
+    check(global.sourceEpoch === 6 && global.dirtyDates.includes('2025-01-01'), 'orphan date was not invalidated');
+  });
+  output.textContent = results.join('\n') + '\n7/7 PASS';
+  output.dataset.status = 'pass';
+} catch (error) {
+  output.textContent = results.join('\n') + '\nFAIL: ' + String(error);
+  output.dataset.status = 'fail';
+} finally {
+  db?.close();
+  indexedDB.deleteDatabase(name);
+}
+</script>
+</html>

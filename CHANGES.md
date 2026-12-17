@@ -163,3 +163,30 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - 2026-12-17: Record VA-CHT-005 owner-local technical/HTTP qualification (194/194 at d772f640c90afced6060c1adbe5a5ff9b6dcd386); final visual confirmation outstanding. Owner approved D17–D27 and priority-next VA-HIS-011 persistent, incremental effective-dated historical metrics; reconcile dependencies and retain later historical zone/dense-duration scope. Documentation only; no implementation of persistent history or additional dependency changes.
 
 - 2026-12-17: Owner confirmed VA-CHT-005 final desktop checks R53–R59. Technical and HTTP evidence at d772f64 remains applicable to unchanged implementation. Close implementation checkpoint; historical scalability and as-of comparisons remain prioritised VA-HIS-011. Documentation only; no release or integration claimed.
+
+---
+
+### VA-HIS-011 initial compact reference aggregation (2026-12-17 AWST)
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Recorded owner-approved physical storage and lifecycle design; reconciled VA-CHT-005 acceptance and integration.
+- Added a pure compact curve reference aggregator, date and expiry change-point index, deterministic contributor provenance and focused synthetic tests. Existing telemetry engine, database schema and chart consumers remain unchanged at this checkpoint. No performance, migration or browser qualification claimed.
+
+- Added versioned compact activity-curve records with SHA-256 analytical identity, metric coverage and explicit unavailable interval offsets. Prepared non-destructive IndexedDB schema-version-2 helper and synthetic browser regression fixture; production storage activation remains deferred. No browser qualification claimed.
+
+- Prepared atomic version-2 source mutation and invalidation transactions, revision-guarded refresh, compact curve reuse and dirty-date tracking; production schema activation remains deferred. Removed automatic source-row deletion during archive deduplication. Added synthetic transaction regression fixtures; browser execution remains unqualified.
+
+- Added compact catalogue reconciliation and persisted per-activity job ownership, expiry, cancellation and revision-guarded commits. Added dedicated historical curve worker and synthetic browser fixture; production scheduling and publication remain outstanding. No browser qualification claimed.
+
+- Added incremental compact historical change-point reconstruction, guarded generation publication and indexed historical comparison queries with contributor provenance and exclusion counts. Existing application consumers remain unchanged pending lifecycle integration and browser qualification.
+
+- Prepared version-aware application storage mutation adapters, commit-before-catalogue deletion and guarded original-file-only caching for Garmin exports; restricted strength summary edits to their edited fields. Production opener remains at version 1 pending scheduler and query integration. Added focused backfill tests and synthetic original-cache browser fixture.
+
+- Connected persistent historical scheduling, source-change notifications, guarded catalogue and query coordination, Activity as-of and Performance period consumers behind a temporary VITE_HISTORICAL_CURVES_V2=true qualification switch. Added bounded scheduling tests and integration source assertions. Existing default database remains version 1 pending qualification.
+
+### VA-HIS-011 activation candidate (2026-12-17)
+
+- Owner-local desktop acceptance confirmed following technical, representative-scale and concurrent-context qualification of the preceding opt-in implementation.
+- Use the shared persistent historical database schema and coordinator in ordinary builds; remove the temporary qualification switch and legacy runtime scan/write fallback. Retain source rows and file custody through the previously qualified non-destructive schema upgrade.
+- Final exact-head regression and review remain required before integration. No private database migration or deployment performed.

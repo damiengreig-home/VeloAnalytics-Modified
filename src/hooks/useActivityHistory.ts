@@ -12,6 +12,7 @@ import {
   commitActivityProfileRefresh,
   getActivityData,
   deleteActivityData,
+  deleteMultipleActivityData,
   ensureActivityFilename,
   reconstructStoredFile,
 } from '../services/storage';
@@ -937,23 +938,14 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   }, [history, recoveryActivityIds, settings, workers]);
 
   const removeFromHistory = useCallback(async (id: string) => {
+    await deleteActivityData(id);
     setHistory(prev => prev.filter(h => h.id !== id));
-    try {
-      await deleteActivityData(id);
-    } catch (e) {
-      console.error('Failed to delete activity data from IndexedDB:', e);
-    }
   }, []);
 
   const removeMultipleFromHistory = useCallback(async (ids: string[]) => {
-    setHistory(prev => prev.filter(h => !ids.includes(h.id)));
-    try {
-      for (const id of ids) {
-        await deleteActivityData(id);
-      }
-    } catch (e) {
-      console.error('Failed to delete multiple activity data from IndexedDB:', e);
-    }
+    await deleteMultipleActivityData(ids);
+    const removed = new Set(ids);
+    setHistory(prev => prev.filter(h => !removed.has(h.id)));
   }, []);
 
   const updateActivityName = useCallback((id: string, newName: string) => {
@@ -1045,18 +1037,41 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     id: string,
     updatedSummary: ActivitySummary
   ) => {
-    if (currentActivityId === id) {
-      setSummary(updatedSummary);
+    const selectionGeneration = loadGenerationRef.current;
+    const existing = await getActivityData(id);
+    if (!existing?.fullSummary || !Array.isArray(existing.fullData) || currentActivityId !== id || !summary || loadGenerationRef.current !== selectionGeneration) {
+      window.alert('The stored activity is unavailable. Reopen the activity before editing.');
+      return;
+    }
+    // The strength editor changes only these fields, not the source/profile receipt.
+    const fields = ['strengthSummary', 'rpe', 'stressSource', 'bikeScore', 'relativeIntensity'] as const;
+    if (fields.some(field => JSON.stringify(existing.fullSummary[field]) !== JSON.stringify(summary[field]))) {
+      window.alert('The activity changed before the edit. Reopen the activity and retry.');
+      return;
+    }
+    const replacement: ActivitySummary = { ...existing.fullSummary };
+    Object.assign(replacement, Object.fromEntries(fields.map(field => [field, updatedSummary[field]])));
+    try {
+      const committed = await commitActivityProfileRefresh(id,
+        { fullSummary: existing.fullSummary, fullData: existing.fullData },
+        { fullSummary: replacement, fullData: existing.fullData }, () => loadGenerationRef.current === selectionGeneration);
+      if (!committed) { window.alert('The activity changed before the edit. Reopen the activity and retry.'); return; }
+    } catch {
+      window.alert('The activity edit could not be saved. No catalogue update was made.');
+      return;
+    }
+    // Retain the current display name, which is catalogue metadata.
+    updatedSummary = { ...replacement, name: updatedSummary.name };
+    if (loadGenerationRef.current === selectionGeneration) {
+      setSummary(prev => prev ? { ...prev, ...Object.fromEntries(fields.map(field => [field, replacement[field]])) } : prev);
     }
 
     setHistory(prev => prev.map(h => {
       if (h.id !== id) return h;
       return {
         ...h,
-        name: updatedSummary.name,
-        profileStartEvidence: updatedSummary.profileStartEvidence ?? h.profileStartEvidence,
-        profileInputIdentity: updatedSummary.profileSnapshot ? profileSemanticKey(updatedSummary.profileSnapshot) : h.profileInputIdentity,
         bikeScore: updatedSummary.bikeScore ?? h.bikeScore,
+        relativeIntensity: updatedSummary.relativeIntensity ?? h.relativeIntensity,
         stressSource: updatedSummary.stressSource ? normalizeStressSource(updatedSummary.stressSource) : h.stressSource,
         rpe: updatedSummary.rpe,
         calories: updatedSummary.calories,
@@ -1064,21 +1079,11 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         totalSets: updatedSummary.strengthSummary?.activeSets,
         totalReps: updatedSummary.strengthSummary?.totalReps,
         avgSwolf: updatedSummary.swimSummary?.avgSwolf,
-        fullSummary: updatedSummary,
+        fullSummary: { ...updatedSummary, name: h.name },
       };
     }));
 
-    try {
-      const existing = await getActivityData(id);
-      await saveActivityData(id, {
-        ...(existing || {}),
-        fullSummary: updatedSummary,
-        fullData: existing?.fullData || data,
-      });
-    } catch (e) {
-      console.error('Failed to persist updated activity summary:', e);
-    }
-  }, [currentActivityId, data]);
+  }, [currentActivityId, summary]);
 
   return {
     history, setHistory,

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 catalogue and worker regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { reconcileHistoricalCatalogue, claimHistoricalJob, readHistoricalJobSource, finishHistoricalJob } from '../../src/services/historicalJobStore.ts';
+import { catalogueIdentity } from '../../src/lib/historicalJobState.ts';
+import { emptyAthleteProfile } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+
+const output = document.getElementById('result');
+const name = 'va-his-011-jobs-' + crypto.randomUUID();
+const results = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const get = (db, store, key) => new Promise((resolve, reject) => {
+  const tx = db.transaction(store, 'readonly'), request = tx.objectStore(store).get(key);
+  tx.oncomplete = () => resolve(request.result);
+  tx.onabort = () => reject(tx.error);
+});
+const metadata = db => get(db, stores.state, HISTORICAL_STATE_ID);
+const revision = global => ({ sourceEpoch: global.sourceEpoch, catalogueIdentity: global.catalogueIdentity });
+const date = '2026-01-01';
+const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
+const defaults = { cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55,
+  thresholdRunPaceSecPerKm: 270, criticalSwimSpeedSecPer100m: 110,
+  powerZoneDefinitions: zones, hrZoneDefinitions: zones };
+const profileSnapshot = snapshotForActivity(emptyAthleteProfile(), { basis: 'fit_session', localDate: date }, defaults);
+const entry = id => ({ id, date, profileIdentity: profileSemanticKey(profileSnapshot), exclusion: null });
+const row = (id, power = 200) => ({ id, data: {
+  fullSummary: { name: 'Synthetic', source: 'fit', profileSnapshot, powerProcessing: { origin: 'source' } },
+  fullData: [0, 5].map(second => ({ timestamp: new Date(Date.parse(date + 'T00:00:00Z') + second * 1000), power, speed: 30, heartRate: 140, cadence: 80 })),
+  originalFileBytes: new Uint8Array([1, 2, 3]).buffer,
+} });
+let entries = ['a', 'b', 'missing'].map(entry);
+let db, worker;
+async function run(title, fn) { await fn(); results.push(title + ': PASS'); }
+async function reconcile() {
+  const before = revision(await metadata(db));
+  check(await reconcileHistoricalCatalogue(db, entries, before, () => true), 'reconciliation rejected');
+  const after = revision(await metadata(db));
+  check(after.catalogueIdentity === catalogueIdentity(entries), 'catalogue identity mismatch');
+  return after;
+}
+function processActivity(activityId, rev) {
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { cleanup(); reject(new Error('Worker response timeout')); }, 20000);
+    const cleanup = () => { clearTimeout(timeout); worker.removeEventListener('message', onMessage); worker.removeEventListener('error', onError); };
+    const onMessage = event => { if (event.data.requestId === requestId) { cleanup(); resolve(event.data.status); } };
+    const onError = () => { cleanup(); reject(new Error('Worker execution failed')); };
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ type: 'process', requestId, activityId, revision: rev, databaseName: name });
+  });
+}
+try {
+  db = await openHistoricalDatabase(name);
+  await commitHistoricalSourceChanges(db, ['a', 'b', 'hidden'].map(id => ({ kind: 'put', row: row(id) })));
+  let rev;
+  await run('catalogue reconciliation excludes missing source and preserves hidden source', async () => {
+    rev = await reconcile();
+    check((await get(db, stores.analyticalState, 'missing')).reason === 'missingSource', 'missing source not excluded');
+    check(!(await get(db, stores.analyticalState, 'hidden')) && (await get(db, stores.activities, 'hidden')), 'hidden source removed');
+    check((await get(db, stores.analyticalState, 'a')).status === 'pending', 'job not pending');
+    check(!(await reconcileHistoricalCatalogue(db, entries, { ...rev, sourceEpoch: 0 }, () => true)), 'stale reconciliation accepted');
+    check(!(await reconcileHistoricalCatalogue(db, entries, rev, () => false)), 'obsolete catalogue accepted');
+  });
+  await run('persistent ownership prevents duplicate claims and permits cancellation', async () => {
+    const ticket = await claimHistoricalJob(db, 'a', rev, 'first');
+    check(ticket && !(await claimHistoricalJob(db, 'a', rev, 'second')), 'duplicate claim');
+    check((await readHistoricalJobSource(db, ticket)).source.id === 'a', 'wrong source payload');
+    check(await finishHistoricalJob(db, ticket, { kind: 'cancelled' }), 'cancellation not committed');
+    check(!(await readHistoricalJobSource(db, ticket)), 'cancelled ticket still valid');
+  });
+  await run('expired claim is reclaimable and old ticket cannot commit', async () => {
+    const ticket = await claimHistoricalJob(db, 'a', rev, 'interrupted');
+    check(ticket, 'claim missing');
+    const state = await get(db, stores.analyticalState, 'a');
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(stores.analyticalState, 'readwrite');
+      tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+      tx.objectStore(stores.analyticalState).put({ ...state, lease: { ...state.lease, expiresAt: Date.now() - 1 } });
+    });
+    const reclaimed = await claimHistoricalJob(db, 'a', rev, 'resumed');
+    check(reclaimed && reclaimed.token !== ticket.token, 'expired claim not reclaimed');
+    check(!(await finishHistoricalJob(db, ticket, { kind: 'failed' })), 'expired job committed');
+    check(await finishHistoricalJob(db, reclaimed, { kind: 'cancelled' }), 'reclaimed job not released');
+  });
+  await run('dedicated worker commits qualified derivative and reopen retains it', async () => {
+    worker = new Worker(new URL('../../src/workers/historicalCurves.worker.ts', import.meta.url), { type: 'module' });
+    check(await processActivity('a', rev) === 'ready', 'worker did not commit derivative');
+    const record = await get(db, stores.activityCurves, 'a');
+    check(record.curves.power.find(p => p.duration === 5).value === 200 && record.coverage.coveredSeconds.power === 5, 'wrong curve');
+    db.close(); db = await openHistoricalDatabase(name);
+    rev = await reconcile();
+    check(!(await claimHistoricalJob(db, 'a', rev, 'reopen')), 'ready derivative unnecessarily queued');
+    check((await get(db, stores.activityCurves, 'a')).calculatedAt === record.calculatedAt, 'persisted curve changed');
+    check((await metadata(db)).published === null, 'worker prematurely published generation');
+  });
+  await run('source mutation rejects old worker result and deletion prevents resurrection', async () => {
+    const old = await claimHistoricalJob(db, 'b', rev, 'old');
+    check(old, 'old claim missing');
+    await commitHistoricalSourceChanges(db, [{ kind: 'put', row: row('b', 300) }]);
+    check(!(await finishHistoricalJob(db, old, { kind: 'failed' })), 'old revision committed after replacement');
+    check(!(await claimHistoricalJob(db, 'b', rev, 'obsolete')), 'old catalogue revision claimed');
+    rev = await reconcile();
+    const replacement = await claimHistoricalJob(db, 'b', rev, 'replacement');
+    check(replacement && replacement.sourceRevision !== old.sourceRevision, 'replacement not queued');
+    await commitHistoricalSourceChanges(db, [{ kind: 'delete', id: 'b' }]);
+    check(!(await finishHistoricalJob(db, replacement, { kind: 'failed' })), 'deleted job committed');
+    entries = entries.filter(e => e.id !== 'b'); rev = await reconcile();
+    check(!(await get(db, stores.activities, 'b')) && !(await get(db, stores.analyticalState, 'b')), 'deleted record resurrected');
+    check((await get(db, stores.activities, 'hidden')).id === 'hidden', 'hidden source lost');
+  });
+  await run('failed job requires explicit retry and stale catalogue excludes current curve', async () => {
+    // Source remains intact; only this synthetic catalogue qualification changes.
+    entries = entries.map(e => e.id === 'a' ? { ...e, profileIdentity: 'wrong-profile' } : e);
+    rev = await reconcile();
+    const ticket = await claimHistoricalJob(db, 'a', rev, 'failure');
+    check(ticket && await finishHistoricalJob(db, ticket, { kind: 'failed' }), 'failure not persisted');
+    check(!(await claimHistoricalJob(db, 'a', rev, 'automatic')), 'failed job retried automatically');
+    const retry = await claimHistoricalJob(db, 'a', rev, 'explicit', true);
+    check(retry && await finishHistoricalJob(db, retry, { kind: 'cancelled' }), 'explicit retry rejected');
+    check(await processActivity('a', rev) === 'excluded', 'stale profile was qualified');
+    check((await get(db, stores.analyticalState, 'a')).reason === 'stale' && !(await get(db, stores.activityCurves, 'a')), 'stale derivative retained as current');
+  });
+  output.textContent = results.join('\n') + '\n6/6 PASS';
+  output.dataset.status = 'pass';
+} catch (error) {
+  output.textContent = results.join('\n') + '\nFAIL: ' + String(error);
+  output.dataset.status = 'fail';
+} finally {
+  worker?.terminate(); db?.close(); indexedDB.deleteDatabase(name);
+}
+</script>
+</html>

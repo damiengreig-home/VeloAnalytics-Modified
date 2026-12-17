@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 guarded original file cache regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { cacheOriginalFileInDatabase } from '../../src/services/storage.ts';
+const name = 'va-his-011-cache-' + crypto.randomUUID();
+const output = document.getElementById('result');
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const get = (db, store, id) => new Promise((resolve, reject) => {
+  const tx = db.transaction(store, 'readonly'), req = tx.objectStore(store).get(id);
+  tx.oncomplete = () => resolve(req.result); tx.onabort = () => reject(tx.error);
+});
+const row = (id, power) => ({ id, data: { fullSummary: { source: 'fit', powerProcessing: { origin: 'source' } }, fullData: [{ timestamp: new Date(0), power }, { timestamp: new Date(1000), power }], garminActivityId: 42 } });
+const bytes = new Uint8Array([1,2,255]).buffer;
+const patch = { originalFileBytes: bytes, originalFile: new Blob([bytes]), originalFileName: 'source.fit', originalFileType: 'application/octet-stream', garminActivityId: 42 };
+let db;
+const results = [];
+try {
+  db = await openHistoricalDatabase(name);
+  await commitHistoricalSourceChanges(db, [{ kind: 'put', row: row('a', 200) }, { kind: 'put', row: row('b', 200) }, { kind: 'put', row: row('c', 200) }]);
+  const original = await get(db, stores.activities, 'a');
+  const state = await get(db, stores.analyticalState, 'a');
+  const meta = await get(db, stores.state, HISTORICAL_STATE_ID);
+  check(await cacheOriginalFileInDatabase(db, 'a', original.data, patch), 'cache commit rejected');
+  const updated = await get(db, stores.activities, 'a');
+  check(String(new Uint8Array(updated.data.originalFileBytes)) === '1,2,255' && updated.data.fullData[0].power === 200, 'source changed');
+  check(JSON.stringify(await get(db, stores.analyticalState, 'a')) === JSON.stringify(state) && JSON.stringify(await get(db, stores.state, HISTORICAL_STATE_ID)) === JSON.stringify(meta), 'original-only update invalidated analytics');
+  check(!(await cacheOriginalFileInDatabase(db, 'a', original.data, patch)), 'existing source overwritten');
+  results.push('Original-only cache preserves telemetry, revision and existing bytes: PASS');
+  const stale = await get(db, stores.activities, 'b');
+  await commitHistoricalSourceChanges(db, [{ kind: 'put', row: row('b', 300) }]);
+  check(!(await cacheOriginalFileInDatabase(db, 'b', stale.data, patch)), 'stale source overwritten');
+  check((await get(db, stores.activities, 'b')).data.fullData[0].power === 300, 'replacement telemetry lost');
+  results.push('Concurrent source replacement rejects obsolete cache write: PASS');
+  const deleted = await get(db, stores.activities, 'c');
+  await commitHistoricalSourceChanges(db, [{ kind: 'delete', id: 'c' }]);
+  check(!(await cacheOriginalFileInDatabase(db, 'c', deleted.data, patch)) && !(await get(db, stores.activities, 'c')), 'deleted row resurrected');
+  results.push('Deleted activity is not recreated: PASS');
+  output.textContent = results.join('\n') + '\n3/3 PASS'; output.dataset.status = 'pass';
+} catch (error) {
+  output.textContent = results.join('\n') + '\nFAIL: ' + String(error); output.dataset.status = 'fail';
+} finally { db?.close(); indexedDB.deleteDatabase(name); }
+</script>
+</html>

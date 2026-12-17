@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 representative synthetic historical scale</title>
+<pre id="progress">Preparing</pre>
+<pre id="result" data-status="running"></pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { coordinateHistoricalHistory } from '../../src/services/historicalCoordinator.ts';
+import { queryHistoricalGeneration } from '../../src/services/historicalGenerationStore.ts';
+import { emptyAthleteProfile } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+
+const output = document.getElementById('result'), progress = document.getElementById('progress');
+const size = Number(new URL(location.href).searchParams.get('size'));
+const name = 'va-his-011-scale-' + crypto.randomUUID();
+const metrics = ['power', 'speed', 'heartRate', 'cadence'];
+const dateAt = i => new Date(Date.UTC(2019, 0, 1 + i * 2)).toISOString().slice(0,10);
+const shift = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0,10);
+const durations = [1800, 3600, 7200];
+const defaults = { cp: 250, maxHR: 190, cpMode: 'estimated', restingHR: 55, thresholdRunPaceSecPerKm: 270, criticalSwimSpeedSecPer100m: 110,
+  powerZoneDefinitions: [{ name:'Z1', percentMin:0, percentMax:100, color:'#94a3b8' }],
+  hrZoneDefinitions: [{ name:'Z1', percentMin:0, percentMax:100, color:'#94a3b8' }] };
+const profile = emptyAthleteProfile();
+const entries = [], oracle = [];
+const receipt = { size, status:'running', points:0, stage:'preflight', checks:[], workload:{ seconds:durations, intervalSeconds:1, sourceBatch:4, queryRepetitions:30, gapPolicy:'Every fifth ride has a 7-second clock gap inside a low-value prefix', prefixSeconds:120 } };
+let db, lagTimer, mainReads = 0;
+const restorers = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const mark = stage => { receipt.stage=stage; progress.textContent=JSON.stringify({size,stage,points:receipt.points}); };
+const passed = label => receipt.checks.push(label);
+const round = n => Math.round(n*100)/100;
+const stats = values => {
+  const sorted = [...values].sort((a,b)=>a-b);
+  const percentile = p => round(sorted[Math.max(0,Math.ceil(sorted.length*p)-1)] ?? 0);
+  return { n:sorted.length,p50Ms:percentile(.5),p95Ms:percentile(.95),maxMs:percentile(1) };
+};
+function synthetic(i) {
+  const date=dateAt(i), id='synthetic-'+String(i).padStart(5,'0');
+  const profileSnapshot=snapshotForActivity(profile,{basis:'fit_session',localDate:date},defaults);
+  const seconds=durations[i%durations.length];
+  const start=Date.parse(date+'T06:00:00Z');
+  const maxima=Object.fromEntries(metrics.map(m=>[m,0]));
+  const fullData=Array.from({length:seconds+1},(_,s)=>{
+    const block=Math.floor(s/60), intensity=(i*13+block*17)%121;
+    const values=s<120 ? {power:0,speed:0,heartRate:0,cadence:0} : {power:120+intensity*2,speed:20+intensity%25,heartRate:100+intensity%76,cadence:60+intensity%61};
+    // The terminal observation is not a covered interval.
+    if(s<seconds) for(const m of metrics) maxima[m]=Math.max(maxima[m],values[m]);
+    return {timestamp:new Date(start+s*1000+(i%5===0&&s>=60?7000:0)), ...values, distance:s*8, elevation:100+Math.floor(s/120)%20};
+  });
+  entries.push({id,date,profileIdentity:profileSemanticKey(profileSnapshot),exclusion:null});
+  oracle.push({id,date,maxima});
+  receipt.points+=fullData.length;
+  return {id,data:{fullSummary:{name:'Synthetic cycling activity',source:'fit',profileSnapshot,powerProcessing:{origin:'source'},duration:seconds},fullData,
+    originalFileBytes:new Uint8Array([1,2,3]).buffer}};
+}
+function openLegacy() {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(name,1);
+    request.onupgradeneeded=()=>request.result.createObjectStore(stores.activities,{keyPath:'id'});
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Synthetic legacy open blocked'));
+  });
+}
+function seedBatch(rows) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(stores.activities,'readwrite');
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error??new Error('Seed aborted'));
+    for(const row of rows)tx.objectStore(stores.activities).add(row);
+  });
+}
+function count(store) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(store,'readonly'), request=tx.objectStore(store).count();
+    tx.oncomplete=()=>resolve(request.result);tx.onabort=()=>reject(tx.error);
+  });
+}
+function removeSynthetic() {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.deleteDatabase(name);
+    request.onsuccess=resolve;request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Synthetic database cleanup blocked'));
+  });
+}
+function instrumentMainReads() {
+  for(const method of ['get','getAll','openCursor','getAllRecords']) {
+    const original=IDBObjectStore.prototype[method];
+    if(typeof original!=='function')continue;
+    IDBObjectStore.prototype[method]=function(...args){
+      if(this.name===stores.activities && this.transaction.db.name===name)mainReads++;
+      return Reflect.apply(original,this,args);
+    };
+    restorers.push(()=>{IDBObjectStore.prototype[method]=original;});
+  }
+}
+function counters() {return {sourceReadRequests:0,curveCalculations:0,curveReuses:0,jobs:0,generations:[]};}
+async function coordinate({stopAfter=0}={}) {
+  const counter=counters(), abort=new AbortController();let last, stopped=false;
+  const start=performance.now();
+  await coordinateHistoricalHistory(entries,()=>true,abort.signal,value=>{
+    last=value;
+    if(value.completed%16===0 || value.status==='ready')progress.textContent=JSON.stringify({size,stage:receipt.stage,completed:value.completed,total:value.total});
+    if(stopAfter && value.completed>=stopAfter && value.status==='pending'){stopped=true;abort.abort();}
+  },false,{databaseName:name,observe:event=>{
+    if(event.kind==='job'){
+      counter.jobs++;for(const key of ['sourceReadRequests','curveCalculations','curveReuses'])counter[key]+=event[key];
+    }else counter.generations.push(event);
+  }});
+  if(stopAfter)check(stopped,'Backfill pause not reached');
+  else check(last?.status==='ready' && last.revision && last.generationId,'Coordinator did not publish');
+  return { ...counter, elapsedMs:round(performance.now()-start), stopped, progress:last };
+}
+function boundedRun(run) {
+  const { progress, ...counts } = run;
+  return { ...counts, progress: progress ? {status:progress.status,total:progress.total,completed:progress.completed} : null };
+}
+function validateBest(best, start, end) {
+  for(const metric of metrics){
+    const candidates=oracle.filter(row=>(!start||row.date>=start)&&(!end||row.date<=end));
+    let winner=null;
+    for(const row of candidates)if(!winner || row.maxima[metric]>winner.maxima[metric] ||
+      (row.maxima[metric]===winner.maxima[metric]&&(row.date<winner.date||(row.date===winner.date&&row.id<winner.id))))winner=row;
+    // Every nonterminal reading is one second and each peak plateau lasts at least 60 seconds.
+    for(const duration of [1,5,60]){
+      const point=best[metric].find(p=>p.duration===duration);
+      check(point?.value===(winner?.maxima[metric]??null) && point?.activityId===(winner?.id??null) && point?.activityDate===(winner?.date??null),'Independent peak/provenance oracle mismatch');
+    }
+  }
+}
+async function measuredQuery(revision, query) {
+  const t=performance.now(), before=mainReads;
+  const result=await queryHistoricalGeneration(db,revision,query,()=>true);
+  const ms=performance.now()-t;
+  check(result.status==='ready','Published query unavailable');
+  check(mainReads===before,'Historical query read source telemetry');
+  if(query.kind==='activity'){
+    validateBest(result.allTimeBest,null,query.date);
+    validateBest(result.comparison,shift(query.date,-89),query.date);
+    if(query.selectedId)check(result.selected.length===1 && result.selected[0].id===query.selectedId,'Selected derivative mismatch');
+  }else{
+    validateBest(result.allTimeBest,null,null);
+    if(query.period)validateBest(result.comparison,query.period.start,query.period.end);
+    else check(result.comparison===null,'Duplicate all-time comparison');
+  }
+  return ms;
+}
+const compactBytes=async store=>{
+  const rows=await new Promise((resolve,reject)=>{
+    const tx=db.transaction(store,'readonly'), request=tx.objectStore(store).getAll();
+    tx.oncomplete=()=>resolve(request.result);tx.onabort=()=>reject(tx.error);
+  });
+  const encoder=new TextEncoder();
+  return rows.reduce((sum,row)=>sum+encoder.encode(JSON.stringify(row)).byteLength,0);
+};
+try {
+  check([120,500,1500].includes(size),'Unsupported workload size');
+  receipt.environment={userAgent:navigator.userAgent,logicalProcessors:navigator.hardwareConcurrency,deviceMemoryGiB:navigator.deviceMemory??null};
+  receipt.storageBefore=await navigator.storage.estimate();
+  mark('seed version-1 telemetry');
+  let t=performance.now();
+  db=await openLegacy();
+  for(let i=0;i<size;i+=4){
+    const rows=Array.from({length:Math.min(4,size-i)},(_,j)=>synthetic(i+j));
+    await seedBatch(rows);
+    if(i%100===0)progress.textContent=JSON.stringify({size,stage:receipt.stage,seeded:i+rows.length,points:receipt.points});
+  }
+  check(await count(stores.activities)===size,'Legacy source count mismatch');
+  db.close();db=undefined;
+  receipt.seedMs=round(performance.now()-t);
+  mark('non-destructive schema upgrade');
+  t=performance.now();db=await openHistoricalDatabase(name);
+  receipt.upgradeMs=round(performance.now()-t);
+  check(await count(stores.activities)===size,'Upgrade lost source rows');passed('source count preserved');
+  instrumentMainReads();
+  const lag=[];let last=performance.now(), heapPeak=performance.memory?.usedJSHeapSize??null;
+  lagTimer=setInterval(()=>{
+    const now=performance.now();lag.push(Math.max(0,now-last-50));last=now;
+    if(performance.memory)heapPeak=Math.max(heapPeak??0,performance.memory.usedJSHeapSize);
+  },50);
+  mark('cold backfill');
+  let paused=null;
+  if(size===120){paused=await coordinate({stopAfter:10});check(paused.curveCalculations===10 && paused.sourceReadRequests===10,'Pause count mismatch');passed('pause after ten committed jobs');}
+  const initial=await coordinate();
+  receipt.backfill={paused:paused?boundedRun(paused):null, ...boundedRun(initial), activitiesPerSecond:round(size*1000/(initial.elapsedMs+(paused?.elapsedMs??0)))};
+  check(initial.curveCalculations+(paused?.curveCalculations??0)===size && initial.sourceReadRequests+(paused?.sourceReadRequests??0)===size,'Cold backfill did not calculate/read exactly once per ride');
+  check(mainReads===0,'Backfill read historical telemetry on main thread');
+  check(await count(stores.activityCurves)===size,'Incomplete derivatives');
+  passed('one worker read and calculation per initial ride');
+  const revision=initial.progress.revision;
+  mark('warm indexed queries');
+  const activity=[],period=[];
+  for(let i=0;i<30;i++){
+    const index=(i*47)%size;
+    activity.push(await measuredQuery(revision,{kind:'activity',date:dateAt(index),selectedId:entries[index].id}));
+    const start=i%3===0?0:Math.max(0,index-45),end=i%3===0?size-1:Math.min(size-1,index+45);
+    period.push(await measuredQuery(revision,{kind:'performance',period:{start:dateAt(start),end:dateAt(end)},selectedIds:[entries[index].id]}));
+  }
+  receipt.lookup=stats(activity);receipt.period=stats(period);
+  await measuredQuery(revision,{kind:'activity',date:shift(dateAt(size-1),90)});
+  await measuredQuery(revision,{kind:'activity',date:shift(dateAt(0),-1)});
+  await measuredQuery(revision,{kind:'performance',period:null});
+  passed('warm queries agree with independent 1/5/60-second peak and contributor oracle');
+  mark('reopen without recalculation');
+  db.close();db=await openHistoricalDatabase(name);
+  const reopened=await coordinate();receipt.reopen=boundedRun(reopened);
+  check(reopened.jobs===0&&reopened.sourceReadRequests===0&&reopened.curveCalculations===0&&reopened.generations.length===0&&reopened.progress.generationId===initial.progress.generationId,'Reopen repeated historical work');
+  receipt.firstReopenedLookupMs=round(await measuredQuery(reopened.progress.revision,{kind:'activity',date:dateAt(size-1)}));
+  passed('reopen reuses published generation without reads/calculations');
+  mark('single activity append');
+  const append=synthetic(size);
+  t=performance.now();await commitHistoricalSourceChanges(db,[{kind:'put',row:append}]);receipt.appendSourceWriteMs=round(performance.now()-t);
+  check((await queryHistoricalGeneration(db,revision,{kind:'performance',period:null},()=>true)).status==='pending','Obsolete publication visible after append');
+  const updated=await coordinate();receipt.append=boundedRun(updated);
+  check(updated.curveCalculations===1&&updated.sourceReadRequests===1&&updated.generations.length===1,'Append did not isolate numerical calculation');
+  check(updated.generations[0].cumulativeRecomputed<updated.generations[0].points && updated.generations[0].rollingRecomputed<updated.generations[0].points,'Append rebuilt unaffected ranges');
+  await measuredQuery(updated.progress.revision,{kind:'activity',date:dateAt(size)});
+  check(await count(stores.activities)===size+1&&await count(stores.activityCurves)===size+1,'Append row count mismatch');
+  passed('append calculates one ride and rejects obsolete publication');
+  receipt.mainThreadSourceReads=mainReads;
+  // The guarded source-write transaction may read the one appended row; distinguish that from historical queries.
+  receipt.mainThreadSourceReadsNote='Includes explicit append source-write transaction; each historical query independently asserts zero source reads; cold backfill asserts zero main-thread source reads.';
+  receipt.eventLoopLag=stats(lag);receipt.sampledMainHeapPeakBytes=heapPeak;
+  clearInterval(lagTimer);lagTimer=undefined;
+  receipt.activityDerivativeJsonBytes=await compactBytes(stores.activityCurves);
+  receipt.analyticalStateJsonBytes=await compactBytes(stores.analyticalState);
+  receipt.historicalDerivativeJsonBytes=await compactBytes(stores.historicalCurves);
+  receipt.storageAfter=await navigator.storage.estimate();
+  receipt.latencyTargets={lookupP95AtMost100:receipt.lookup.p95Ms<=100,periodP95AtMost250:receipt.period.p95Ms<=250,lookupEverySampleAtMost100:receipt.lookup.maxMs<=100,periodEverySampleAtMost250:receipt.period.maxMs<=250};
+  receipt.status=Object.values(receipt.latencyTargets).every(Boolean)?'pass':'fail';
+  if(receipt.status==='fail')receipt.reason='Latency target missed';
+  mark('complete');
+}catch(error){
+  receipt.status='fail';receipt.reason=String(error?.message??error).slice(0,300);
+}finally{
+  if(lagTimer!==undefined)clearInterval(lagTimer);
+  for(const restore of restorers)restore();
+  db?.close();
+  try{await removeSynthetic();receipt.cleanup='PASS';}catch{receipt.cleanup='FAIL';receipt.status='fail';}
+  output.textContent=JSON.stringify(receipt);output.dataset.status=receipt.status;
+}
+</script>
+</html>

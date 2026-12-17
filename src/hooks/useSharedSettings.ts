@@ -26,7 +26,7 @@ import {
   getAllStoredFitFiles,
   getAllIndexedDbRows,
   extractStoredFileBytes,
-  saveActivityData,
+  cacheActivityOriginalFile,
   ensureActivityFilename,
 } from '../services/storage';
 import { downloadActivityFit } from '../services/garmin/garminActivities';
@@ -453,20 +453,18 @@ export function useSharedSettings() {
               (h.name ? `${h.name}_${gId}.fit` : `Garmin_Activity_${gId}.fit`);
             const safeName = ensureActivityFilename(rawFileName, '.fit');
 
-            await saveActivityData(h.id, {
-              ...(rowData || {}),
-              fullSummary: rowData?.fullSummary || h.fullSummary,
+            const cached = await cacheActivityOriginalFile(h.id, rowData, {
               originalFileBytes: buffer,
               originalFile: new Blob([buffer], { type: 'application/octet-stream' }),
               originalFileName: safeName,
               originalFileType: 'application/octet-stream',
               garminActivityId: gId,
-            });
+            }).catch(() => false);
 
             addFileToZip(safeName, bytes);
             coveredSignatures.add(sig);
             seenGarminIds.add(gId);
-            backfilledCount++;
+            if (cached) backfilledCount++;
             continue;
           }
         } catch (err) {

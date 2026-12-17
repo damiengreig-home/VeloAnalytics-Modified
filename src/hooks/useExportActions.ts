@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import { ActivitySummary, CyclingDataPoint } from '../types';
 import {
   getActivityData,
-  saveActivityData,
+  cacheActivityOriginalFile,
   ensureActivityFilename,
   reconstructStoredFile,
 } from '../services/storage';
@@ -138,16 +138,13 @@ export const useExportActions = (
           setOriginalFile(backfilledFile);
 
           if (currentActivityId) {
-            await saveActivityData(currentActivityId, {
-              ...(stored || {}),
-              fullSummary: stored?.fullSummary || summary,
-              fullData: stored?.fullData || data,
+            await cacheActivityOriginalFile(currentActivityId, stored, {
               originalFileBytes: buffer,
               originalFile: new Blob([buffer], { type: 'application/octet-stream' }),
               originalFileName: safeFileName,
               originalFileType: 'application/octet-stream',
               garminActivityId: garminId,
-            });
+            }).catch(() => false); // Export remains available even when caching is rejected.
           }
         }
       }

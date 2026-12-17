@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 concurrent browsing contexts and publication recovery</title>
+<pre id="result" data-status="running">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { coordinateHistoricalHistory } from '../../src/services/historicalCoordinator.ts';
+import { reconcileHistoricalCatalogue, claimHistoricalJob, readHistoricalJobSource, finishHistoricalJob } from '../../src/services/historicalJobStore.ts';
+import { readGenerationInput, buildGeneration, publishGeneration, queryHistoricalGeneration } from '../../src/services/historicalGenerationStore.ts';
+import { notifyHistoricalSourceChange, subscribeHistoricalChanges } from '../../src/lib/historicalRuntime.ts';
+import { materialiseActivityCurve } from '../../src/lib/historicalCurveRecords.ts';
+import { emptyAthleteProfile } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+
+const output=document.getElementById('result'), params=new URL(location.href).searchParams;
+const name=params.get('name') ?? 'va-his-011-concurrency-'+crypto.randomUUID();
+const key=name+'-catalogue';
+const check=(condition,message)=>{if(!condition)throw new Error(message);};
+const get=(db,store,id)=>new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readonly'), request=tx.objectStore(store).get(id);
+  tx.oncomplete=()=>resolve(request.result);tx.onabort=()=>reject(tx.error);
+});
+const all=(db,store)=>new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readonly'), request=tx.objectStore(store).getAll();
+  tx.oncomplete=()=>resolve(request.result);tx.onabort=()=>reject(tx.error);
+});
+const meta=db=>get(db,stores.state,HISTORICAL_STATE_ID);
+const rev=m=>({sourceEpoch:m.sourceEpoch,catalogueIdentity:m.catalogueIdentity});
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const defaults={cp:250,maxHR:190,cpMode:'estimated',restingHR:55,thresholdRunPaceSecPerKm:270,criticalSwimSpeedSecPer100m:110,
+  powerZoneDefinitions:[{name:'Z1',percentMin:0,percentMax:100,color:'#94a3b8'}],
+  hrZoneDefinitions:[{name:'Z1',percentMin:0,percentMax:100,color:'#94a3b8'}]};
+const date='2026-01-01';
+const snapshot=snapshotForActivity(emptyAthleteProfile(),{basis:'fit_session',localDate:date},defaults);
+const entry=id=>({id,date,profileIdentity:profileSemanticKey(snapshot),exclusion:null});
+const row=(id,power)=>({id,data:{fullSummary:{name:'Synthetic',source:'fit',profileSnapshot:snapshot,powerProcessing:{origin:'source'}},
+  fullData:Array.from({length:121},(_,i)=>({timestamp:new Date(Date.parse(date+'T00:00:00Z')+i*1000),power,speed:30,heartRate:140,cadence:80})),
+  originalFileBytes:new Uint8Array([1,2,3]).buffer}});
+const guard=token=>()=>localStorage.getItem(key)===token;
+async function runCoordinator(entries,token){
+  let last,reads=0,calculations=0;
+  await coordinateHistoricalHistory(entries,guard(token),new AbortController().signal,value=>{last=value;},false,
+    {databaseName:name,observe:e=>{if(e.kind==='job'){reads+=e.sourceReadRequests;calculations+=e.curveCalculations;}}});
+  return {last,reads,calculations};
+}
+async function useDB(fn){const db=await openHistoricalDatabase(name);try{return await fn(db);}finally{db.close();}}
+async function query(db,revision,token){return queryHistoricalGeneration(db,revision,{kind:'performance',period:null},guard(token));}
+
+if(params.get('peer')==='1'){
+  check(name.startsWith('va-his-011-concurrency-')&&window.opener,'Invalid synthetic peer');
+  let notices=0, storageNotices=0, unsubscribe;
+  const onStorage=e=>{if(e.key===key)storageNotices++;};
+  const actions={
+    listen:()=>{unsubscribe=subscribeHistoricalChanges(()=>notices++);window.addEventListener('storage',onStorage);return true;},
+    events:async()=>{for(let i=0;i<100&&(!notices||!storageNotices);i++)await pause(50);return {notices,storageNotices};},
+    coordinate:({entries,token})=>runCoordinator(entries,token),
+    claim:({id,revision})=>useDB(db=>claimHistoricalJob(db,id,revision,'peer')),
+    finish:({ticket})=>useDB(db=>finishHistoricalJob(db,ticket,{kind:'failed'})),
+    publish:({build,token})=>useDB(db=>publishGeneration(db,build,guard(token))),
+    query:({revision,token})=>useDB(db=>query(db,revision,token)),
+    close:()=>{unsubscribe?.();window.removeEventListener('storage',onStorage);return true;}
+  };
+  window.addEventListener('message',async e=>{
+    if(e.origin!==location.origin||e.source!==window.opener||e.data?.name!==name)return;
+    const {id,action,args}=e.data;
+    try{check(Object.hasOwn(actions,action),'Unknown peer action');const result=await actions[action](args??{});
+      window.opener.postMessage({name,id,result},location.origin);
+    }catch(error){window.opener.postMessage({name,id,error:String(error?.message??error).slice(0,200)},location.origin);}
+  });
+  window.opener.postMessage({name,ready:true},location.origin);
+}else{
+  let peer,db,readyResolve,seq=0;
+  const pending=new Map(), results=[];
+  const ready=new Promise(resolve=>{readyResolve=resolve;});
+  const onMessage=e=>{
+    if(e.origin!==location.origin||e.source!==peer||e.data?.name!==name)return;
+    if(e.data.ready){readyResolve();return;}
+    const waiter=pending.get(e.data.id);if(!waiter)return;
+    clearTimeout(waiter.timer);pending.delete(e.data.id);
+    if(e.data.error)waiter.reject(new Error(e.data.error));else waiter.resolve(e.data.result);
+  };
+  const rpc=(action,args)=>new Promise((resolve,reject)=>{
+    const id=++seq, timer=setTimeout(()=>{pending.delete(id);reject(new Error('Peer timeout: '+action));},30000);
+    pending.set(id,{resolve,reject,timer});
+    peer.postMessage({name,id,action,args},location.origin);
+  });
+  async function run(label,fn){await fn();results.push(label+': PASS');}
+  const entries=Array.from({length:12},(_,i)=>entry('ride-'+i));
+  let token='initial', revision, published;
+  try{
+    window.addEventListener('message',onMessage);
+    const url=new URL(location.href);url.searchParams.set('peer','1');url.searchParams.set('name',name);
+    peer=window.open(url.href,'_blank');
+    check(peer,'Could not open isolated peer tab');
+    await Promise.race([ready,pause(15000).then(()=>{throw new Error('Peer startup timeout');})]);
+    db=await openHistoricalDatabase(name);
+    await run('actual second browsing context receives source and storage notifications',async()=>{
+      await rpc('listen');localStorage.setItem(key,token);notifyHistoricalSourceChange();
+      const events=await rpc('events');check(events.notices>0&&events.storageNotices>0,'Cross-context notification missing');
+    });
+    await run('competing coordinators calculate each ride once and publish one current generation',async()=>{
+      await commitHistoricalSourceChanges(db,entries.map((e,i)=>({kind:'put',row:row(e.id,200+i)})));
+      check(await reconcileHistoricalCatalogue(db,entries,rev(await meta(db)),guard(token)),'Initial reconciliation failed');
+      const activeRevision=rev(await meta(db));
+      const claims=await Promise.all([claimHistoricalJob(db,entries[0].id,activeRevision,'parent'),rpc('claim',{id:entries[0].id,revision:activeRevision})]);
+      check(claims.filter(Boolean).length===1,'Concurrent contexts acquired duplicate leases');
+      check(await finishHistoricalJob(db,claims.find(Boolean),{kind:'cancelled'}),'Could not release test lease');
+      const runs=await Promise.all([runCoordinator(entries,token),rpc('coordinate',{entries,token})]);
+      check(runs.every(r=>['ready','superseded'].includes(r.last?.status)),'Coordinator failed');
+      check(runs.reduce((n,r)=>n+r.reads,0)===entries.length&&runs.reduce((n,r)=>n+r.calculations,0)===entries.length,'Concurrent duplicated or lost calculations');
+      const current=await meta(db);revision=rev(current);published=current.published;
+      check(current.status==='ready'&&published,'No current publication');
+      check((await all(db,stores.activityCurves)).length===entries.length,'Wrong derivative count');
+      const reopened=await rpc('coordinate',{entries,token});check(reopened.last?.status==='ready'&&reopened.reads===0&&reopened.calculations===0&&reopened.last.generationId===published.id,'Peer reopening repeated work');
+    });
+    await run('source replacement rejects peer lease and stale publication',async()=>{
+      const id='ride-0';
+      await commitHistoricalSourceChanges(db,[{kind:'put',row:row(id,300)}]);
+      check(await reconcileHistoricalCatalogue(db,entries,rev(await meta(db)),guard(token)),'Reconciliation failed');
+      const ticket=await rpc('claim',{id,revision:rev(await meta(db))});check(ticket,'Peer claim missing');
+      await commitHistoricalSourceChanges(db,[{kind:'put',row:row(id,400)}]);
+      check(!(await rpc('finish',{ticket})),'Obsolete peer lease committed');
+      check((await rpc('query',{revision,token})).status==='pending','Peer returned stale publication');
+      check(await reconcileHistoricalCatalogue(db,entries,rev(await meta(db)),guard(token)),'Replacement reconciliation failed');
+      revision=rev(await meta(db));
+      const next=await claimHistoricalJob(db,id,revision,'parent');check(next,'Replacement job missing');
+      const payload=await readHistoricalJobSource(db,next);
+      const record=await materialiseActivityCurve({id,date,sourceRevision:next.sourceRevision},payload.source.data.fullSummary,payload.source.data.fullData);
+      check(record&&await finishHistoricalJob(db,next,{kind:'ready',record}),'Replacement curve failed');
+    });
+    await run('publication abort preserves previous pointer and dirty state; concurrent retry publishes once',async()=>{
+      const before=await meta(db), oldRows=await all(db,stores.historicalCurves);
+      const input=await readGenerationInput(db,revision,guard(token));check(input,'Missing generation input');
+      const build=buildGeneration(input);check(build.index.points.length>0,'Empty generation');
+      // Force a real IndexedDB ConstraintError after staging at least one new record.
+      const invalid={...build,index:{...build.index,points:[...build.index.points,build.index.points[0]]}};
+      let rejected=false;try{await publishGeneration(db,invalid,guard(token));}catch(error){rejected=error?.name==='ConstraintError';}
+      check(rejected,'Expected constraint abort not observed');
+      check(JSON.stringify(await meta(db))===JSON.stringify(before),'Abort changed metadata');
+      check(JSON.stringify(await all(db,stores.historicalCurves))===JSON.stringify(oldRows),'Abort changed historical records');
+      check((await query(db,revision,token)).status==='pending','Abort exposed stale results');
+      const attempts=await Promise.all([publishGeneration(db,build,guard(token)),rpc('publish',{build,token})]);
+      check(attempts.filter(Boolean).length===1,'Concurrent publication was not compare-and-swap');
+      const next=(await meta(db)).published;
+      check(next.id!==published.id&&(await all(db,stores.historicalCurves)).every(p=>p.generationId===next.id),'Previous generation not retired');
+      const current=await rpc('query',{revision,token});
+      check(current.status==='ready'&&current.allTimeBest.power.find(p=>p.duration===5).value===400,'Recovered comparison incorrect');
+      check((await get(db,stores.activities,'ride-0')).data.fullData[0].power===400,'Replacement source lost');
+    });
+    await run('changed catalogue guard withholds results in outdated peer',async()=>{
+      const oldToken=token;token='changed';localStorage.setItem(key,token);
+      check((await rpc('query',{revision,token:oldToken})).status==='pending','Obsolete catalogue accepted');
+      check((await query(db,revision,token)).status==='ready','Current guard rejected');
+    });
+    await rpc('close');
+    output.textContent=results.join('\n')+'\n5/5 PASS';output.dataset.status='pass';
+  }catch(error){output.textContent=results.join('\n')+'\nFAIL: '+String(error);output.dataset.status='fail';}
+  finally{
+    for(const waiter of pending.values()){clearTimeout(waiter.timer);waiter.reject(new Error('Fixture ended'));}
+    window.removeEventListener('message',onMessage);
+    peer?.close();db?.close();localStorage.removeItem(key);indexedDB.deleteDatabase(name);
+  }
+}
+</script>
+</html>
