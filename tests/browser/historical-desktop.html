@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 isolated desktop qualification</title>
+<style>body{font:16px system-ui;margin:2rem;max-width:70rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:.5rem;text-align:left}pre{white-space:pre-wrap}a{display:inline-block;margin:1rem 0}button{padding:.5rem}[hidden]{display:none!important}</style>
+<h1>VA-HIS-011 synthetic desktop qualification</h1>
+<p>This fixture is for a new isolated browser profile only. No original FIT files or private athlete data are used.</p>
+<pre id="result" data-status="running">Preparing synthetic catalogue</pre>
+<a id="application" href="/" target="_blank" rel="noopener" hidden>Open qualification application in a new tab</a>
+<table><thead><tr><th>Ride</th><th>Date</th><th>Power (W)</th><th>HR (BPM)</th><th>Speed (km/h)</th><th>Cadence (RPM)</th></tr></thead><tbody id="rides"></tbody></table>
+<h2>Read-only diagnostics</h2>
+<p>Refresh after backfill, navigation, period changes and application reload. The generation and calculation timestamps should not change for read-only operations.</p>
+<button id="inspect" disabled>Refresh diagnostics</button>
+<pre id="diagnostics">Not yet inspected</pre>
+<script type="module">
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { loadOrMigrateAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { snapshotForActivity, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+import { HISTORICAL_DB_NAME, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+
+const result=document.getElementById('result'), diagnostics=document.getElementById('diagnostics'), inspect=document.getElementById('inspect');
+const marker='va-his-011-synthetic-desktop';
+const rides=[
+  ['July reference','2026-07-01',350,150,35,95],
+  ['October first','2026-10-01',200,130,25,80],
+  ['October second','2026-10-15',250,140,30,85],
+  ['December later','2026-12-01',400,160,40,100],
+];
+const check=(value,message)=>{if(!value)throw new Error(message);};
+const request=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+const complete=tx=>new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error??new Error('Transaction aborted'));});
+function openExisting(){return request(indexedDB.open(HISTORICAL_DB_NAME));}
+for(const row of rides){
+  const tr=document.createElement('tr');
+  for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td);}
+  document.getElementById('rides').append(tr);
+}
+async function inspectState(){
+  check(localStorage.getItem(marker)==='ready','Not a seeded synthetic origin');
+  const list=await indexedDB.databases();
+  check(list.some(d=>d.name===HISTORICAL_DB_NAME),'Synthetic database missing');
+  const db=await openExisting();
+  try{
+    const data={schemaVersion:db.version};
+    if(db.version===2){
+      const tx=db.transaction([stores.activities,stores.activityCurves,stores.state,stores.analyticalState],'readonly');
+      const done=complete(tx);
+      const sourceCount=tx.objectStore(stores.activities).count(), compact=tx.objectStore(stores.activityCurves).getAll();
+      const state=tx.objectStore(stores.state).get(HISTORICAL_STATE_ID), jobs=tx.objectStore(stores.analyticalState).getAll();
+      await done;
+      data.sourceCount=sourceCount.result;
+      data.status=state.result?.status??null;
+      data.sourceEpoch=state.result?.sourceEpoch??null;
+      data.generationId=state.result?.published?.id??null;
+      data.coverage=state.result?.coverage??null;
+      data.jobStatuses=jobs.result.map(j=>({id:j.id,status:j.status}));
+      data.curves=compact.result.map(c=>({id:c.id,calculatedAt:c.calculatedAt,sourceRevision:c.sourceRevision}));
+    }else{
+      const tx=db.transaction(stores.activities,'readonly'), done=complete(tx);
+      const count=tx.objectStore(stores.activities).count();await done;data.sourceCount=count.result;
+    }
+    diagnostics.textContent=JSON.stringify(data,null,2);
+  }finally{db.close();}
+}
+inspect.onclick=()=>{void inspectState().catch(error=>{diagnostics.textContent='Inspection failed: '+String(error);});};
+try{
+  check(location.hostname==='127.0.0.1'&&location.protocol==='http:','Loopback origin required');
+  check(import.meta.env.VITE_HISTORICAL_CURVES_V2==='true','Persistent qualification build required');
+  if(localStorage.getItem(marker)!=='ready'){
+    check(localStorage.length===0,'Refusing to seed nonempty localStorage');
+    check(typeof indexedDB.databases==='function','Browser inventory API required');
+    check((await indexedDB.databases()).length===0,'Refusing to seed an existing database origin');
+    localStorage.setItem('veloanalytics_cp','250');
+    localStorage.setItem('veloanalytics_max_hr','190');
+    localStorage.setItem('veloanalytics_autoupdate_cp','false');
+    const profile=loadOrMigrateAthleteProfile(localStorage,PROFILE_DEFAULTS);
+    const catalogue=[], rows=[];
+    for(const [i,[label,date,power,heartRate,speed,cadence]] of rides.entries()){
+      const id='va-synthetic-'+(i+1), name='Synthetic '+label, startTime=new Date(date+'T06:00:00Z');
+      const evidence={basis:'fit_session',localDate:date};
+      const profileSnapshot=snapshotForActivity(profile,evidence,PROFILE_DEFAULTS);
+      const duration=3600,distance=speed*1000;
+      const fullSummary={name,startTime,profileStartEvidence:evidence,profileSnapshot,source:'fit',sportCategory:'cycling',
+        powerProcessing:{origin:'source'},duration,distance,avgPower:power,maxPower:power,xPower:power,
+        avgHeartRate:heartRate,maxHeartRate:heartRate,avgSpeed:speed,maxSpeed:speed,avgCadence:cadence,maxCadence:cadence,
+        bikeScore:100*(power/250)**2,relativeIntensity:power/250,work:power*duration/1000,totalAscent:0};
+      const fullData=Array.from({length:duration+1},(_,second)=>({timestamp:new Date(startTime.getTime()+1000*second),power,heartRate,speed,cadence,distance:distance*second/duration,altitude:100,slope:0}));
+      rows.push({id,data:{fullSummary,fullData}});
+      const {profileSnapshot:ignoredReceipt,powerProcessing:ignoredPower,...summary}=fullSummary;
+      catalogue.push({...summary,id,date,startTime:startTime.toISOString(),profileInputIdentity:profileSemanticKey(profileSnapshot),bikeId:'default-bike',cp:250});
+    }
+    const open=indexedDB.open(HISTORICAL_DB_NAME,1);
+    open.onupgradeneeded=()=>open.result.createObjectStore(stores.activities,{keyPath:'id'});
+    const db=await request(open);
+    try{const tx=db.transaction(stores.activities,'readwrite'), done=complete(tx);
+      for(const row of rows)tx.objectStore(stores.activities).add(row);
+      await done;
+    }finally{db.close();}
+    localStorage.setItem('veloanalytics_history',JSON.stringify(catalogue));
+    localStorage.setItem(marker,'ready');
+  }
+  await inspectState();
+  result.textContent='Synthetic source prepared: 4 rides, 14,404 telemetry observations. Open the application in the new tab; it should upgrade schema 1 to schema 2 and publish 4 qualified curves.';
+  result.dataset.status='pass';
+  document.getElementById('application').hidden=false;
+  inspect.disabled=false;
+}catch(error){result.textContent='FAIL: '+String(error);result.dataset.status='fail';}
+</script>
+</html>
