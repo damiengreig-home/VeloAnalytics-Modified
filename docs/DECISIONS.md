@@ -89,3 +89,13 @@ Approval of documentation does not authorise application implementation, binary 
 | Date | Decision | Authority | Status |
 | --- | --- | --- | --- |
 | 2026-12-17 | R53–R59 final desktop checks confirmed; retain the previously approved VA-HIS-011 deferral and next-delivery priority | Owner explicitly confirmed R53–R59, following conditional instruction to transition PR after validation | Desktop acceptance recorded; final PR approval and integration separate |
+
+---
+
+## VA-HIS-011 physical implementation decisions
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-17 | Initial metric-curve tranche implementation assigned on one feature branch | Owner approved to continue | Authorised |
+| 2026-12-17 | P1–P8: same database with dedicated stores; activity/expiry dates; versioned analytical fingerprint; staged atomic generation; persistent ownership and revision guards; rebuildable derivatives with unchanged archives; non-destructive export deduplication; earliest-date/ascending-ID tie rule | Owner approved all recommendations; see DESIGN physical design | Approved |
+| 2026-12-17 | VA-CHT-005 owner acceptance R53–R59 and integration through PR #10 at f886edc2f0162486db852d09e52dddd06a7da962 | Prior owner confirmation and verified GitHub merge metadata | Accepted and integrated within bounded desktop scope |

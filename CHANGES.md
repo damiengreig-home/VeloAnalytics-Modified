@@ -163,3 +163,12 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - 2026-12-17: Record VA-CHT-005 owner-local technical/HTTP qualification (194/194 at d772f640c90afced6060c1adbe5a5ff9b6dcd386); final visual confirmation outstanding. Owner approved D17–D27 and priority-next VA-HIS-011 persistent, incremental effective-dated historical metrics; reconcile dependencies and retain later historical zone/dense-duration scope. Documentation only; no implementation of persistent history or additional dependency changes.
 
 - 2026-12-17: Owner confirmed VA-CHT-005 final desktop checks R53–R59. Technical and HTTP evidence at d772f64 remains applicable to unchanged implementation. Close implementation checkpoint; historical scalability and as-of comparisons remain prioritised VA-HIS-011. Documentation only; no release or integration claimed.
+
+---
+
+### VA-HIS-011 initial compact reference aggregation (2026-12-17 AWST)
+
+Contributor identifier: ChatGPT (on behalf of fork owner).
+
+- Recorded owner-approved physical storage and lifecycle design; reconciled VA-CHT-005 acceptance and integration.
+- Added a pure compact curve reference aggregator, date and expiry change-point index, deterministic contributor provenance and focused synthetic tests. Existing telemetry engine, database schema and chart consumers remain unchanged at this checkpoint. No performance, migration or browser qualification claimed.

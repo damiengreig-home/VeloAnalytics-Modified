@@ -109,3 +109,17 @@ Owner approved D17–D27 on 2026-12-17 AWST. The current session-local catalogue
 - **D27:** Verify numerical equivalence, bounded resource use and a representative 1,500+ activity dataset. Warm comparison lookup/metric selection <=100 ms and period selection <=250 ms are proposed targets, not measured performance; document measurement scope. Zero full historical telemetry scans during selection, metric and period changes, or normal reopen with current cache. Keep native/release and future dense-duration/zone functionality out of the initial tranche.
 
 The physical record schema, worker protocol and transactional recovery details must be qualified against actual source paths in the assigned implementation session. Preserve existing calculations, original data and source-date provenance. Later historical zone scope remains tracked in VA-HIS-011 subject to its original zone and catalogue dependencies.
+
+---
+
+### VA-HIS-011 approved physical design (2026-12-17 AWST)
+
+The owner approved P1–P8 in the assigned child session. Retain the existing VeloAnalyticsDB and upgrade non-destructively to schema version 2. Proposed store identifiers are activityAnalyticalState (activity identity and qualification), activityMetricCurves (versioned compact per-activity curves), historicalMetricCurves (generation and effective date) and historicalMetricState (publication and resumable work). Preserve activities and original source bytes.
+
+- Materialise activity dates and rolling expiry dates; cumulative bests include all eligible same-day rides and rolling bests expire at contribution date +90 calendar days. Equal values prefer earliest qualifying local date then ascending activity ID. Custom periods aggregate compact records only.
+- Use a versioned fingerprint of relevant processed timestamps, metric observations and qualification inputs at admission, mutation or legacy backfill. Track date and eligibility separately; no historical telemetry scans on normal reads. Method changes invalidate incompatible derivatives.
+- Stage historical generations, validate source revisions and catalogue identity at publication, and publish atomically. Recalculate affected cumulative and rolling ranges, using both dates for moves. The initial pure compact reference index is not the incremental storage implementation.
+- Use persistent job ownership with revision and generation guards; cross-tab notification is advisory, not publication authority. Source and invalidation commits share an IndexedDB transaction where feasible. Reconcile catalogue/localStorage changes with durable state before publication; do not present stale or incomplete results as complete.
+- Derivatives are rebuildable and excluded from existing archive formats; restore reconciles source availability and catalogue membership. Deduplicate exported files without deleting source rows. Do not introduce destructive repair.
+
+Execution slices: compact numerical reference and regression oracle; non-destructive version-1 fixture and schema migration; source identity and mutation transactions; worker and resumable jobs; affected-range generation publication; Activity and Performance consumers; browser recovery, concurrency and representative-scale qualification. Keep all runtime changes gated by relevant executable evidence. No new dependencies, workflows, native qualification or private telemetry.

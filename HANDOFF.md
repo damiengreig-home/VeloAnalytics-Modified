@@ -6,7 +6,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work. Last completed implementation: VA-CHT-005, Custom chart composition and analytical reference overlays (desktop web scope).
+Status: in-progress. Active package: VA-HIS-011 initial persistent effective-dated metric curve tranche. VA-CHT-005 owner accepted and integrated via PR #10 at f886edc2f0162486db852d09e52dddd06a7da962 on 2026-12-17 AWST.
 
 VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 owner accepted and integrated via PR #8 at `7893aecbacda88da695fdb62c43e41bee69bbb7f` on 2026-12-04 AWST within bounded desktop web scope. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
@@ -47,6 +47,12 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 - Owner reported repeated historical catalogue scans; approved D17–D27 and prioritised VA-HIS-011 as the next delivery after VA-CHT-005 acceptance and integration. Known performance limitation remains until that implementation. Do not load the full historical dataset as a scale-qualified workflow.
 - Preserve VA-DYN-007 clipped angular labels and VA-QA-014 accessibility/measurement follow-ups. Owner alone integrates.
 
+## VA-HIS-011 active checkpoint
+
+- Owner assigned implementation and approved P1–P8; see [DESIGN](docs/DESIGN.md) and [DECISIONS](docs/DECISIONS.md). The authorised branch is feature/va-his-011-persistent-historical-metric-curves from verified baseline f886edc2f0162486db852d09e52dddd06a7da962.
+- Initial pure compact reference aggregation and focused tests added; not integrated with storage or charts. Isolated Node 22.16.0 execution with only the existing metric/duration declarations as a dependency fixture passed four new tests. This is not full repository, TypeScript, browser or scale qualification; initial red was missing module, not an observed behavioural regression. Full Node 24.23.0/Bun 1.4.5 environment unavailable to this session. No database migration, source mutation or PR review performed.
+- AOS retrieved at bb7555eacac3c81f35e04939fefd90c19c8b4193; compatible planning and test practices manually applied using pinned Superpowers instruction sources. Native skills and independent review not performed. No other repository writes.
+
 ## Next authorised action
 
-VA-CHT-005 implementation and desktop qualification are complete within the demonstrated scope. No active implementation remains. Following owner integration of VA-CHT-005, the master may assign VA-HIS-011 using [ROADMAP](docs/ROADMAP.md), [WORK-PACKAGES](docs/WORK-PACKAGES.md#va-his-011--persistent-effective-dated-historical-metric-curves) and [DESIGN](docs/DESIGN.md#va-his-011-persistent-effective-dated-metric-history). Do not start the next package in this session or on this feature branch. Reverify current AOS and integrated source baseline. AOS `bb7555eacac3c81f35e04939fefd90c19c8b4193` retrieved for the documentation disposition; relevant canonical development, architecture, evidence, roadmap, review and checkpoint guidance applied manually. No native external skill invocation or independent reviewer.
+Complete caller inventory and version-1 migration fixtures, qualify analytical identity and transaction protocol, then implement non-destructive migration, mutation lifecycle, worker and chart queries on the same branch. Verify actual toolchain and supported browser; keep derivatives withheld until a qualified generation is published. Complete exact-head regression, security, performance and review gates before owner acceptance. Historical zones and dense durations remain deferred; native build, release and owner merge excluded.

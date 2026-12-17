@@ -13,8 +13,8 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-UI-003 | Three-page navigation and shared state | 002 | Accepted |
 | VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Accepted |
 | VA-UI-024 | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Accepted |
-| VA-CHT-005 | Custom chart composition and analytical reference overlays (desktop web validated) | 003 | Implemented |
-| VA-HIS-011 | Persistent, incremental, effective-dated historical metric curves (priority next); historical zones follow-up | 005 (integrated), 004, 024; later zones: 009, 010 | Proposed |
+| VA-CHT-005 | Custom chart composition and analytical reference overlays (desktop web validated) | 003 | Accepted |
+| VA-HIS-011 | Persistent, incremental, effective-dated historical metric curves (priority next); historical zones follow-up | 005 (integrated), 004, 024; later zones: 009, 010 | In progress |
 | VA-ACT-006 | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
 | VA-DYN-007 | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
 | VA-ANA-008 | Metric-duration engine and activity curve | 004, 006 | Proposed |
