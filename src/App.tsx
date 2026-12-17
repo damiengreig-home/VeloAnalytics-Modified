@@ -542,8 +542,12 @@ export default function App() {
       return;
     }
     if (!window.confirm('Delete this recorded activity?')) return;
-    await baseRemoveFromHistory(id);
-    clearRemovedSelection([id]);
+    try {
+      await baseRemoveFromHistory(id);
+      clearRemovedSelection([id]);
+    } catch {
+      window.alert('Activity deletion failed; the catalogue was not updated.');
+    }
   };
 
   const removeMultipleFromHistory = async (ids: string[]) => {
@@ -553,8 +557,12 @@ export default function App() {
       return;
     }
     if (!window.confirm('Delete ' + ids.length + ' recorded activities?')) return;
-    await baseRemoveMultipleFromHistory(ids);
-    clearRemovedSelection(ids);
+    try {
+      await baseRemoveMultipleFromHistory(ids);
+      clearRemovedSelection(ids);
+    } catch {
+      window.alert('Activity deletion failed; the catalogue was not updated.');
+    }
   };
 
   const updateActivityName = (id: string, newName: string) => {

@@ -180,3 +180,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added compact catalogue reconciliation and persisted per-activity job ownership, expiry, cancellation and revision-guarded commits. Added dedicated historical curve worker and synthetic browser fixture; production scheduling and publication remain outstanding. No browser qualification claimed.
 
 - Added incremental compact historical change-point reconstruction, guarded generation publication and indexed historical comparison queries with contributor provenance and exclusion counts. Existing application consumers remain unchanged pending lifecycle integration and browser qualification.
+
+- Prepared version-aware application storage mutation adapters, commit-before-catalogue deletion and guarded original-file-only caching for Garmin exports; restricted strength summary edits to their edited fields. Production opener remains at version 1 pending scheduler and query integration. Added focused backfill tests and synthetic original-cache browser fixture.

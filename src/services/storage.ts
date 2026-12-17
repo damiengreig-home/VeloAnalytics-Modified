@@ -1,4 +1,7 @@
 import { getActivitySignature } from '../lib/utils';
+import { planOriginalFileBackfill, type OriginalFileBackfill } from '../lib/originalFileBackfill.ts';
+import { HISTORICAL_DB_VERSION } from './historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges, SourceConflictError } from './historicalSourceTransactions.ts';
 
 /**
  * Simple IndexedDB wrapper for storing large activity data.
@@ -12,7 +15,7 @@ export async function openDB(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => { const db = request.result; db.onversionchange = () => db.close(); resolve(db); };
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
@@ -26,6 +29,10 @@ export async function openDB(): Promise<IDBDatabase> {
 export async function saveActivityData(id: string, data: any): Promise<void> {
   const db = await openDB();
   try {
+    if (db.version === HISTORICAL_DB_VERSION) {
+      await commitHistoricalSourceChanges(db, [{ kind: 'put', row: { id, data } }]);
+      return;
+    }
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readwrite');
       transaction.oncomplete = () => resolve();
@@ -40,22 +47,9 @@ export async function saveActivityData(id: string, data: any): Promise<void> {
 
 export async function getActivityData(id: string): Promise<any> {
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(id);
-
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result?.data || null);
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
-    });
+    return await readActivityMetricData(id);
   } catch (err) {
-    console.warn(`[IndexedDB] Could not get activity data for ${id}:`, err);
+    console.warn('[IndexedDB] Could not get activity data:', err);
     return null;
   }
 }
@@ -67,80 +61,59 @@ export async function readActivityMetricData(id: string): Promise<any> {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readonly');
       const request = transaction.objectStore(STORE_NAME).get(id);
-      request.onsuccess = () => resolve(request.result?.data ?? null);
-      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => resolve(request.result?.data ?? null);
       transaction.onabort = () => reject(transaction.error || new Error('Activity read aborted'));
     });
   } finally { db.close(); }
 }
 
 export async function deleteActivityData(id: string): Promise<void> {
-  try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.delete(id);
+  await deleteMultipleActivityData([id]);
+}
 
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
+/** Only explicitly requested deletion. Catalogue callers must wait for commit. */
+export async function deleteMultipleActivityData(ids: readonly string[]): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return;
+  if (unique.some(id => typeof id !== 'string' || !id)) throw new Error('Invalid activity ID');
+  const db = await openDB();
+  try {
+    if (db.version === HISTORICAL_DB_VERSION) {
+      await commitHistoricalSourceChanges(db, unique.map(id => ({ kind: 'delete', id })));
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('Activity deletion aborted'));
+      for (const id of unique) tx.objectStore(STORE_NAME).delete(id);
     });
-  } catch (err) {
-    console.warn(`[IndexedDB] Could not delete activity data for ${id}:`, err);
-  }
+  } finally { db.close(); }
 }
 
 export async function getAllHistory(): Promise<any[]> {
-  try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
-
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve((request.result || []).map((r: any) => r.data));
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
-    });
-  } catch (err) {
-    console.warn('[IndexedDB] Could not get all history:', err);
-    return [];
-  }
+  return (await getAllIndexedDbRows()).map(row => row.data);
 }
 
+/** Explicit replacement only; never used for migration, export or derivative recovery. */
 export async function saveAllHistory(history: any[]): Promise<void> {
+  const rows = history.map(activity => ({ id: activity.id, data: activity }));
+  if (rows.some(row => typeof row.id !== 'string' || !row.id) || new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Invalid or duplicate activity IDs');
+  const db = await openDB();
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        
-        // Clear existing data first
-        store.clear();
-        
-        for (const activity of history) {
-          store.put({ id: activity.id, data: activity });
-        }
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
+    if (db.version === HISTORICAL_DB_VERSION) {
+      await commitHistoricalSourceChanges(db, rows.map(row => ({ kind: 'put', row })), true);
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('Activity replacement aborted'));
+      const store = tx.objectStore(STORE_NAME);
+      store.clear();
+      for (const row of rows) store.put(row);
     });
-  } catch (err) {
-    console.warn('[IndexedDB] Could not save all history:', err);
-  }
+  } finally { db.close(); }
 }
 
 export interface StoredFitFile {
@@ -207,25 +180,19 @@ export async function reconstructStoredFile(storedData: any, fallbackName?: stri
 }
 
 export async function getAllIndexedDbRows(): Promise<Array<{ id: string; data: any }>> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
-
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result || []);
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
+    db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db!.transaction(STORE_NAME, 'readonly');
+      const request = tx.objectStore(STORE_NAME).getAll();
+      tx.oncomplete = () => resolve(request.result || []);
+      tx.onabort = () => reject(tx.error ?? new Error('Activity inventory read aborted'));
     });
   } catch (err) {
     console.warn('[IndexedDB] Could not get all indexedDB rows:', err);
     return [];
-  }
+  } finally { db?.close(); }
 }
 
 /** Archive deduplication is a read-only projection; never delete source records. */
@@ -297,6 +264,15 @@ export async function commitActivityProfileRefresh(
   const expectedData = JSON.stringify(expected.fullData);
   const db = await openDB();
   try {
+    if (db.version === HISTORICAL_DB_VERSION) {
+      try {
+        await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id, expected, replacement, isCurrent }]);
+        return true;
+      } catch (error) {
+        if (error instanceof SourceConflictError) return false;
+        throw error;
+      }
+    }
     return await new Promise<boolean>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
@@ -324,4 +300,30 @@ export async function commitActivityProfileRefresh(
   } finally {
     db.close();
   }
+}
+
+/** Same transaction reads and patches the current row; no derivative revision changes for original-file-only caching. */
+export async function cacheActivityOriginalFile(id: string, expected: any, patch: OriginalFileBackfill): Promise<boolean> {
+  if (!expected) return false;
+  const db = await openDB();
+  try { return await cacheOriginalFileInDatabase(db, id, expected, patch); }
+  finally { db.close(); }
+}
+
+export function cacheOriginalFileInDatabase(db: IDBDatabase, id: string, expected: any, patch: OriginalFileBackfill): Promise<boolean> {
+  if (!expected) return Promise.resolve(false);
+  return new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite'), store = tx.objectStore(STORE_NAME);
+    let written = false, failure: unknown;
+    tx.oncomplete = () => resolve(written);
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error('Original file cache transaction aborted'));
+    const read = store.get(id);
+    read.onsuccess = () => {
+      try {
+        const row = read.result;
+        const merged = planOriginalFileBackfill(row?.data, expected, patch);
+        if (merged) { store.put({ ...row, data: merged }); written = true; }
+      } catch (error) { failure = error; tx.abort(); }
+    };
+  });
 }
