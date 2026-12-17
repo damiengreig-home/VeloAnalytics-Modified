@@ -11,6 +11,7 @@ import { CyclingDynamicsSection } from '../analysis/CyclingDynamicsSection';
 import { ActivityDetails } from '../analysis/ActivityDetails';
 import { WPrimeAnalysis } from '../analysis/WPrimeAnalysis';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
+import { ActivityMetricAnalytics } from '../analysis/ActivityMetricAnalytics';
 import { ZonesAnalysis } from '../analysis/ZonesAnalysis';
 import { LapBreakdown } from '../analysis/LapBreakdown';
 
@@ -78,7 +79,7 @@ export function ActivityPage(p: ActivityPageProps) {
       </section>}
       {tab === 'Analysis' && <section className="space-y-4">
         {p.showMetrics ? <MetricAnalysis {...p.metrics} /> : <p className="text-sm text-app-muted">Metric timeline unavailable.</p>}
-        {p.showPower && <PowerCurveAnalysis {...p.curve} />}
+        {(summary.sportCategory ?? 'cycling') === 'cycling' ? <ActivityMetricAnalytics summary={summary} points={p.metrics.rawData} powerZoneDefinitions={p.metrics.powerZoneDefinitions} hrZoneDefinitions={p.metrics.hrZoneDefinitions} /> : p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />
       </section>}
       <CustomChart visible={tab === 'Custom'} data={p.metrics.rawData} metricsConfig={p.metrics.metricsConfig} sportCategory={p.metrics.sportCategory} />
