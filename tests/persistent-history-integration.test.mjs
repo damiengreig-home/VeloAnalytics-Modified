@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('qualification build routes storage and historical UI to the same version switch', () => {
+test('ordinary builds use the shared version-2 schema and only persistent historical scheduling', () => {
   const storage = read('src/services/storage.ts'), hook = read('src/hooks/useHistoricalMetricCurves.ts');
-  assert.match(storage, /if \(PERSISTENT_HISTORY_ENABLED\) return openHistoricalDatabase\(\)/);
-  assert.match(hook, /enabled && !PERSISTENT_HISTORY_ENABLED/);
-  assert.match(hook, /PERSISTENT_HISTORY_ENABLED \? persistent : legacy/);
+  const schema = read('src/services/historicalCurveSchema.ts'), runtime = read('src/lib/historicalRuntime.ts');
+  assert.match(schema, /HISTORICAL_DB_VERSION = 2/);
+  assert.match(storage, /return openHistoricalDatabase\(\)/);
+  assert.match(hook, /return usePersistentHistoricalMetrics\(history, timezone, stale, true, query, requireCurrentProfile\)/);
+  for (const source of [storage, hook, runtime]) assert.doesNotMatch(source, /PERSISTENT_HISTORY_ENABLED|VITE_HISTORICAL_CURVES_V2|useLegacyHistoricalMetricCurves|scanHistoricalMetrics/);
+  assert.doesNotMatch(storage, /indexedDB\.open\(|DB_VERSION = 1/);
+  assert.match(storage, /commitHistoricalSourceChanges\(db,/);
   assert.match(storage, /notifyHistoricalSourceChange\(\)/);
 });
 test('persistent query and source scheduling use separate effect dependencies and no historical telemetry reader', () => {

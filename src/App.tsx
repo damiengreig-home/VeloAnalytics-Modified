@@ -167,7 +167,6 @@ export default function App() {
   const { page } = navigation;
   const historicalDate = summary?.profileSnapshot?.date.date;
   const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds,
-    page === 'activity' || page === 'activity-history',
     page === 'activity-history' ? { kind: 'performance', period: performance.period, selectedIds: selectedHistoryIds }
       : page === 'activity' && historicalDate ? { kind: 'activity', date: historicalDate, selectedId: currentActivityId ?? undefined } : null,
     settings.requireCurrentProfile);

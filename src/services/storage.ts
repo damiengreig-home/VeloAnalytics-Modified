@@ -1,51 +1,22 @@
 import { getActivitySignature } from '../lib/utils';
 import { planOriginalFileBackfill, type OriginalFileBackfill } from '../lib/originalFileBackfill.ts';
-import { HISTORICAL_DB_VERSION, openHistoricalDatabase } from './historicalCurveSchema.ts';
-import { PERSISTENT_HISTORY_ENABLED, notifyHistoricalSourceChange } from '../lib/historicalRuntime.ts';
+import { HISTORICAL_STORES, openHistoricalDatabase } from './historicalCurveSchema.ts';
+import { notifyHistoricalSourceChange } from '../lib/historicalRuntime.ts';
 import { commitHistoricalSourceChanges, SourceConflictError } from './historicalSourceTransactions.ts';
 
-/**
- * Simple IndexedDB wrapper for storing large activity data.
- */
-const DB_NAME = 'VeloAnalyticsDB';
-const STORE_NAME = 'activities';
-const DB_VERSION = 1;
+/** Authoritative activity storage; open and non-destructively migrate through the shared schema. */
+const STORE_NAME = HISTORICAL_STORES.activities;
 
 export async function openDB(): Promise<IDBDatabase> {
-  if (PERSISTENT_HISTORY_ENABLED) return openHistoricalDatabase();
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => { const db = request.result; db.onversionchange = () => db.close(); resolve(db); };
-
-    request.onupgradeneeded = (event) => {
-      const db = (event.target as IDBOpenDBRequest).result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-      }
-    };
-  });
+  return openHistoricalDatabase();
 }
 
 export async function saveActivityData(id: string, data: any): Promise<void> {
   const db = await openDB();
   try {
-    if (db.version === HISTORICAL_DB_VERSION) {
-      await commitHistoricalSourceChanges(db, [{ kind: 'put', row: { id, data } }]);
-      notifyHistoricalSourceChange();
-      return;
-    }
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, 'readwrite');
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error || new Error('Activity transaction aborted'));
-      transaction.onerror = () => reject(transaction.error || new Error('Activity transaction failed'));
-      transaction.objectStore(STORE_NAME).put({ id, data });
-    });
-  } finally {
-    db.close();
-  }
+    await commitHistoricalSourceChanges(db, [{ kind: 'put', row: { id, data } }]);
+    notifyHistoricalSourceChange();
+  } finally { db.close(); }
 }
 
 export async function getActivityData(id: string): Promise<any> {
@@ -57,7 +28,7 @@ export async function getActivityData(id: string): Promise<any> {
   }
 }
 
-/** Read-only historical analytics access; release the database connection after each read. */
+/** Read a selected activity's authoritative payload; release the connection after each read. */
 export async function readActivityMetricData(id: string): Promise<any> {
   const db = await openDB();
   try {
@@ -81,17 +52,8 @@ export async function deleteMultipleActivityData(ids: readonly string[]): Promis
   if (unique.some(id => typeof id !== 'string' || !id)) throw new Error('Invalid activity ID');
   const db = await openDB();
   try {
-    if (db.version === HISTORICAL_DB_VERSION) {
-      await commitHistoricalSourceChanges(db, unique.map(id => ({ kind: 'delete', id })));
-      notifyHistoricalSourceChange();
-      return;
-    }
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new Error('Activity deletion aborted'));
-      for (const id of unique) tx.objectStore(STORE_NAME).delete(id);
-    });
+    await commitHistoricalSourceChanges(db, unique.map(id => ({ kind: 'delete', id })));
+    notifyHistoricalSourceChange();
   } finally { db.close(); }
 }
 
@@ -105,19 +67,8 @@ export async function saveAllHistory(history: any[]): Promise<void> {
   if (rows.some(row => typeof row.id !== 'string' || !row.id) || new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Invalid or duplicate activity IDs');
   const db = await openDB();
   try {
-    if (db.version === HISTORICAL_DB_VERSION) {
-      await commitHistoricalSourceChanges(db, rows.map(row => ({ kind: 'put', row })), true);
-      notifyHistoricalSourceChange();
-      return;
-    }
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new Error('Activity replacement aborted'));
-      const store = tx.objectStore(STORE_NAME);
-      store.clear();
-      for (const row of rows) store.put(row);
-    });
+    await commitHistoricalSourceChanges(db, rows.map(row => ({ kind: 'put', row })), true);
+    notifyHistoricalSourceChange();
   } finally { db.close(); }
 }
 
@@ -265,47 +216,15 @@ export async function commitActivityProfileRefresh(
   replacement: { fullSummary: unknown; fullData: unknown },
   isCurrent: () => boolean,
 ): Promise<boolean> {
-  const expectedSummary = JSON.stringify(expected.fullSummary);
-  const expectedData = JSON.stringify(expected.fullData);
   const db = await openDB();
   try {
-    if (db.version === HISTORICAL_DB_VERSION) {
-      try {
-        await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id, expected, replacement, isCurrent }]);
-      notifyHistoricalSourceChange();
-        return true;
-      } catch (error) {
-        if (error instanceof SourceConflictError) return false;
-        throw error;
-      }
-    }
-    return await new Promise<boolean>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      let written = false;
-      tx.oncomplete = () => resolve(written);
-      tx.onabort = () => reject(tx.error ?? new Error('Profile refresh transaction aborted'));
-      tx.onerror = () => reject(tx.error ?? new Error('Profile refresh transaction failed'));
-      const read = store.get(id);
-      read.onsuccess = () => {
-        try {
-          const row = read.result;
-          if (!row?.data || !isCurrent() ||
-              JSON.stringify(row.data.fullSummary) !== expectedSummary ||
-              JSON.stringify(row.data.fullData) !== expectedData) return;
-          const write = store.put({
-            ...row,
-            data: { ...row.data, fullSummary: replacement.fullSummary, fullData: replacement.fullData },
-          });
-          write.onsuccess = () => { written = true; };
-        } catch {
-          tx.abort();
-        }
-      };
-    });
-  } finally {
-    db.close();
-  }
+    await commitHistoricalSourceChanges(db, [{ kind: 'refresh', id, expected, replacement, isCurrent }]);
+    notifyHistoricalSourceChange();
+    return true;
+  } catch (error) {
+    if (error instanceof SourceConflictError) return false;
+    throw error;
+  } finally { db.close(); }
 }
 
 /** Same transaction reads and patches the current row; no derivative revision changes for original-file-only caching. */

@@ -38,8 +38,11 @@ test('shared Metric Curve retains CP and suppresses duplicate all-time/period se
   assert.match(panels,/if \(historical\.pending\) return \[\]/);
   assert.match(app,/currentReference: \{ cp, maxHR, date: settings\.referenceDate \}/);
   const hook=read('src/hooks/useHistoricalMetricCurves.ts');
-  assert.match(hook,/readActivityMetricData/);
-  assert.match(hook,/profileSemanticKey\(snapshot\) !== row\.activity\.profileInputIdentity/);
+  assert.match(hook,/usePersistentHistoricalMetrics\(history, timezone, stale, true, query, requireCurrentProfile\)/);
+  assert.doesNotMatch(hook,/readActivityMetricData|scanHistoricalMetrics/);
+  const worker=read('src/workers/historicalCurves.worker.ts');
+  assert.match(worker,/profileInputsMatch\(/);
+  assert.match(worker,/profileSemanticKey\(/);
   assert.doesNotMatch(hook,/saveActivityData|commitActivityProfileRefresh|loadFromHistory/);
 });
 

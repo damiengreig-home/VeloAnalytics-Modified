@@ -65,7 +65,6 @@ async function inspectState(){
 inspect.onclick=()=>{void inspectState().catch(error=>{diagnostics.textContent='Inspection failed: '+String(error);});};
 try{
   check(location.hostname==='127.0.0.1'&&location.protocol==='http:','Loopback origin required');
-  check(import.meta.env.VITE_HISTORICAL_CURVES_V2==='true','Persistent qualification build required');
   if(localStorage.getItem(marker)!=='ready'){
     check(localStorage.length===0,'Refusing to seed nonempty localStorage');
     check(typeof indexedDB.databases==='function','Browser inventory API required');

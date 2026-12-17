@@ -1,6 +1,4 @@
-/** Temporary qualification switch: use only on an isolated synthetic-data browser profile.
- * Remove the legacy path only after integrated migration/worker/browser gates pass. */
-export const PERSISTENT_HISTORY_ENABLED = import.meta.env?.VITE_HISTORICAL_CURVES_V2 === 'true';
+/** Notify open application views after committed authoritative source changes. */
 const EVENT = 'veloanalytics-historical-source-change';
 const CHANNEL = 'veloanalytics-historical-source-v2';
 
