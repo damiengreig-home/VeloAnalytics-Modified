@@ -25,13 +25,16 @@ Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT ac
 | VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
 | VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Accepted |
 | VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Accepted |
-| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–026 | Proposed |
+| VA-ATH-027 | Consolidate configured critical power into one effective-dated Reference Critical Power | 004, 011 initial tranche | Proposed |
+| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–027 | Proposed |
 
 ---
 
 VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-026 is newly allocated for targeted native dependency maintenance. VA-SEC-026 was owner accepted and integrated via PR #9 at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82; its remediation prerequisite is satisfied, but native execution and release remain separately authority-gated. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
 
 **Owner-approved sequencing, 2026-12-17 AWST:** VA-HIS-011 persistent metric history is the first delivery priority after VA-CHT-005 acceptance and integration, ahead of VA-ACT-006 and the other proposed packages. Existing 13-duration covered-time engine and date controls delivered in VA-CHT-005/VA-UI-024 satisfy the bounded initial curve prerequisite; do not wait for VA-ANA-008 dense-duration expansion, VA-ANA-009 additional zone analytics or VA-HIS-010 wider history presentation. Those requirements remain allocated and are not implicitly accepted or removed. The original historical zone scope of VA-HIS-011 is retained as a later bounded tranche, gated by VA-ANA-009 and VA-HIS-010; dense-duration support remains gated by VA-ANA-008. D17–D27 design and sequencing approved; implementation assignment remains separate. VA-CHT-005's known historical scan performance limitation transfers to VA-HIS-011, not a claim of scale qualification.
+
+**Owner request, 2026-12-17:** VA-ATH-027 newly allocated for the single configured Reference Critical Power. Recommended next package after the initial VA-HIS-011 tranche is accepted and integrated, ahead of VA-ACT-006; master sequencing and separate implementation assignment remain required. Existing VA-HIS-011 priority and scope are unchanged.
 
 ## Future delivery
 

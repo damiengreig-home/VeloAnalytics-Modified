@@ -99,3 +99,10 @@ Approval of documentation does not authorise application implementation, binary 
 | 2026-12-17 | Initial metric-curve tranche implementation assigned on one feature branch | Owner approved to continue | Authorised |
 | 2026-12-17 | P1–P8: same database with dedicated stores; activity/expiry dates; versioned analytical fingerprint; staged atomic generation; persistent ownership and revision guards; rebuildable derivatives with unchanged archives; non-destructive export deduplication; earliest-date/ascending-ID tie rule | Owner approved all recommendations; see DESIGN physical design | Approved |
 | 2026-12-17 | VA-CHT-005 owner acceptance R53–R59 and integration through PR #10 at f886edc2f0162486db852d09e52dddd06a7da962 | Prior owner confirmation and verified GitHub merge metadata | Accepted and integrated within bounded desktop scope |
+
+## VA-ATH-027 proposed consolidation
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-17 | One effective-dated configured Reference Critical Power; consolidate Manual CP Override | Direct owner request | Requirement recorded; separate package proposed |
+| 2026-12-17 | Preserve reference CP as canonical, use it in manual W-prime mode, retain independently labelled activity estimates and W-prime capacity; archive conflicting legacy values rather than silently rewriting historical configuration | Engineering recommendation, not owner-approved migration policy | Proposed; confirm conflict precedence and receipt compatibility in VA-ATH-027 |
