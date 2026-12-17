@@ -178,3 +178,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Prepared atomic version-2 source mutation and invalidation transactions, revision-guarded refresh, compact curve reuse and dirty-date tracking; production schema activation remains deferred. Removed automatic source-row deletion during archive deduplication. Added synthetic transaction regression fixtures; browser execution remains unqualified.
 
 - Added compact catalogue reconciliation and persisted per-activity job ownership, expiry, cancellation and revision-guarded commits. Added dedicated historical curve worker and synthetic browser fixture; production scheduling and publication remain outstanding. No browser qualification claimed.
+
+- Added incremental compact historical change-point reconstruction, guarded generation publication and indexed historical comparison queries with contributor provenance and exclusion counts. Existing application consumers remain unchanged pending lifecycle integration and browser qualification.

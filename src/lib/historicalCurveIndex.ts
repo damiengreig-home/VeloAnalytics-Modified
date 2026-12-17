@@ -68,3 +68,45 @@ export function lookupHistoricalChangePoint(points: readonly HistoricalChangePoi
   }
   return lo === 0 ? null : points[lo - 1];
 }
+
+export type IncrementalIndexResult = { points: HistoricalChangePoint[]; cumulativeRecomputed: number; rollingRecomputed: number };
+
+/** Reuse only unaffected portions of the previous qualified generation. Dirty dates include both dates of a move. */
+export function rebuildHistoricalChangePoints(rows: readonly CurveContribution[], previous: readonly HistoricalChangePoint[], dirtyDates: readonly string[], fullRebuild = false): IncrementalIndexResult {
+  if (fullRebuild || !previous.length) {
+    const points = buildHistoricalChangePoints(rows);
+    return { points, cumulativeRecomputed: points.length, rollingRecomputed: points.length };
+  }
+  const sorted = [...rows].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const dates = [...new Set(sorted.flatMap(row => [row.date, offsetDate(row.date, 90)]))].sort();
+  const dirty = [...new Set(dirtyDates)].sort();
+  const firstDirty = dirty[0];
+  const seed = firstDirty ? lookupHistoricalChangePoint(previous, offsetDate(firstDirty, -1)) : null;
+  const cumulative = seed ? Object.fromEntries(CURVE_METRICS.map(metric => [metric, [...seed.allTimeBest[metric]]])) as HistoricalBest : emptyBest();
+  let end = 0, start = 0, dirtyStart = 0, cumulativeRecomputed = 0, rollingRecomputed = 0;
+  if (seed) while (end < sorted.length && sorted[end].date <= seed.date) end++;
+  const points = dates.map(date => {
+    const old = lookupHistoricalChangePoint(previous, date);
+    let allTimeBest: HistoricalBest;
+    if ((!firstDirty || date < firstDirty) && old) allTimeBest = old.allTimeBest;
+    else {
+      while (end < sorted.length && sorted[end].date <= date) addContribution(cumulative, sorted[end++]);
+      allTimeBest = Object.fromEntries(CURVE_METRICS.map(metric => [metric, [...cumulative[metric]]])) as HistoricalBest;
+      cumulativeRecomputed++;
+    }
+    const lower = offsetDate(date, -89);
+    while (dirtyStart < dirty.length && dirty[dirtyStart] < lower) dirtyStart++;
+    const rollingAffected = dirtyStart < dirty.length && dirty[dirtyStart] <= date;
+    let rolling90DayBest: HistoricalBest;
+    if (!rollingAffected && old) rolling90DayBest = old.rolling90DayBest;
+    else {
+      while (start < sorted.length && sorted[start].date < lower) start++;
+      let stop = start;
+      while (stop < sorted.length && sorted[stop].date <= date) stop++;
+      rolling90DayBest = aggregateHistoricalBest(sorted.slice(start, stop));
+      rollingRecomputed++;
+    }
+    return { date, allTimeBest, rolling90DayBest };
+  });
+  return { points, cumulativeRecomputed, rollingRecomputed };
+}

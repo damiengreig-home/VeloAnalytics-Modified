@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-HIS-011 historical generation regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { reconcileHistoricalCatalogue, claimHistoricalJob, readHistoricalJobSource, finishHistoricalJob } from '../../src/services/historicalJobStore.ts';
+import { materialiseActivityCurve } from '../../src/lib/historicalCurveRecords.ts';
+import { readGenerationInput, buildGeneration, publishGeneration, queryHistoricalGeneration } from '../../src/services/historicalGenerationStore.ts';
+
+const output = document.getElementById('result');
+const name = 'va-his-011-generation-' + crypto.randomUUID();
+const results = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const get = (db, store, id) => new Promise((resolve, reject) => {
+  const tx = db.transaction(store, 'readonly'), req = tx.objectStore(store).get(id);
+  tx.oncomplete = () => resolve(req.result); tx.onabort = () => reject(tx.error);
+});
+const metadata = db => get(db, stores.state, HISTORICAL_STATE_ID);
+const rev = g => ({ sourceEpoch: g.sourceEpoch, catalogueIdentity: g.catalogueIdentity });
+const entry = (id, date) => ({ id, date, profileIdentity: 'fixture-profile', exclusion: null });
+const row = (id, power) => ({ id, data: { fullSummary: { source: 'fit', powerProcessing: { origin: 'source' } },
+  fullData: [0,5].map(second => ({ timestamp: new Date(second*1000), power, speed: 30, heartRate: 140, cadence: 80 })),
+  originalFileBytes: new Uint8Array([1,2,3]).buffer } });
+let entries = [entry('a','2026-01-01'), entry('b','2026-02-01'), entry('future','2026-04-02'), entry('missing','2026-02-01')];
+let db, revision, first;
+const guard = () => true;
+const value = (best, metric = 'power') => best[metric].find(p => p.duration === 5).value;
+const query = options => queryHistoricalGeneration(db, revision, options, guard);
+async function run(title, fn) { await fn(); results.push(title + ': PASS'); }
+async function reconcile() {
+  check(await reconcileHistoricalCatalogue(db, entries, rev(await metadata(db)), guard), 'catalogue reconciliation failed');
+  revision = rev(await metadata(db));
+}
+async function process(id) {
+  const ticket = await claimHistoricalJob(db, id, revision, 'fixture');
+  check(ticket, 'expected pending job');
+  const payload = await readHistoricalJobSource(db, ticket);
+  check(payload?.source, 'source missing');
+  const record = await materialiseActivityCurve({ id, date: ticket.date, sourceRevision: ticket.sourceRevision }, payload.source.data.fullSummary, payload.source.data.fullData);
+  check(record && await finishHistoricalJob(db, ticket, { kind: 'ready', record }), 'record not committed');
+}
+async function build() {
+  const input = await readGenerationInput(db, revision, guard);
+  check(input, 'generation input missing');
+  return buildGeneration(input);
+}
+try {
+  db = await openHistoricalDatabase(name);
+  await commitHistoricalSourceChanges(db, [row('a',300),row('b',250),row('future',400)].map(row => ({ kind: 'put', row })));
+  await reconcile();
+  await run('pending population is withheld until all jobs are resolved', async () => {
+    check(await readGenerationInput(db, revision, guard) === null, 'partial population accepted');
+    check((await query({ kind: 'activity', date: '2026-02-01' })).status === 'pending', 'partial results displayed');
+    await process('a'); await process('b'); await process('future');
+    first = await publishGeneration(db, await build(), guard);
+    check(first && (await metadata(db)).coverage.reasons.missingSource === 1, 'qualified generation missing coverage');
+  });
+  await run('as-of lookup includes expiry without a ride and excludes future contributors', async () => {
+    const prior = await query({ kind: 'activity', date: '2025-12-31' });
+    check(prior.status === 'ready' && value(prior.allTimeBest) === null, 'future leaked before first ride');
+    const active = await query({ kind: 'activity', date: '2026-03-31' });
+    check(value(active.allTimeBest) === 300 && value(active.comparison) === 300, 'incorrect active maximum');
+    const expired = await query({ kind: 'activity', date: '2026-04-01', selectedId: 'future' });
+    check(value(expired.allTimeBest) === 300 && value(expired.comparison) === 250 && expired.selected.length === 0, 'incorrect expiry or future selection');
+  });
+  await run('performance period and selected comparisons are independent of all-time best', async () => {
+    const result = await query({ kind: 'performance', period: { start: '2026-02-01', end: '2026-02-01' }, selectedIds: ['a','b','future'] });
+    check(value(result.allTimeBest) === 400 && value(result.comparison) === 250 && result.selected.map(r=>r.id).join() === 'b', 'period leakage');
+    const all = await query({ kind: 'performance', period: null });
+    check(value(all.allTimeBest) === 400 && all.comparison === null, 'all-time duplicate comparison');
+  });
+  await run('source replacement rejects obsolete generation and withholds its old pointer', async () => {
+    await commitHistoricalSourceChanges(db, [{ kind: 'put', row: row('b',350) }]); await reconcile(); await process('b');
+    const obsolete = await build();
+    await commitHistoricalSourceChanges(db, [{ kind: 'delete', id: 'a' }]); entries = entries.filter(e=>e.id!=='a'); await reconcile();
+    check(await publishGeneration(db, obsolete, guard) === null, 'obsolete generation published');
+    check((await metadata(db)).published.id === first.id && (await query({kind:'performance',period:null})).status === 'pending', 'stale generation displayed');
+    const next = await build();
+    check(next.index.points.length > 0, 'incremental build missing');
+    const published = await publishGeneration(db, next, guard);
+    check(published && published.id !== first.id, 'generation pointer not replaced');
+    check(!(await get(db,stores.historicalCurves,[first.id,'2026-01-01'])), 'old generation not retired');
+    check((await query({kind:'activity',date:'2026-02-01'})).allTimeBest.power.find(p=>p.duration===5).value === 350, 'obsolete contributor survived');
+  });
+  await run('reopen reuses the published generation and obsolete catalogue guard withholds results', async () => {
+    db.close(); db = await openHistoricalDatabase(name);
+    check(await readGenerationInput(db, revision, guard) === null, 'reopen requested redundant build');
+    check((await query({kind:'performance',period:null})).status === 'ready', 'published result missing on reopen');
+    check((await queryHistoricalGeneration(db,revision,{kind:'performance',period:null},()=>false)).status === 'pending', 'obsolete local catalogue accepted');
+  });
+  output.textContent = results.join('\n') + '\n5/5 PASS';
+  output.dataset.status = 'pass';
+} catch (error) {
+  output.textContent = results.join('\n') + '\nFAIL: ' + String(error);
+  output.dataset.status = 'fail';
+} finally {
+  db?.close(); indexedDB.deleteDatabase(name);
+}
+</script>
+</html>
