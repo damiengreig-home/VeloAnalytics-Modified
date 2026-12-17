@@ -14,7 +14,7 @@ test('Activity Analysis uses shared metric curves, splits and gradient calculati
   assert.match(panels,/inputs\.maxHR\.value/);
   assert.match(panels,/inputs\.cp\.value/);
   assert.match(panels,/Unclassified duration:/);
-  assert.match(read('src/components/pages/ActivityHistoryPage.tsx'),/<PowerCurveAnalysis\b/);
+  assert.match(read('src/components/pages/ActivityHistoryPage.tsx'),/<MetricCurve\b/);
 });
 test('Custom chart has one X, multiple Y fields and no secondary axes or associations',()=>{
   const source=read('src/components/analysis/CustomChart.tsx');
@@ -23,4 +23,22 @@ test('Custom chart has one X, multiple Y fields and no secondary axes or associa
   assert.match(source,/primaryY\.includes\(field\.key\)/);
   assert.doesNotMatch(source,/Secondary X|Secondary Y|Series associations/);
   assert.match(source,/assignFieldColours/);
+});
+
+test('shared Metric Curve retains CP and suppresses duplicate all-time/period series in all-time scope',()=>{
+  const panels=read('src/components/analysis/ActivityMetricAnalytics.tsx');
+  const app=read('src/App.tsx');
+  assert.match(panels,/name: 'All Time Best'/);
+  assert.match(panels,/name: '90 Day Best'/);
+  assert.match(panels,/const primary = period \?/);
+  assert.match(panels,/name: 'Period Best'/);
+  assert.match(panels,/: \[\{ key: 'best', name: 'Best'/);
+  assert.match(panels,/const cpLine = metric === 'power' && validThreshold/);
+  assert.match(panels,/<ReferenceLine y=\{reference!\}/);
+  assert.match(panels,/if \(historical\.pending\) return \[\]/);
+  assert.match(app,/currentReference: \{ cp, maxHR, date: settings\.referenceDate \}/);
+  const hook=read('src/hooks/useHistoricalMetricCurves.ts');
+  assert.match(hook,/readActivityMetricData/);
+  assert.match(hook,/profileSemanticKey\(snapshot\) !== row\.activity\.profileInputIdentity/);
+  assert.doesNotMatch(hook,/saveActivityData|commitActivityProfileRefresh|loadFromHistory/);
 });

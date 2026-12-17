@@ -13,7 +13,7 @@ test('dose sums and RI weights by stress, keeping missing intensity absent',()=>
 test('performance has separate dose pane and in-header focus controls',()=>{
   assert.doesNotMatch(read('src/components/analysis/PmcAnalysis.tsx'),/Daily Training Dose & Intensity|dataKey="relativeIntensity"/);
   const dose=read('src/components/analysis/TrainingLoadAnalysis.tsx');assert.match(dose,/Daily Training Dose & Intensity/);assert.match(dose,/dataKey="relativeIntensity"/);assert.match(dose,/'daily','weekly','monthly','yearly'/);
-  for(const component of ['PmcAnalysis','PowerCurveAnalysis','TrainingLoadAnalysis','VolumeTrendsAnalysis']) assert.match(read('src/components/analysis/'+component+'.tsx'),/renderRight=\{panelAction\}/);
+  for(const component of ['PmcAnalysis','ActivityMetricAnalytics','TrainingLoadAnalysis','VolumeTrendsAnalysis']) assert.match(read('src/components/analysis/'+component+'.tsx'),/renderRight=\{panelAction\}/);
   assert.match(read('src/components/pages/ActivityHistoryPage.tsx'),/auto-rows-fr/);
   assert.doesNotMatch(read('src/components/pages/ActivityPage.tsx'),/tab === "W' Balance"/);
 });
@@ -23,4 +23,9 @@ test('Volume Trends exposes daily through yearly grain and the daily average lab
   assert.match(volume, /'daily', 'weekly', 'monthly', 'yearly'/);
   assert.match(volume, /range === 'daily' \? 'DAY'/);
   assert.match(read('src/hooks/useActivityHistory.ts'), /volumeTrendsRange, setVolumeTrendsRange\] = useState<'daily'/);
+});
+
+test('dose and volume period selectors use matched desktop button dimensions',()=>{
+  const dose=read('src/components/analysis/TrainingLoadAnalysis.tsx'), volume=read('src/components/analysis/VolumeTrendsAnalysis.tsx');
+  for(const source of [dose,volume]) assert.match(source,/flex-1 lg:flex-none px-4 lg:px-6 py-1\.5 rounded-full text-\[10px\] font-bold uppercase tracking-widest transition-all/);
 });

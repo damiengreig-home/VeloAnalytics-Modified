@@ -60,6 +60,20 @@ export async function getActivityData(id: string): Promise<any> {
   }
 }
 
+/** Read-only historical analytics access; release the database connection after each read. */
+export async function readActivityMetricData(id: string): Promise<any> {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readonly');
+      const request = transaction.objectStore(STORE_NAME).get(id);
+      request.onsuccess = () => resolve(request.result?.data ?? null);
+      request.onerror = () => reject(request.error);
+      transaction.onabort = () => reject(transaction.error || new Error('Activity read aborted'));
+    });
+  } finally { db.close(); }
+}
+
 export async function deleteActivityData(id: string): Promise<void> {
   try {
     const db = await openDB();

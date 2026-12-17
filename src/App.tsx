@@ -30,6 +30,7 @@ import { useMetricsWorker } from './hooks/useMetricsWorker';
 import { useSharedSettings, PROFILE_DEFAULTS } from './hooks/useSharedSettings';
 import { useActivityHistory } from './hooks/useActivityHistory';
 import { usePerformanceScope } from './hooks/usePerformanceScope';
+import { useHistoricalMetricCurves } from './hooks/useHistoricalMetricCurves';
 import { useDashboardState } from './hooks/useDashboardState';
 import { usePageNavigation } from './hooks/usePageNavigation';
 import type { AppPage } from './lib/navigation';
@@ -141,7 +142,7 @@ export default function App() {
     isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded,
     isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded,
     isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded,
-    isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded
+    setIsHistoryPowerCurveExpanded
   } = dashboardState;
 
   const [isEditingName, setIsEditingName] = useState(false);
@@ -164,6 +165,7 @@ export default function App() {
   const [showUploadView, setShowUploadView] = useState(false);
   const { navigation, navigate } = usePageNavigation();
   const { page } = navigation;
+  const historicalMetrics = useHistoricalMetricCurves(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, page === 'activity' || page === 'activity-history');
   const [historySearch, setHistorySearch] = useState('');
   const [volumeMetric, setVolumeMetric] = useState<'distance' | 'duration' | 'elevation'>('distance');
   const [historySport, setHistorySport] = useState<CatalogueFilter>('all');
@@ -172,7 +174,6 @@ export default function App() {
   const [pendingScroll, setPendingScroll] = useState<'overview' | 'curve' | 'pmc' | null>(null);
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
   const historyCurveSectionRef = useRef<HTMLDivElement>(null);
-  const historyCurveRef = useRef<HTMLDivElement>(null);
   const pmcSectionRef = useRef<HTMLDivElement>(null);
   const selectionRequestRef = useRef(0);
   const pausedForSelectionRef = useRef(false);
@@ -954,13 +955,6 @@ export default function App() {
     });
   }, [history, historySortOrder]);
 
-  const getComparisonCurves = useCallback(() => {
-    return performance.population.scoped.map(row => row.activity)
-      .filter(h => selectedHistoryIds.includes(h.id) && !staleProfileActivityIds.has(h.id))
-      .map(h => ({ id: h.id, name: h.name, curve: h.powerCurve || h.fullSummary?.powerCurve || [] }))
-      .filter(h => h.curve.length > 0);
-  }, [performance.population, selectedHistoryIds, staleProfileActivityIds]);
-
   const gpsPoints = React.useMemo(() => data.filter(p => p.latitude && p.longitude).map(p => [p.latitude!, p.longitude!] as [number, number]), [data]);
 
   const showMetrics = data.length > 2 && Object.keys(metricsConfig).length > 0;
@@ -968,7 +962,6 @@ export default function App() {
   const showMap = gpsPoints.length > 0;
   const showPower = Boolean(summary && (isCyclingActivity || (summary.avgPower || 0) > 0));
   const showLaps = currentLaps.length > 0 && summary?.sportCategory !== 'strength';
-  const hasHistoryCurves = performance.bestCurve.length > 0 || getComparisonCurves().length > 0;
   const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance' = 'general') => {
     setShowCoach(false);
     setSettingsInitialTab(tab);
@@ -1085,7 +1078,7 @@ export default function App() {
               Reference CP: {activitySettings.cp} W ({summary.profileSnapshot?.inputs.cp.provenance}).
               {loadAnalyticsBlocked && ' Historical load analytics are withheld until affected activities are refreshed.'}
             </div>
-            <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef}
+            <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef} historical={historicalMetrics} today={performance.today}
               onDelete={currentActivityId && !isLoadingActivity && !isQueueActive && !isRecalculatingProfiles ? () => void removeFromHistory(currentActivityId) : undefined}
               showMetrics={showMetrics} showDynamics={showDynamics} showMap={showMap} showPower={showPower} showLaps={showLaps}
               overview={{ summary, data, currentPMC, history, userWeight: activitySettings.userWeight, weightUnit, equipment: settings.equipment, currentActivityId, updateActivityBike, isExpanded: isOverviewExpanded, onToggle: () => setIsOverviewExpanded(!isOverviewExpanded) }}
@@ -1138,9 +1131,8 @@ export default function App() {
               load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats }}
               volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, pmcSportFilter: 'cycling' }}
               history={history}
-              curve={{ selectedHistoryIds, setSelectedHistoryIds, allTimeBestCurve: performance.bestCurve, rolling90DayBestCurve: [], getComparisonCurves, theme, summary: null, isPowerCurveExpanded: isHistoryPowerCurveExpanded, setIsPowerCurveExpanded: setIsHistoryPowerCurveExpanded, mmpCurveRef: historyCurveRef, zoneReference: { cp, date: settings.referenceDate, definitions: powerZoneDefinitions, label: 'Current reference CP (comparison benchmark)' } }}
+              curve={{ historical: historicalMetrics, today: performance.today, period: performance.period, currentReference: { cp, maxHR, date: settings.referenceDate }, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds, onClearComparisons: () => setSelectedHistoryIds([]) }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
-            hasPowerCurves={hasHistoryCurves}
             onUpload={() => setShowUploadView(true)}
           />
         )}

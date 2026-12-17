@@ -39,10 +39,10 @@ test('page composition keeps the activity lifecycle in the application shell', (
   const history = read('src/components/pages/ActivityHistoryPage.tsx');
   assert.match(app, /<HistorySidebar\b/);
   assert.doesNotMatch(history, /<HistorySidebar\b/);
-  for (const panel of ['PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'PowerCurveAnalysis']) {
+  for (const panel of ['PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'MetricCurve']) {
     assert.match(history, new RegExp('<' + panel + '\\b'));
   }
-  assert.match(app, /summary: null/);
+  assert.match(app, /curve=\{\{ historical: historicalMetrics, today: performance.today, period: performance.period/);
 });
 
 test('navigation and history selection retain explicit identity and success checks', () => {

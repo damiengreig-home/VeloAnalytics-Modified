@@ -172,7 +172,7 @@ const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "How do I display average lines and power zones?",
-        beginnerAnswer: "In Activity > Analysis, enable Show Averages to see the selected metrics' activity-average reference lines. In Metric Curve, select Power or Heart Rate and enable Zones to see the corresponding configured intensity bands. Best Splits uses the same covered-duration engine; By Gradient uses qualified distance and elevation. Historical Power Curve retains its existing Power Zones control.",
+        beginnerAnswer: "In Activity > Analysis, enable Show Averages to see the selected metrics' activity-average reference lines. In Metric Curve, select Power or Heart Rate and enable Zones to see the corresponding configured intensity bands. Best Splits uses the same covered-duration engine; By Gradient uses qualified distance and elevation. Performance > Metric Curve uses the same duration method, with All Time Best and Period Best (one Best curve for All Time). Activity shows All Time Best and 90 Day Best. CP is a power-only reference; historical coverage and exclusions are disclosed.",
         technicalAnswer: "Average lines are independent of smoothing: existing activity summary averages are retained, while altitude, slope and W' Balance use finite raw-sample means. Missing averages are omitted. The activity power curve uses the applied activity reference CP; the historical curve uses the current dated reference CP as a comparison benchmark, not a claim about historical zone membership."
       },
       {

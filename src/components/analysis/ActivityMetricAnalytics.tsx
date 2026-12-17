@@ -1,15 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Zap, Image, Table, Mountain } from 'lucide-react';
-import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SectionHeader } from '../ui/SectionHeader';
 import { METRIC_COLORS } from '../../constants/metricColors';
 import { cn, formatNumericalDuration } from '../../lib/utils';
 import { exportComponentAsImage } from '../../lib/chartExport';
 import { getZonesFromDefinitions } from '../../services/metrics';
-import { activityTelemetry, bestDurationCurve, CURVE_METRICS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint } from '../../lib/activityAnalytics';
+import { activityTelemetry, bestDurationCurve, CURVE_METRICS, CURVE_DURATIONS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint } from '../../lib/activityAnalytics';
 import type { ActivitySummary, CyclingDataPoint, ZoneDefinition } from '../../types';
+import { bestHistoricalCurves, recentPeriod, scopedCurves, type HistoricalMetricScan, type MetricCurves } from '../../lib/historicalMetricCurves';
+import type { PerformancePeriod } from '../../lib/performanceScope';
 
-type Props = { summary: ActivitySummary; points: CyclingDataPoint[]; powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[] };
+type Props = { summary: ActivitySummary; points: CyclingDataPoint[]; powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[]; historical: HistoricalMetricScan; today: string };
 const METRICS: Record<CurveMetric, { label: string; unit: string; decimals: number; colour: string }> = {
   power: { label: 'Power', unit: 'W', decimals: 0, colour: METRIC_COLORS.power.hex },
   speed: { label: 'Speed', unit: 'KM/H', decimals: 1, colour: METRIC_COLORS.speed.hex },
@@ -19,30 +21,60 @@ const METRICS: Record<CurveMetric, { label: string; unit: string; decimals: numb
 const durationLabel = (seconds: number) => seconds < 60 ? seconds + 's' : seconds < 3600 ? seconds / 60 + 'm' : seconds / 3600 + 'h';
 const number = (value: number | null | undefined, decimals = 0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(decimals) : '—';
 
-function MetricCurve({ summary, curves, powerZoneDefinitions, hrZoneDefinitions }: Omit<Props, 'points'> & { curves: Record<CurveMetric, CurvePoint[]> }) {
+type MetricCurveProps = {
+  summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalMetricScan; today: string;
+  period?: PerformancePeriod; currentReference?: { cp: number; maxHR: number; date: string };
+  powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
+  selectedHistoryIds?: string[]; onClearComparisons?: () => void; panelAction?: React.ReactNode; chartHeight?: number;
+};
+
+export function MetricCurve({ summary, curves, historical, today, period = null, currentReference, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
   const [metric, setMetric] = useState<CurveMetric>('power');
   const [showZones, setShowZones] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const config = METRICS[metric];
   const hasZones = metric === 'power' || metric === 'heartRate';
-  const reference = metric === 'power' ? summary.profileSnapshot?.inputs.cp.value : summary.profileSnapshot?.inputs.maxHR.value;
-  const date = summary.profileSnapshot?.date.date;
+  const reference = summary
+    ? (metric === 'power' ? summary.profileSnapshot?.inputs.cp.value : summary.profileSnapshot?.inputs.maxHR.value)
+    : (metric === 'power' ? currentReference?.cp : currentReference?.maxHR);
+  const date = summary ? summary.profileSnapshot?.date.date : currentReference?.date;
   const definitions = metric === 'power' ? powerZoneDefinitions : hrZoneDefinitions;
-  const referenceLabel = metric === 'power' ? 'Activity Reference CP' : 'Activity Maximum HR';
-  const validReference = hasZones && typeof reference === 'number' && Number.isFinite(reference) && reference > 0 && !!date && definitions.length > 0;
-  const data = curves[metric];
-  const available = data.some(point => point.value !== null);
-  const upper = Math.max(1, Math.ceil(Math.max(0, ...data.map(point => point.value ?? 0)) * 1.05));
+  const referenceLabel = (summary ? 'Activity ' : 'Current ') + (metric === 'power' ? 'Reference CP' : 'Maximum HR');
+  const validThreshold = hasZones && typeof reference === 'number' && Number.isFinite(reference) && reference > 0 && !!date;
+  const validReference = validThreshold && definitions.length > 0;
+  const historicalSeries = useMemo(() => {
+    if (historical.pending) return [];
+    const all = bestHistoricalCurves(historical.rows);
+    if (summary) return [
+      { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
+      { key: 'recent', name: '90 Day Best', curves: bestHistoricalCurves(scopedCurves(historical.rows, recentPeriod(today))), colour: '#94a3b8', dash: '5 5' },
+    ];
+    const scoped = scopedCurves(historical.rows, period);
+    const primary = period ? [
+      { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
+      { key: 'period', name: 'Period Best', curves: bestHistoricalCurves(scoped), colour: config.colour, dash: '' },
+    ] : [{ key: 'best', name: 'Best', curves: all, colour: config.colour, dash: '' }];
+    return [...primary, ...scoped.filter(row => selectedHistoryIds.includes(row.id)).map((row, i) => ({
+      key: 'comparison' + i, name: row.name, curves: row.curves, colour: ['#3b82f6','#10b981','#a855f7','#f43f5e'][i % 4], dash: '2 2'
+    }))];
+  }, [historical, summary, period, today, config.colour, selectedHistoryIds]);
+  const series = [...(curves ? [{ key: 'current', name: 'Current Activity', curves, colour: config.colour, dash: '' }] : []), ...historicalSeries];
+  const visibleSeries = series.filter(item => item.curves[metric].some(point => point.value !== null));
+  const data = CURVE_DURATIONS.map(duration => Object.fromEntries([['duration', duration], ...visibleSeries.map(item =>
+    [item.key, item.curves[metric].find(point => point.duration === duration)?.value ?? null])]));
+  const available = visibleSeries.length > 0;
+  const cpLine = metric === 'power' && validThreshold;
+  const upper = Math.max(1, Math.ceil(Math.max(cpLine ? reference! : 0, ...visibleSeries.flatMap(item => item.curves[metric].map(point => point.value ?? 0))) * 1.05));
   const zones = showZones && validReference && available ? getZonesFromDefinitions(definitions, reference!) : [];
   return <div ref={ref} className="bg-app-card border border-app-border rounded-3xl p-4 md:p-8">
     <SectionHeader hideToggle icon={Zap} title="Metric Curve" description="Best sustained average for each covered duration"
-      isExpanded={true} onToggle={() => {}}
+      isExpanded={true} onToggle={() => {}} renderRight={panelAction}
       exportActions={[{ label: 'Full Panel (PNG)', icon: Image, onClick: async () => {
         if (ref.current) await exportComponentAsImage(ref.current, 'Velo_MetricCurve_' + metric + '_' + Date.now() + '.png');
       } }]}
-      infoContent={{ title: 'Metric Curve', description: 'Best time-weighted mean over continuous covered processed record intervals; a previous reading is held only to the next record, up to five seconds. No extrapolation after the final record or bridging missing values. Not a FIT timer-event or historical power-curve calculation.' }} />
+      infoContent={{ title: 'Metric Curve', description: 'Best time-weighted mean over continuous covered processed record intervals; a previous reading is held only to the next record, up to five seconds. No extrapolation after the final record or bridging missing values. Historical reference curves use the same method; no windows cross activity boundaries. Not a FIT timer-event calculation.' }} />
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 export-ignore">
+      <div className="flex items-center gap-2 export-ignore">
         <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted shrink-0">Ride Metrics</span>
         <div className="flex min-w-0 items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border overflow-x-auto">
           {CURVE_METRICS.map(key => <button key={key} type="button" aria-pressed={key === metric} onClick={() => setMetric(key)}
@@ -54,11 +86,18 @@ function MetricCurve({ summary, curves, powerZoneDefinitions, hrZoneDefinitions 
           className={cn('shrink-0 px-4 py-2 rounded-full border border-app-border text-xs font-bold disabled:opacity-50', showZones && validReference ? 'bg-orange-500 text-black' : 'text-app-muted')}>Zones</button>}
       </div>
       {hasZones && !validReference && <p className="text-xs text-app-muted">Zones unavailable: no dated positive {metric === 'power' ? 'reference CP' : 'maximum heart rate'} and applicable zone configuration.</p>}
+      {!summary && selectedHistoryIds.length > 0 && <div className="flex flex-wrap items-center gap-2 text-xs text-app-muted export-ignore">
+        <span>{selectedHistoryIds.length} selected · {historical.pending ? 'calculating' : scopedCurves(historical.rows, period).filter(row => selectedHistoryIds.includes(row.id) && row.curves[metric].some(point => point.value !== null)).length + ' available for this metric and period'}</span>
+        <button type="button" onClick={onClearComparisons} className="text-orange-500 font-bold">Clear Comparison</button>
+      </div>}
+      {cpLine && <p className="text-xs text-app-muted">{referenceLabel}: {number(reference)} W · {date}{summary ? '' : ' · Current comparison benchmark'}</p>}
+      {historical.pending ? <p role="status" className="text-xs text-app-muted">Calculating historical curves: {historical.completed}/{historical.total} activities.</p> :
+        <p role="status" className="text-xs text-app-muted">Historical coverage: {historical.rows.length}/{historical.total + historical.stale + historical.unknownDates} cycling activities have at least one qualified curve; {historical.excluded} missing or unusable, {historical.stale} stale, {historical.unknownDates} unresolved dates. {!summary && period ? ' Period: ' + scopedCurves(historical.rows, period).length + ' with at least one qualified curve.' : ''} Individual metrics and durations may have lower coverage.{summary ? ' 90 Day Best uses the 90 calendar days ending today (' + today + ').' : ''}</p>}
       {showZones && validReference && <div className="space-y-2 text-xs text-app-muted">
         <p>{referenceLabel}: {number(reference)} {config.unit} · Reference date {date}. Intensity bands, not time in zone.</p>
         <div className="flex flex-wrap gap-2">{zones.map(zone => <span key={zone.name} style={{ borderLeft: '4px solid ' + zone.color }} className="pl-2">{zone.name}: {number(zone.min, 1)}–{Number.isFinite(zone.max) ? number(zone.max, 1) + ' ' + config.unit : 'unbounded'}</span>)}</div>
       </div>}
-      {!available ? <p role="status" className="text-sm text-app-muted">No fully covered duration for {config.label}.</p> : <div className="h-[400px] min-w-0 w-full">
+      {!available ? <p role="status" className="text-sm text-app-muted">No fully covered duration for {config.label}.</p> : <div className="min-w-0 w-full" style={{height:chartHeight}}>
         <ResponsiveContainer width="100%" height="100%" minWidth={200}>
           <LineChart data={data} margin={{ top: 12, right: 20, bottom: 12, left: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
@@ -68,13 +107,15 @@ function MetricCurve({ summary, curves, powerZoneDefinitions, hrZoneDefinitions 
             {zones.filter(zone => zone.min < upper && zone.max > 0).map(zone => <ReferenceArea key={zone.name}
               y1={Math.max(0, zone.min)} y2={Math.min(upper, zone.max)} fill={zone.color} fillOpacity={0.12} stroke="none" ifOverflow="hidden" />)}
             <Tooltip contentStyle={{ backgroundColor: 'var(--app-tooltip-bg)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-              labelFormatter={label => durationLabel(Number(label))} formatter={(value: any) => [number(Number(value), config.decimals) + ' ' + config.unit, config.label]} />
+              labelFormatter={label => durationLabel(Number(label))} formatter={(value: any, name: any) => [number(Number(value), config.decimals) + ' ' + config.unit, name]} />
             <Legend verticalAlign="top" wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em' }} />
-            <Line type="linear" dataKey="value" name={config.label} stroke={config.colour} strokeWidth={3} dot={{ r: 3 }} connectNulls={false} isAnimationActive={false} />
+            {cpLine && <ReferenceLine y={reference!} stroke="#ea580c" strokeDasharray="6 3" label={{ value: 'CP ' + number(reference) + ' W', position: 'insideTopRight', fill: '#ea580c', fontSize: 10 }} />}
+            {visibleSeries.map(item => <Line key={item.key} type="linear" dataKey={item.key} name={item.name} stroke={item.colour}
+              strokeDasharray={item.dash} strokeWidth={item.dash ? 1.5 : 3} dot={item.dash ? false : { r: 3 }} connectNulls={false} isAnimationActive={false} />)}
           </LineChart>
         </ResponsiveContainer>
       </div>}
-      <p className="text-xs text-app-muted">Activity only. Computed at displayed durations using processed record timestamps; gaps over five seconds and missing readings break windows. Per-record original-source provenance and FIT timer events are not verified. Existing historical power curves use a different method and are not overlaid.</p>
+      <p className="text-xs text-app-muted">Computed at displayed durations using processed record timestamps; gaps over five seconds and missing readings break windows. Per-record original-source provenance and FIT timer events are not verified. Historical bests maximise independently across qualifying rides; no legacy sample-count curves are used.</p>
     </div>
   </div>;
 }
@@ -95,7 +136,7 @@ function AnalyticsTable({ title, columns, rows, note, icon }: { title: string; c
   </section>;
 }
 
-export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions, hrZoneDefinitions }: Props) {
+export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions, hrZoneDefinitions, historical, today }: Props) {
   const analysis = useMemo(() => {
     const telemetry = activityTelemetry(summary, points);
     const curves = Object.fromEntries(CURVE_METRICS.map(metric => [metric, bestDurationCurve(telemetry.timeline, metric, telemetry.powerAvailable)])) as Record<CurveMetric, CurvePoint[]>;
@@ -120,7 +161,7 @@ export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions,
   const gradientNote = (unknown === null ? 'Unclassified duration unavailable.' : 'Unclassified duration: ' + formatNumericalDuration(Math.round(unknown)) + ' (' + (telemetry.elapsed! > 0 ? number(unknown / telemetry.elapsed! * 100, 1) + '%' : '—') + ').')
     + ' Grade is derived from at least 20 m of contiguous increasing distance and finite elevation; flat strictly between -1% and +1%. Stationary and unsupported intervals remain unclassified. Averages use available metric intervals; coverage may differ by metric.';
   return <>
-    <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions }} />
+    <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions, historical, today }} />
     <AnalyticsTable title="Best Splits" icon={Table} columns={['5s','60s','5m','20m','60m']} rows={splitRows}
       note="Highest fully covered time-weighted average, calculated independently for each metric and duration using the Metric Curve engine. A dash means unavailable." />
     <AnalyticsTable title="By Gradient" icon={Mountain} columns={['Flat','Ascent','Descent']} rows={gradientRows} note={gradientNote} />

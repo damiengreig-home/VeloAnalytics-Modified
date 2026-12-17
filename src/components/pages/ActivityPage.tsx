@@ -31,6 +31,8 @@ interface ActivityPageProps {
   curve: React.ComponentProps<typeof PowerCurveAnalysis>;
   zones: React.ComponentProps<typeof ZonesAnalysis>;
   laps: React.ComponentProps<typeof LapBreakdown>;
+  historical: React.ComponentProps<typeof ActivityMetricAnalytics>['historical'];
+  today: string;
   showMetrics: boolean;
   showDynamics: boolean;
   showMap: boolean;
@@ -79,7 +81,7 @@ export function ActivityPage(p: ActivityPageProps) {
       </section>}
       {tab === 'Analysis' && <section className="space-y-4">
         {p.showMetrics ? <MetricAnalysis {...p.metrics} /> : <p className="text-sm text-app-muted">Metric timeline unavailable.</p>}
-        {(summary.sportCategory ?? 'cycling') === 'cycling' ? <ActivityMetricAnalytics summary={summary} points={p.metrics.rawData} powerZoneDefinitions={p.metrics.powerZoneDefinitions} hrZoneDefinitions={p.metrics.hrZoneDefinitions} /> : p.showPower && <PowerCurveAnalysis {...p.curve} />}
+        {(summary.sportCategory ?? 'cycling') === 'cycling' ? <ActivityMetricAnalytics summary={summary} historical={p.historical} today={p.today} points={p.metrics.rawData} powerZoneDefinitions={p.metrics.powerZoneDefinitions} hrZoneDefinitions={p.metrics.hrZoneDefinitions} /> : p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />
       </section>}
       <CustomChart visible={tab === 'Custom'} data={p.metrics.rawData} metricsConfig={p.metrics.metricsConfig} sportCategory={p.metrics.sportCategory} />
