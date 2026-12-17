@@ -42,3 +42,24 @@ test('shared Metric Curve retains CP and suppresses duplicate all-time/period se
   assert.match(hook,/profileSemanticKey\(snapshot\) !== row\.activity\.profileInputIdentity/);
   assert.doesNotMatch(hook,/saveActivityData|commitActivityProfileRefresh|loadFromHistory/);
 });
+
+test('metric and PMC chart labels have fixed font weight and no animated blurred tooltip; metric series order is explicit', () => {
+  const metric=read('src/components/analysis/ActivityMetricAnalytics.tsx');
+  const pmc=read('src/components/analysis/PmcAnalysis.tsx');
+  for(const source of [metric,pmc]) {
+    assert.match(source,/isAnimationActive=\{false\} useTranslate3d=\{false\}/);
+    assert.match(source,/itemStyle=\{\{ fontWeight: 400 \}\}/);
+    assert.match(source,/labelStyle=\{\{ [^}]*fontWeight: 400/);
+    assert.match(source,/backgroundColor: 'var\(--app-bg\)'/);
+    assert.doesNotMatch(source,/backdropFilter|WebkitBackdropFilter/);
+  }
+  assert.match(metric,/const series = \[\.\.\.historicalSeries, \.\.\.\(curves/);
+  assert.match(metric,/<Tooltip[^>]*itemSorter=\{seriesOrder\}/);
+  assert.match(metric,/<Legend[^>]*itemSorter=\{seriesOrder\}/);
+  assert.match(metric,/key: 'allTime'[\s\S]*?key: 'recent'/);
+});
+test('gradient values omit statistic suffixes but retain definition in the note',()=>{
+  const source=read('src/components/analysis/ActivityMetricAnalytics.tsx');
+  assert.match(source,/label: 'Grade \(%\)', values: groups\.map\(g => g\.grade === null \? '—' : number\(g\.grade, 1\)\)/);
+  assert.match(source,/average for Flat, maximum for Ascent and minimum for Descent/);
+});

@@ -115,18 +115,19 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                       tickLine={false} 
                     />
                     <ReferenceLine yAxisId="form" y={0} stroke="var(--app-border)" strokeDasharray="3 3" />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: 'var(--app-tooltip-bg)', 
-                        backdropFilter: 'blur(8px)',
-                        WebkitBackdropFilter: 'blur(8px)',
+                    <Tooltip
+                      isAnimationActive={false} useTranslate3d={false}
+                      itemStyle={{ fontWeight: 400 }} wrapperStyle={{ fontWeight: 400 }}
+                      contentStyle={{
+                        backgroundColor: 'var(--app-bg)',
+                        fontWeight: 400,
                         border: '1px solid var(--app-border)', 
                         borderRadius: '12px', 
                         fontSize: '12px', 
                         color: 'var(--app-text)',
                         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
                       }}
-                      labelStyle={{ color: 'var(--app-text)', fontWeight: 'bold', marginBottom: '4px', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}
+                      labelStyle={{ color: 'var(--app-text)', fontWeight: 400, marginBottom: '4px', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}
                       labelFormatter={(label, payload) => {
                         const isPredictive = payload?.[0]?.payload?.isPredictive;
                         const [y, m, d] = label.split('-').map(Number);
@@ -140,11 +141,13 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
                     <Legend 
                       verticalAlign="top" 
                       height={36}
+                      labelStyle={{ fontWeight: 400 }}
                       onMouseEnter={(e) => setPmcFocus(e.dataKey as string)}
                       onMouseLeave={() => setPmcFocus(null)}
                       wrapperStyle={{ 
                         paddingTop: '6px',
-                        fontSize: '10px', 
+                        fontSize: '10px',
+                        fontWeight: 400,
                         textTransform: 'uppercase', 
                         letterSpacing: '0.1em', 
                         color: 'var(--app-muted)' 

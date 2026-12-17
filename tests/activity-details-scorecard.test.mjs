@@ -39,3 +39,12 @@ test('explicit end instant formatting uses configured local timezone and withhol
   assert.equal(localInstantTime(null,'Australia/Perth'),'Unavailable');
   assert.equal(localInstantTime('2026-12-04T01:30:00Z',null),'Unavailable');
 });
+
+test('active duration and ratio values omit observed suffix while preserving coverage disclosure',()=>{
+  const source=readFileSync(new URL('../src/components/analysis/ActivityDetails.tsx',import.meta.url),'utf8');
+  assert.doesNotMatch(source,/activeSuffix|\(Observed\)/);
+  assert.match(source,/\['Active Duration', duration\(active\)\]/);
+  assert.match(source,/\['Active Ratio', activeRatio === null \? '—' : numeric\(activeRatio,'%',1\)\]/);
+  assert.match(source,/Cadence coverage:/);
+  assert.match(source,/uncovered intervals are not counted as inactive/);
+});

@@ -150,9 +150,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
   const duration = (value: number | null) => value === null ? '—' : formatNumericalDuration(Math.round(value));
   const elapsed = telemetry.elapsed;
   const active = isCycling ? telemetry.active : null;
-  const partialCadence = active !== null && elapsed !== null && telemetry.cadenceCoverage < elapsed - 0.001;
   const activeRatio = active !== null && elapsed !== null && elapsed > 0 ? active / elapsed * 100 : null;
-  const activeSuffix = partialCadence ? ' (Observed)' : '';
   const endTime = activityEndTime(summary, telemetry.timeline);
   const ascent = telemetry.elevationPairs > 0 || (finite(summary.totalAscent) ?? 0) > 0 ? finite(summary.totalAscent) : null;
   const bodyMass = weightKg !== null && weightKg > 0 ? (weightUnit === 'lbs' ? weightKg / 0.45359237 : weightKg) : null;
@@ -261,8 +259,8 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
                 ]} />
                 <MetadataGroup title="Activity Duration" entries={[
                   ['Elapsed Duration', duration(elapsed)],
-                  ['Active Duration', duration(active) + activeSuffix],
-                  ['Active Ratio', activeRatio === null ? '—' : numeric(activeRatio,'%',1) + activeSuffix],
+                  ['Active Duration', duration(active)],
+                  ['Active Ratio', activeRatio === null ? '—' : numeric(activeRatio,'%',1)],
                 ]} />
                 <MetadataGroup title="Distance & Elevation" entries={[
                   ['Distance', numeric(summary.distance / 1000, 'KM', 2)],

@@ -58,8 +58,12 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
       key: 'comparison' + i, name: row.name, curves: row.curves, colour: ['#3b82f6','#10b981','#a855f7','#f43f5e'][i % 4], dash: '2 2'
     }))];
   }, [historical, summary, period, today, config.colour, selectedHistoryIds]);
-  const series = [...(curves ? [{ key: 'current', name: 'Current Activity', curves, colour: config.colour, dash: '' }] : []), ...historicalSeries];
+  const series = [...historicalSeries, ...(curves ? [{ key: 'current', name: 'Current Activity', curves, colour: config.colour, dash: '' }] : [])];
   const visibleSeries = series.filter(item => item.curves[metric].some(point => point.value !== null));
+  const seriesOrder = (item: { dataKey?: unknown }) => {
+    const index = visibleSeries.findIndex(series => series.key === item.dataKey);
+    return index < 0 ? visibleSeries.length : index;
+  };
   const data = CURVE_DURATIONS.map(duration => Object.fromEntries([['duration', duration], ...visibleSeries.map(item =>
     [item.key, item.curves[metric].find(point => point.duration === duration)?.value ?? null])]));
   const available = visibleSeries.length > 0;
@@ -106,9 +110,11 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
             <YAxis domain={[0, upper]} unit={' ' + config.unit} stroke="var(--app-muted)" fontSize={10} axisLine={false} tickLine={false} />
             {zones.filter(zone => zone.min < upper && zone.max > 0).map(zone => <ReferenceArea key={zone.name}
               y1={Math.max(0, zone.min)} y2={Math.min(upper, zone.max)} fill={zone.color} fillOpacity={0.12} stroke="none" ifOverflow="hidden" />)}
-            <Tooltip contentStyle={{ backgroundColor: 'var(--app-tooltip-bg)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+            <Tooltip isAnimationActive={false} useTranslate3d={false} itemSorter={seriesOrder}
+              contentStyle={{ backgroundColor: 'var(--app-bg)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', fontWeight: 400, color: 'var(--app-text)', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+              labelStyle={{ fontWeight: 400 }} itemStyle={{ fontWeight: 400 }} wrapperStyle={{ fontWeight: 400 }}
               labelFormatter={label => durationLabel(Number(label))} formatter={(value: any, name: any) => [number(Number(value), config.decimals) + ' ' + config.unit, name]} />
-            <Legend verticalAlign="top" wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em' }} />
+            <Legend verticalAlign="top" itemSorter={seriesOrder} labelStyle={{ fontWeight: 400 }} wrapperStyle={{ fontSize: '10px', fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.1em' }} />
             {cpLine && <ReferenceLine y={reference!} stroke="#ea580c" strokeDasharray="6 3" label={{ value: 'CP ' + number(reference) + ' W', position: 'insideTopRight', fill: '#ea580c', fontSize: 10 }} />}
             {visibleSeries.map(item => <Line key={item.key} type="linear" dataKey={item.key} name={item.name} stroke={item.colour}
               strokeDasharray={item.dash} strokeWidth={item.dash ? 1.5 : 3} dot={item.dash ? false : { r: 3 }} connectNulls={false} isAnimationActive={false} />)}
@@ -155,11 +161,11 @@ export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions,
     { label: 'Distance (KM)', values: groups.map(g => classified ? number(g.distance / 1000, 2) : '—') },
     ...(['power', 'heartRate', 'speed', 'cadence'] as const).map(metric => ({ label: 'Avg ' + METRICS[metric].label + ' (' + METRICS[metric].unit + ')',
       values: groups.map(g => number(g.averages[metric], METRICS[metric].decimals)) })),
-    { label: 'Grade (%)', values: groups.map(g => g.grade === null ? '—' : number(g.grade, 1) + ' (' + (g.kind === 'flat' ? 'Avg' : g.kind === 'ascent' ? 'Max' : 'Min') + ')') },
+    { label: 'Grade (%)', values: groups.map(g => g.grade === null ? '—' : number(g.grade, 1)) },
   ];
   const unknown = telemetry.elapsed !== null ? Math.max(0, telemetry.elapsed - telemetry.classified) : null;
   const gradientNote = (unknown === null ? 'Unclassified duration unavailable.' : 'Unclassified duration: ' + formatNumericalDuration(Math.round(unknown)) + ' (' + (telemetry.elapsed! > 0 ? number(unknown / telemetry.elapsed! * 100, 1) + '%' : '—') + ').')
-    + ' Grade is derived from at least 20 m of contiguous increasing distance and finite elevation; flat strictly between -1% and +1%. Stationary and unsupported intervals remain unclassified. Averages use available metric intervals; coverage may differ by metric.';
+    + ' Grade is derived from at least 20 m of contiguous increasing distance and finite elevation; flat strictly between -1% and +1%. Stationary and unsupported intervals remain unclassified. Grade displays the average for Flat, maximum for Ascent and minimum for Descent. Averages use available metric intervals; coverage may differ by metric.';
   return <>
     <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions, historical, today }} />
     <AnalyticsTable title="Best Splits" icon={Table} columns={['5s','60s','5m','20m','60m']} rows={splitRows}
