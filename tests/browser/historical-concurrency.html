@@ -102,6 +102,11 @@ if(params.get('peer')==='1'){
     });
     await run('competing coordinators calculate each ride once and publish one current generation',async()=>{
       await commitHistoricalSourceChanges(db,entries.map((e,i)=>({kind:'put',row:row(e.id,200+i)})));
+      check(await reconcileHistoricalCatalogue(db,entries,rev(await meta(db)),guard(token)),'Initial reconciliation failed');
+      const activeRevision=rev(await meta(db));
+      const claims=await Promise.all([claimHistoricalJob(db,entries[0].id,activeRevision,'parent'),rpc('claim',{id:entries[0].id,revision:activeRevision})]);
+      check(claims.filter(Boolean).length===1,'Concurrent contexts acquired duplicate leases');
+      check(await finishHistoricalJob(db,claims.find(Boolean),{kind:'cancelled'}),'Could not release test lease');
       const runs=await Promise.all([runCoordinator(entries,token),rpc('coordinate',{entries,token})]);
       check(runs.every(r=>['ready','superseded'].includes(r.last?.status)),'Coordinator failed');
       check(runs.reduce((n,r)=>n+r.reads,0)===entries.length&&runs.reduce((n,r)=>n+r.calculations,0)===entries.length,'Concurrent duplicated or lost calculations');
