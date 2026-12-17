@@ -149,3 +149,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Add a dedicated Activity Custom chart with four axis field picklists, one multi-field axis at a time, semantic compatibility, explicit series associations and line/scatter rendering. Preserve the accepted Metric Analysis and Cycling Dynamics layouts.
 - Add optional Metric Analysis average references and Power Curve/Historical Power Curve power-zone shading with labelled CP basis. Retain existing scientific calculations, duration samples, storage and dependency locks. Focused synthetic tests passed; complete desktop web qualification remains outstanding.
+
+- 2026-12-17: Owner-authorised targeted semver 6.3.1 to 6.3.2 security patch for GHSA-rfgr-cjwv-66j6. Adopt exact owner-local Bun-generated lock blob after registry/archive and isolated audit qualification. Preserve manifest and unrelated dependencies; equivalent executable mapping verified. Full web and visual qualification outstanding; no native execution or advisory suppression.
