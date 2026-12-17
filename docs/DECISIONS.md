@@ -83,3 +83,9 @@ Approval of documentation does not authorise application implementation, binary 
 | 2026-12-17 | D17–D27: persist versioned per-activity metric curves and effective-dated historical All Time / rolling 90 Day Best, use selected activity date inclusive, compact IndexedDB arrays, Web Worker, resumable backfill, analytical-identity invalidation, compact period aggregation, contributor provenance and scale qualification at 1,500 or more activities | Owner agreed with recommendation and requested documentation and prioritisation | Design and priority approved |
 | 2026-12-17 | Prioritise VA-HIS-011 immediately after VA-CHT-005 integration; initial 13-duration scope relies on delivered engine/date controls, not later dense-curve or zone packages; preserve original historical zone scope as later tranche | Owner-approved priority; dependency reconciliation is engineering judgement | Recorded |
 | 2026-12-17 | VA-CHT-005 historical scan latency remains a known limitation tracked by VA-HIS-011; no claim of final visual acceptance or scale qualification | Owner agreed to separate prioritised delivery; final R53–R59 not confirmed | Implementation complete; acceptance pending |
+
+## VA-CHT-005 final desktop confirmation
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-17 | R53–R59 final desktop checks confirmed; retain the previously approved VA-HIS-011 deferral and next-delivery priority | Owner explicitly confirmed R53–R59, following conditional instruction to transition PR after validation | Desktop acceptance recorded; final PR approval and integration separate |
