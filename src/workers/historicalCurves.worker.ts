@@ -6,12 +6,13 @@ import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculatio
 import type { ActivitySummary, CyclingDataPoint } from '../types.ts';
 
 export type HistoricalWorkerRequest = { type: 'process'; requestId: string; activityId: string; revision: CatalogueRevision; retryFailed?: boolean; databaseName?: string } | { type: 'cancel'; requestId: string };
-export type HistoricalWorkerResponse = { requestId: string; status: 'ready' | 'excluded' | 'failed' | 'cancelled' | 'superseded' | 'busy' };
+export type HistoricalWorkerDiagnostics = { sourceReadRequests: number; curveCalculations: number; curveReuses: number };
+export type HistoricalWorkerResponse = { requestId: string; status: 'ready' | 'excluded' | 'failed' | 'cancelled' | 'superseded' | 'busy'; diagnostics: HistoricalWorkerDiagnostics };
 
 const owner = crypto.randomUUID();
 let active: { requestId: string; cancelled: boolean } | null = null;
 
-async function calculate(job: JobTicket, payload: JobSource): Promise<JobOutcome> {
+async function calculate(job: JobTicket, payload: JobSource, diagnostics: HistoricalWorkerDiagnostics): Promise<JobOutcome> {
   const data = payload.source?.data;
   const summary = data?.fullSummary as ActivitySummary | undefined;
   if (!summary || !Array.isArray(data?.fullData)) return { kind: 'excluded', reason: 'missingSource' };
@@ -22,9 +23,10 @@ async function calculate(job: JobTicket, payload: JobSource): Promise<JobOutcome
   const identity = { id: job.id, date: job.date, sourceRevision: job.sourceRevision };
   if (matchingCurve(payload.state, payload.curve)) {
     const fingerprint = await analyticalFingerprint(summary, points);
-    if (fingerprint === payload.curve!.analyticalIdentity) return { kind: 'ready', record: { ...payload.curve!, ...identity } };
+    if (fingerprint === payload.curve!.analyticalIdentity) { diagnostics.curveReuses++; return { kind: 'ready', record: { ...payload.curve!, ...identity } }; }
     if (payload.state.analyticalIdentity !== null && fingerprint !== payload.state.analyticalIdentity) return { kind: 'failed' };
   }
+  diagnostics.curveCalculations++;
   const record = await materialiseActivityCurve(identity, summary, points);
   if (record) {
     if (payload.state.analyticalIdentity !== null && record.analyticalIdentity !== payload.state.analyticalIdentity) return { kind: 'failed' };
@@ -42,7 +44,8 @@ self.onmessage = (event: MessageEvent<HistoricalWorkerRequest>) => {
     if (active?.requestId === message.requestId) active.cancelled = true;
     return;
   }
-  const respond = (status: HistoricalWorkerResponse['status']) => self.postMessage({ requestId: message.requestId, status } satisfies HistoricalWorkerResponse);
+  const diagnostics: HistoricalWorkerDiagnostics = { sourceReadRequests: 0, curveCalculations: 0, curveReuses: 0 };
+  const respond = (status: HistoricalWorkerResponse['status']) => self.postMessage({ requestId: message.requestId, status, diagnostics } satisfies HistoricalWorkerResponse);
   if (active) { respond('busy'); return; }
   const run = { requestId: message.requestId, cancelled: false };
   active = run;
@@ -53,9 +56,9 @@ self.onmessage = (event: MessageEvent<HistoricalWorkerRequest>) => {
       if (run.cancelled) { respond('cancelled'); return; }
       ticket = await claimHistoricalJob(db, message.activityId, message.revision, owner, message.retryFailed);
       if (!ticket) { respond('superseded'); return; }
-      const payload = run.cancelled ? null : await readHistoricalJobSource(db, ticket);
+      const payload = run.cancelled ? null : await readHistoricalJobSource(db, ticket, () => { diagnostics.sourceReadRequests++; });
       if (!payload && !run.cancelled) { respond('superseded'); return; }
-      let outcome: JobOutcome = run.cancelled ? { kind: 'cancelled' } : await calculate(ticket, payload!);
+      let outcome: JobOutcome = run.cancelled ? { kind: 'cancelled' } : await calculate(ticket, payload!, diagnostics);
       if (run.cancelled) outcome = { kind: 'cancelled' };
       respond(await finishHistoricalJob(db, ticket, outcome) ? outcome.kind : 'superseded');
     } catch {

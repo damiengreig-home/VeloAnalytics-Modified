@@ -85,13 +85,14 @@ export function claimHistoricalJob(db: IDBDatabase, id: string, revision: Catalo
 }
 
 /** Read one source only for a claimed job; normal compact queries never call this. */
-export function readHistoricalJobSource(db: IDBDatabase, ticket: JobTicket): Promise<JobSource | null> {
+export function readHistoricalJobSource(db: IDBDatabase, ticket: JobTicket, onSourceRead?: () => void): Promise<JobSource | null> {
   return transact(db, [stores.state, stores.analyticalState, stores.activities, stores.activityCurves], 'readonly', (tx, finish, protect) => {
     const global = tx.objectStore(stores.state).get(HISTORICAL_STATE_ID), read = tx.objectStore(stores.analyticalState).get(ticket.id);
     read.onsuccess = () => protect(() => {
       const state = read.result as JobState | undefined;
       if (!currentJobs(global.result, ticket) || !ownsJob(state, ticket, Date.now())) { finish(null); return; }
       const source = tx.objectStore(stores.activities).get(ticket.id), curve = tx.objectStore(stores.activityCurves).get(ticket.id);
+      onSourceRead?.();
       curve.onsuccess = () => protect(() => finish({ state: state!, source: source.result, curve: curve.result }));
     });
   });
