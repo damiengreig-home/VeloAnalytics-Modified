@@ -1,0 +1,175 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { Zap, Image, Table, Mountain } from 'lucide-react';
+import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { SectionHeader } from '../ui/SectionHeader';
+import { METRIC_COLORS } from '../../constants/metricColors';
+import { cn, formatNumericalDuration } from '../../lib/utils';
+import { exportComponentAsImage } from '../../lib/chartExport';
+import { getZonesFromDefinitions } from '../../services/metrics';
+import { activityTelemetry, bestDurationCurve, CURVE_METRICS, CURVE_DURATIONS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint } from '../../lib/activityAnalytics';
+import type { ActivitySummary, CyclingDataPoint, ZoneDefinition } from '../../types';
+import { bestHistoricalCurves, recentPeriod, scopedCurves, type HistoricalMetricScan, type MetricCurves } from '../../lib/historicalMetricCurves';
+import type { PerformancePeriod } from '../../lib/performanceScope';
+
+type Props = { summary: ActivitySummary; points: CyclingDataPoint[]; powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[]; historical: HistoricalMetricScan; today: string };
+const METRICS: Record<CurveMetric, { label: string; unit: string; decimals: number; colour: string }> = {
+  power: { label: 'Power', unit: 'W', decimals: 0, colour: METRIC_COLORS.power.hex },
+  speed: { label: 'Speed', unit: 'KM/H', decimals: 1, colour: METRIC_COLORS.speed.hex },
+  heartRate: { label: 'Heart Rate', unit: 'BPM', decimals: 0, colour: METRIC_COLORS.heartRate.hex },
+  cadence: { label: 'Cadence', unit: 'RPM', decimals: 0, colour: METRIC_COLORS.cadence.hex },
+};
+const durationLabel = (seconds: number) => seconds < 60 ? seconds + 's' : seconds < 3600 ? seconds / 60 + 'm' : seconds / 3600 + 'h';
+const number = (value: number | null | undefined, decimals = 0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(decimals) : '—';
+
+type MetricCurveProps = {
+  summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalMetricScan; today: string;
+  period?: PerformancePeriod; currentReference?: { cp: number; maxHR: number; date: string };
+  powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
+  selectedHistoryIds?: string[]; onClearComparisons?: () => void; panelAction?: React.ReactNode; chartHeight?: number;
+};
+
+export function MetricCurve({ summary, curves, historical, today, period = null, currentReference, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
+  const [metric, setMetric] = useState<CurveMetric>('power');
+  const [showZones, setShowZones] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const config = METRICS[metric];
+  const hasZones = metric === 'power' || metric === 'heartRate';
+  const reference = summary
+    ? (metric === 'power' ? summary.profileSnapshot?.inputs.cp.value : summary.profileSnapshot?.inputs.maxHR.value)
+    : (metric === 'power' ? currentReference?.cp : currentReference?.maxHR);
+  const date = summary ? summary.profileSnapshot?.date.date : currentReference?.date;
+  const definitions = metric === 'power' ? powerZoneDefinitions : hrZoneDefinitions;
+  const referenceLabel = (summary ? 'Activity ' : 'Current ') + (metric === 'power' ? 'Reference CP' : 'Maximum HR');
+  const validThreshold = hasZones && typeof reference === 'number' && Number.isFinite(reference) && reference > 0 && !!date;
+  const validReference = validThreshold && definitions.length > 0;
+  const historicalSeries = useMemo(() => {
+    if (historical.pending) return [];
+    const all = bestHistoricalCurves(historical.rows);
+    if (summary) return [
+      { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
+      { key: 'recent', name: '90 Day Best', curves: bestHistoricalCurves(scopedCurves(historical.rows, recentPeriod(today))), colour: '#94a3b8', dash: '5 5' },
+    ];
+    const scoped = scopedCurves(historical.rows, period);
+    const primary = period ? [
+      { key: 'allTime', name: 'All Time Best', curves: all, colour: 'var(--app-text)', dash: '3 3' },
+      { key: 'period', name: 'Period Best', curves: bestHistoricalCurves(scoped), colour: config.colour, dash: '' },
+    ] : [{ key: 'best', name: 'Best', curves: all, colour: config.colour, dash: '' }];
+    return [...primary, ...scoped.filter(row => selectedHistoryIds.includes(row.id)).map((row, i) => ({
+      key: 'comparison' + i, name: row.name, curves: row.curves, colour: ['#3b82f6','#10b981','#a855f7','#f43f5e'][i % 4], dash: '2 2'
+    }))];
+  }, [historical, summary, period, today, config.colour, selectedHistoryIds]);
+  const series = [...historicalSeries, ...(curves ? [{ key: 'current', name: 'Current Activity', curves, colour: config.colour, dash: '' }] : [])];
+  const visibleSeries = series.filter(item => item.curves[metric].some(point => point.value !== null));
+  const seriesOrder = (item: { dataKey?: unknown }) => {
+    const index = visibleSeries.findIndex(series => series.key === item.dataKey);
+    return index < 0 ? visibleSeries.length : index;
+  };
+  const data = CURVE_DURATIONS.map(duration => Object.fromEntries([['duration', duration], ...visibleSeries.map(item =>
+    [item.key, item.curves[metric].find(point => point.duration === duration)?.value ?? null])]));
+  const available = visibleSeries.length > 0;
+  const cpLine = metric === 'power' && validThreshold;
+  const upper = Math.max(1, Math.ceil(Math.max(cpLine ? reference! : 0, ...visibleSeries.flatMap(item => item.curves[metric].map(point => point.value ?? 0))) * 1.05));
+  const zones = showZones && validReference && available ? getZonesFromDefinitions(definitions, reference!) : [];
+  return <div ref={ref} className="bg-app-card border border-app-border rounded-3xl p-4 md:p-8">
+    <SectionHeader hideToggle icon={Zap} title="Metric Curve" description="Best sustained average for each covered duration"
+      isExpanded={true} onToggle={() => {}} renderRight={panelAction}
+      exportActions={[{ label: 'Full Panel (PNG)', icon: Image, onClick: async () => {
+        if (ref.current) await exportComponentAsImage(ref.current, 'Velo_MetricCurve_' + metric + '_' + Date.now() + '.png');
+      } }]}
+      infoContent={{ title: 'Metric Curve', description: 'Best time-weighted mean over continuous covered processed record intervals; a previous reading is held only to the next record, up to five seconds. No extrapolation after the final record or bridging missing values. Historical reference curves use the same method; no windows cross activity boundaries. Not a FIT timer-event calculation.' }} />
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 export-ignore">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted shrink-0">Ride Metrics</span>
+        <div className="flex min-w-0 items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border overflow-x-auto">
+          {CURVE_METRICS.map(key => <button key={key} type="button" aria-pressed={key === metric} onClick={() => setMetric(key)}
+            className={cn('px-3 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all', metric === key ? 'bg-orange-500 text-black' : 'text-app-muted hover:text-app-text')}>
+            {METRICS[key].label}
+          </button>)}
+        </div>
+        {hasZones && <button type="button" aria-pressed={showZones && validReference} disabled={!validReference} onClick={() => setShowZones(value => !value)}
+          className={cn('shrink-0 px-4 py-2 rounded-full border border-app-border text-xs font-bold disabled:opacity-50', showZones && validReference ? 'bg-orange-500 text-black' : 'text-app-muted')}>Zones</button>}
+      </div>
+      {hasZones && !validReference && <p className="text-xs text-app-muted">Zones unavailable: no dated positive {metric === 'power' ? 'reference CP' : 'maximum heart rate'} and applicable zone configuration.</p>}
+      {!summary && selectedHistoryIds.length > 0 && <div className="flex flex-wrap items-center gap-2 text-xs text-app-muted export-ignore">
+        <span>{selectedHistoryIds.length} selected · {historical.pending ? 'calculating' : scopedCurves(historical.rows, period).filter(row => selectedHistoryIds.includes(row.id) && row.curves[metric].some(point => point.value !== null)).length + ' available for this metric and period'}</span>
+        <button type="button" onClick={onClearComparisons} className="text-orange-500 font-bold">Clear Comparison</button>
+      </div>}
+      {cpLine && <p className="text-xs text-app-muted">{referenceLabel}: {number(reference)} W · {date}{summary ? '' : ' · Current comparison benchmark'}</p>}
+      {historical.pending ? <p role="status" className="text-xs text-app-muted">Calculating historical curves: {historical.completed}/{historical.total} activities.</p> :
+        <p role="status" className="text-xs text-app-muted">Historical coverage: {historical.rows.length}/{historical.total + historical.stale + historical.unknownDates} cycling activities have at least one qualified curve; {historical.excluded} missing or unusable, {historical.stale} stale, {historical.unknownDates} unresolved dates. {!summary && period ? ' Period: ' + scopedCurves(historical.rows, period).length + ' with at least one qualified curve.' : ''} Individual metrics and durations may have lower coverage.{summary ? ' 90 Day Best uses the 90 calendar days ending today (' + today + ').' : ''}</p>}
+      {showZones && validReference && <div className="space-y-2 text-xs text-app-muted">
+        <p>{referenceLabel}: {number(reference)} {config.unit} · Reference date {date}. Intensity bands, not time in zone.</p>
+        <div className="flex flex-wrap gap-2">{zones.map(zone => <span key={zone.name} style={{ borderLeft: '4px solid ' + zone.color }} className="pl-2">{zone.name}: {number(zone.min, 1)}–{Number.isFinite(zone.max) ? number(zone.max, 1) + ' ' + config.unit : 'unbounded'}</span>)}</div>
+      </div>}
+      {!available ? <p role="status" className="text-sm text-app-muted">No fully covered duration for {config.label}.</p> : <div className="min-w-0 w-full" style={{height:chartHeight}}>
+        <ResponsiveContainer width="100%" height="100%" minWidth={200}>
+          <LineChart data={data} margin={{ top: 12, right: 20, bottom: 12, left: 4 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
+            <XAxis dataKey="duration" type="number" scale="log" domain={[1, 3600]} ticks={[1, 2, 5, 10, 30, 60, 300, 600, 1200, 3600]}
+              tickFormatter={durationLabel} stroke="var(--app-muted)" fontSize={10} axisLine={false} tickLine={false} />
+            <YAxis domain={[0, upper]} unit={' ' + config.unit} stroke="var(--app-muted)" fontSize={10} axisLine={false} tickLine={false} />
+            {zones.filter(zone => zone.min < upper && zone.max > 0).map(zone => <ReferenceArea key={zone.name}
+              y1={Math.max(0, zone.min)} y2={Math.min(upper, zone.max)} fill={zone.color} fillOpacity={0.12} stroke="none" ifOverflow="hidden" />)}
+            <Tooltip isAnimationActive={false} useTranslate3d={false} itemSorter={seriesOrder}
+              contentStyle={{ backgroundColor: 'var(--app-bg)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', fontWeight: 400, color: 'var(--app-text)', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+              labelStyle={{ fontWeight: 400 }} itemStyle={{ fontWeight: 400 }} wrapperStyle={{ fontWeight: 400 }}
+              labelFormatter={label => durationLabel(Number(label))} formatter={(value: any, name: any) => [number(Number(value), config.decimals) + ' ' + config.unit, name]} />
+            <Legend verticalAlign="top" itemSorter={seriesOrder} labelStyle={{ fontWeight: 400 }} wrapperStyle={{ fontSize: '10px', fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.1em' }} />
+            {cpLine && <ReferenceLine y={reference!} stroke="#ea580c" strokeDasharray="6 3" label={{ value: 'CP ' + number(reference) + ' W', position: 'insideTopRight', fill: '#ea580c', fontSize: 10 }} />}
+            {visibleSeries.map(item => <Line key={item.key} type="linear" dataKey={item.key} name={item.name} stroke={item.colour}
+              strokeDasharray={item.dash} strokeWidth={item.dash ? 1.5 : 3} dot={item.dash ? false : { r: 3 }} connectNulls={false} isAnimationActive={false} />)}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>}
+      <p className="text-xs text-app-muted">Computed at displayed durations using processed record timestamps; gaps over five seconds and missing readings break windows. Per-record original-source provenance and FIT timer events are not verified. Historical bests maximise independently across qualifying rides; no legacy sample-count curves are used.</p>
+    </div>
+  </div>;
+}
+
+function AnalyticsTable({ title, columns, rows, note, icon }: { title: string; columns: string[]; rows: { label: string; values: string[] }[]; note: string; icon: React.ElementType }) {
+  return <section className="bg-app-card border border-app-border rounded-3xl p-4 md:p-8">
+    <SectionHeader hideToggle icon={icon} title={title} isExpanded={true} onToggle={() => {}} />
+    <div className="rounded-xl border border-app-border overflow-x-auto">
+      <table aria-label={title} className="w-full table-fixed text-xs min-w-[420px]">
+        <thead className="bg-app-bg text-app-muted"><tr><th scope="col" className="px-3 py-3 text-left">Metric</th>{columns.map(label => <th key={label} scope="col" className="px-3 py-3 text-right">{label}</th>)}</tr></thead>
+        <tbody>{rows.map(row => <tr key={row.label} className="border-t border-app-border/50">
+          <th scope="row" className="px-3 py-3 font-medium text-left">{row.label}</th>
+          {row.values.map((value, i) => <td key={columns[i]} className="px-3 py-3 text-right tabular-nums">{value}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <p className="mt-3 text-xs text-app-muted">{note}</p>
+  </section>;
+}
+
+export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions, hrZoneDefinitions, historical, today }: Props) {
+  const analysis = useMemo(() => {
+    const telemetry = activityTelemetry(summary, points);
+    const curves = Object.fromEntries(CURVE_METRICS.map(metric => [metric, bestDurationCurve(telemetry.timeline, metric, telemetry.powerAvailable)])) as Record<CurveMetric, CurvePoint[]>;
+    return { telemetry, curves };
+  }, [summary, points]);
+  const { telemetry, curves } = analysis;
+  const groups = telemetry.byGradient;
+  const classified = telemetry.classified > 0;
+  const duration = (value: number) => classified ? formatNumericalDuration(Math.round(value)) : '—';
+  const pct = (value: number) => classified && telemetry.elapsed !== null && telemetry.elapsed > 0 ? number(value / telemetry.elapsed * 100, 1) + '%' : '—';
+  const splitRows = CURVE_METRICS.map(metric => ({ label: METRICS[metric].label + ' (' + METRICS[metric].unit + ')',
+    values: SPLIT_DURATIONS.map(seconds => number(curves[metric].find(point => point.duration === seconds)?.value, METRICS[metric].decimals)) }));
+  const gradientRows = [
+    { label: 'Duration', values: groups.map(g => duration(g.duration)) },
+    { label: '% of Elapsed Duration', values: groups.map(g => pct(g.duration)) },
+    { label: 'Distance (KM)', values: groups.map(g => classified ? number(g.distance / 1000, 2) : '—') },
+    ...(['power', 'heartRate', 'speed', 'cadence'] as const).map(metric => ({ label: 'Avg ' + METRICS[metric].label + ' (' + METRICS[metric].unit + ')',
+      values: groups.map(g => number(g.averages[metric], METRICS[metric].decimals)) })),
+    { label: 'Grade (%)', values: groups.map(g => g.grade === null ? '—' : number(g.grade, 1)) },
+  ];
+  const unknown = telemetry.elapsed !== null ? Math.max(0, telemetry.elapsed - telemetry.classified) : null;
+  const gradientNote = (unknown === null ? 'Unclassified duration unavailable.' : 'Unclassified duration: ' + formatNumericalDuration(Math.round(unknown)) + ' (' + (telemetry.elapsed! > 0 ? number(unknown / telemetry.elapsed! * 100, 1) + '%' : '—') + ').')
+    + ' Grade is derived from at least 20 m of contiguous increasing distance and finite elevation; flat strictly between -1% and +1%. Stationary and unsupported intervals remain unclassified. Grade displays the average for Flat, maximum for Ascent and minimum for Descent. Averages use available metric intervals; coverage may differ by metric.';
+  return <>
+    <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions, historical, today }} />
+    <AnalyticsTable title="Best Splits" icon={Table} columns={['5s','60s','5m','20m','60m']} rows={splitRows}
+      note="Highest fully covered time-weighted average, calculated independently for each metric and duration using the Metric Curve engine. A dash means unavailable." />
+    <AnalyticsTable title="By Gradient" icon={Mountain} columns={['Flat','Ascent','Descent']} rows={gradientRows} note={gradientNote} />
+  </>;
+}

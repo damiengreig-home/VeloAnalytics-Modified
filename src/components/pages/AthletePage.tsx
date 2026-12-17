@@ -29,7 +29,7 @@ function SettingPanel({ title, icon, panel, children }: {
 }) {
   return (
     <section className="bg-app-card border border-app-border rounded-3xl p-4 sm:p-8">
-      <SectionHeader icon={icon} title={title} isExpanded={panel.expanded} onToggle={() => panel.setExpanded(!panel.expanded)} />
+      <SectionHeader hideToggle icon={icon} title={title} isExpanded={panel.expanded} onToggle={() => panel.setExpanded(!panel.expanded)} />
       <AnimatePresence>
         {panel.expanded && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">

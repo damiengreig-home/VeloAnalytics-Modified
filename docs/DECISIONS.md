@@ -61,3 +61,31 @@ Approval of documentation does not authorise application implementation, binary 
 | 2026-12-04 | VA-UI-025 accepted and integrated at 7893aecbacda88da695fdb62c43e41bee69bbb7f (PR #8); browser-only disposition retained | Owner confirmation and verified merge | Accepted |
 | 2026-12-04 | VA-SEC-026 bounded targeted native dependency remediation; no native execution or release | Owner instructed continuation of proposed assignment | Authorised |
 | 2026-12-04 | VA-SEC-026 D09–D12: adopt verified pin-project-lite 0.2.19 candidate, retain D7 chrono conditions, exclude unrelated updates, retain native execution restriction | Owner explicitly approved D09–D12; candidate archive and exact Git blob verified | Authorised |
+
+---
+
+## VA-CHT-005 decisions
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-04 | VA-SEC-026 accepted and integrated at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82 (PR #9); separate native execution/release gates retained | Owner acceptance and verified merge | Accepted |
+| 2026-12-05 | Preserve existing charts; add Custom Activity tab, Metric Analysis average visibility and Power Curve zone overlays; only one axis may have multiple fields | Owner requested scope and one-axis restriction, then instructed continuation | Authorised |
+| 2026-12-05 | D01–D07 revised candidate: four field picklists, compatible shared scales, explicit associations, line/scatter, session-local settings, activity-summary/raw-sample average references, activity CP or current reference CP for historical comparison, no broader chart refactor | Engineering recommendations presented before owner continuation; candidate subject to runtime qualification and owner review | Authorised implementation |
+| 2026-12-17 | VA-CHT-005 Option A: remediate newly reported GHSA-rfgr-cjwv-66j6 by targeting semver 6.3.1 to 6.3.2 on the existing feature branch; preserve manifest and unrelated resolutions; no suppression or native execution | Owner explicitly approved scope extension. Owner-local Bun resolution, exact lock delta, registry/archive integrity and fresh isolated audit passed; agent verified candidate blob identity. | Authorised remediation |
+| 2026-12-17 | Owner revised desktop acceptance scope: always-visible analytical sections, daily Volume Trends, Analysis tab and aligned controls, simplified one-X/multiple-Y Custom chart, new activity Metric Curve, Best Splits, By Gradient and restructured Details | Direct owner direction. Retain independent catalogue width and chart focus; shared raw mixed-unit Y scale explicitly labelled. New duration, gradient and derived-metric methods require documented contract and qualification; historical curve and cached analytical methods remain separate. | Authorised UI refinements; analytical contract proposed |
+| 2026-12-17 | VA-CHT-005 D08–D16: implement elapsed-duration curves/splits, 5-second maximum interval, inclusive ±1% grade classification, time-weighted gradient averages, missingness, derived Details, existing historical curve and read-only on-demand execution | Owner instructed continuation following proposed contract. Agent selected conservative 20 m geometry support, left-observation interval model, activity-only curves without incompatible legacy historical overlays, observed cadence coverage and end-record provenance limitation. | Implemented candidate; qualification pending |
+| 2026-12-17 | Owner requested historical Metric Curve and comparison overlays on Activity and Performance; match dose grain control size | Use same covered-duration engine on existing cached telemetry, read-only sequential session scan, disclose exclusions. One Best curve in All Time scope, trailing 90 calendar days ending today, CP power only. Preserve stored history and legacy non-cycling panel. | Authorised refinement |
+
+## VA-HIS-011 decisions
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-17 | D17–D27: persist versioned per-activity metric curves and effective-dated historical All Time / rolling 90 Day Best, use selected activity date inclusive, compact IndexedDB arrays, Web Worker, resumable backfill, analytical-identity invalidation, compact period aggregation, contributor provenance and scale qualification at 1,500 or more activities | Owner agreed with recommendation and requested documentation and prioritisation | Design and priority approved |
+| 2026-12-17 | Prioritise VA-HIS-011 immediately after VA-CHT-005 integration; initial 13-duration scope relies on delivered engine/date controls, not later dense-curve or zone packages; preserve original historical zone scope as later tranche | Owner-approved priority; dependency reconciliation is engineering judgement | Recorded |
+| 2026-12-17 | VA-CHT-005 historical scan latency remains a known limitation tracked by VA-HIS-011; no claim of final visual acceptance or scale qualification | Owner agreed to separate prioritised delivery; final R53–R59 not confirmed | Implementation complete; acceptance pending |
+
+## VA-CHT-005 final desktop confirmation
+
+| Date | Decision | Authority | Status |
+| --- | --- | --- | --- |
+| 2026-12-17 | R53–R59 final desktop checks confirmed; retain the previously approved VA-HIS-011 deferral and next-delivery priority | Owner explicitly confirmed R53–R59, following conditional instruction to transition PR after validation | Desktop acceptance recorded; final PR approval and integration separate |

@@ -116,7 +116,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   const [pmcSportFilter, setPmcSportFilter] = useState<'included' | SportCategory>('included');
 
   const [trainingLoadRange, setTrainingLoadRange] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly');
-  const [volumeTrendsRange, setVolumeTrendsRange] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
+  const [volumeTrendsRange, setVolumeTrendsRange] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly');
   const [bikeScoreSummaryView, setBikeScoreSummaryView] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
 
   const isActivityInLoadScope = useCallback((h: HistoricalActivity): boolean => {
@@ -317,7 +317,20 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     const now = new Date();
     const data: any[] = [];
     
-    if (volumeTrendsRange === 'weekly') {
+    if (volumeTrendsRange === 'daily') {
+      for (let i = 29; i >= 0; i--) {
+        const day = new Date(now);
+        day.setDate(day.getDate() - i);
+        const label = formatLocalDate(day);
+        const activities = scoped.filter(h => h.date === label);
+        data.push({
+          label,
+          distance: activities.reduce((sum, a) => sum + (a.distance || 0), 0),
+          duration: activities.reduce((sum, a) => sum + (a.duration || 0), 0),
+          elevation: activities.reduce((sum, a) => sum + (a.totalAscent || 0), 0)
+        });
+      }
+    } else if (volumeTrendsRange === 'weekly') {
       for (let i = 11; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - (i * 7));

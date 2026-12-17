@@ -39,10 +39,10 @@ test('page composition keeps the activity lifecycle in the application shell', (
   const history = read('src/components/pages/ActivityHistoryPage.tsx');
   assert.match(app, /<HistorySidebar\b/);
   assert.doesNotMatch(history, /<HistorySidebar\b/);
-  for (const panel of ['PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'PowerCurveAnalysis']) {
+  for (const panel of ['PmcAnalysis', 'TrainingLoadAnalysis', 'VolumeTrendsAnalysis', 'MetricCurve']) {
     assert.match(history, new RegExp('<' + panel + '\\b'));
   }
-  assert.match(app, /summary: null/);
+  assert.match(app, /curve=\{\{ historical: historicalMetrics, today: performance.today, period: performance.period/);
 });
 
 test('navigation and history selection retain explicit identity and success checks', () => {
@@ -151,8 +151,8 @@ test('Athlete configuration history is a separate controlled panel with a shared
   assert.match(editor, /const effective = snapshotForReferenceDate\(profile, referenceDate, defaults\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.doesNotMatch(editor.slice(editor.indexOf('export function AthleteProfileEditor(')), /visibleRecords\.map/);
-  assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(false\)/);
-  assert.match(app, /\[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\],/);
+  assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(true\)/);
+  assert.match(app, /\bisAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\b/);
   assert.match(app, /configurationHistory=\{\{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded \}\}/);
 });
 

@@ -19,7 +19,7 @@ export const useDashboardState = () => {
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
 
   const [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded] = useState(true);
-  const [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded] = useState(false);
+  const [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded] = useState(true);
   const [isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] = useState(true);
 
   return {

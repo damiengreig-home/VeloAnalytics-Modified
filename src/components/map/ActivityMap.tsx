@@ -143,7 +143,7 @@ export const ActivityMap = React.memo(({
       )}
     >
       {!isFullscreen && (
-        <SectionHeader 
+        <SectionHeader hideToggle
           icon={MapIcon}
           title="Activity Map"
           description="GPS track visualization with interactive data point inspection"

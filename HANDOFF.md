@@ -6,7 +6,7 @@ VeloAnalytics Modified is a public, independent non-commercial fork. Original co
 
 ## Current scope
 
-Status: no-active-work.
+Status: no-active-work. Last completed implementation: VA-CHT-005, Custom chart composition and analytical reference overlays (desktop web scope).
 
 VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted and integrated via PR #7 at `da7f482a1549ceb12550c3bc3cabc64f0fbab1f8` on 2026-12-04 AWST; preserve the demonstrated desktop-web qualification limits. VA-UI-025 owner accepted and integrated via PR #8 at `7893aecbacda88da695fdb62c43e41bee69bbb7f` on 2026-12-04 AWST within bounded desktop web scope. [ROADMAP](docs/ROADMAP.md) owns lifecycle and sequencing, [DECISIONS](docs/DECISIONS.md) records authority, [DESIGN](docs/DESIGN.md) records architecture, [CHANGES](CHANGES.md) records evolution, and [WORK-PACKAGES](docs/WORK-PACKAGES.md) retains scope, acceptance and review evidence. Prior accepted baseline packages VA-GOV-001, VA-SEC-023, VA-UI-002 and VA-UI-003 are integrated.
 
@@ -33,13 +33,20 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 ## Security disposition
 
 - Fresh owner-local audit at b2597b32b366aea57d64585fcf646c78e37e92db: zero Bun advisories, zero Cargo vulnerabilities, existing inactive chrono warning and new yanked pin-project-lite 0.2.18 warning. Owner explicitly selected Option A. Browser-only scope accepted for security disposition; native build and release qualification blocked pending VA-SEC-026 acceptance. No suppression, dependency update or native execution.
-- VA-SEC-026 implemented and owner-local qualified within the native resolution and bounded web regression scope; owner approved D09–D12. VA-QA-014 depends on its acceptance. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
+- VA-SEC-026 owner accepted and integrated via PR #9 at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82; owner-local native resolution and bounded web qualification retained. VA-QA-014 remediation prerequisite satisfied; separate native execution and release gates remain. See WORK-PACKAGES.md and DEPENDENCY_SECURITY.md for scope and gates.
 
 ## VA-SEC-026 candidate evidence
 
 - Owner-local receipt 2026-12-04T10:13:50.6808680Z, baseline `7893aecbacda88da695fdb62c43e41bee69bbb7f`: targeted Cargo update, 471 packages unchanged in count, exact candidate blob `92d5f14c142686885f7a7ebe772dc0b27f7214ee`. Both scans zero vulnerabilities, candidate only D7 chrono warning; eight default/production platform feature trees confirm pin-project-lite active and chrono inactive. Locked metadata and repository preservation passed. Agent verified uploaded archive and raw evidence. Native compilation remains prohibited.
 - Owner-local executable receipt at `478cb776b7bff6e79801684d6c851e9cbf17564c`, 2026-12-04T10:25:36.1748961Z: 236 tracked files verified, Bun zero returned advisories, frozen install 359 packages/two blocked postinstalls, 164/164 regression tests, lint, production web build, loopback HTTP smoke, native guard positive/negative/restored and preservation PASS. Agent scope-first review confirms only the targeted lock entry and governance documents changed. Prior browser/FIT evidence applies to unchanged frontend scope; no fresh browser-rendering or FIT-byte import, independent reviewer, native execution or scientific qualification. See work-package evidence for exact hashes and provenance.
 
+## VA-CHT-005 implementation and qualification checkpoint
+
+- VA-CHT-005 implemented: simplified one-X/multiple-Y Custom chart, average reference lines, always-visible desktop panels, daily Volume Trends, Details scorecard, shared Activity/Performance Metric Curve, Best Splits, By Gradient, historical comparisons and final presentation corrections. Preserve qualified semver 6.3.2 remediation and other dependencies. Full evidence and prior revision history in [WORK-PACKAGES](docs/WORK-PACKAGES.md).
+- Tested executable revision `d772f640c90afced6060c1adbe5a5ff9b6dcd386`: owner-local 194/194 tests, audit empty, frozen install, lint/build, HTTP asset hashes and repository preservation PASS, 2026-12-17T09:35:06.5009203Z. Documentation-only disposition does not alter executable or dependency blobs. Owner explicitly confirmed final visual acceptance R53–R59 on 2026-12-17 AWST, including hover stability, ordering and both themes. No independent review, native build or scientific provenance qualification claimed.
+- Owner reported repeated historical catalogue scans; approved D17–D27 and prioritised VA-HIS-011 as the next delivery after VA-CHT-005 acceptance and integration. Known performance limitation remains until that implementation. Do not load the full historical dataset as a scale-qualified workflow.
+- Preserve VA-DYN-007 clipped angular labels and VA-QA-014 accessibility/measurement follow-ups. Owner alone integrates.
+
 ## Next authorised action
 
-Remaining: no further implementation proposed in VA-SEC-026. Next authorised implementation action: None. Owner acceptance is separate from implementation; retain native build/release restriction until acceptance and separate authority. Master coordinates any further separately authorised work; VA-DYN-007 clipped angular labels and VA-QA-014 accessibility follow-ups retained.
+VA-CHT-005 implementation and desktop qualification are complete within the demonstrated scope. No active implementation remains. Following owner integration of VA-CHT-005, the master may assign VA-HIS-011 using [ROADMAP](docs/ROADMAP.md), [WORK-PACKAGES](docs/WORK-PACKAGES.md#va-his-011--persistent-effective-dated-historical-metric-curves) and [DESIGN](docs/DESIGN.md#va-his-011-persistent-effective-dated-metric-history). Do not start the next package in this session or on this feature branch. Reverify current AOS and integrated source baseline. AOS `bb7555eacac3c81f35e04939fefd90c19c8b4193` retrieved for the documentation disposition; relevant canonical development, architecture, evidence, roadmap, review and checkpoint guidance applied manually. No native external skill invocation or independent reviewer.

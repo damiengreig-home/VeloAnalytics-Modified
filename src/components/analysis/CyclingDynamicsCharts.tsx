@@ -388,7 +388,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={RotateCw}
         title="Cycling Dynamics Timeline"
         description="Scrubbable dual-pedal stroke biomechanics, platform center offset, and crank power phases"

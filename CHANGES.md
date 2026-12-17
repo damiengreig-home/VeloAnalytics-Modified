@@ -144,3 +144,22 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 ### VA-SEC-026 native dependency remediation
 
 - Replace the yanked native pin-project-lite 0.2.18 lock entry with owner-approved Cargo-generated 0.2.19. No other dependency, manifest, application code, licence, workflow or native permission changes. Owner-local candidate resolution and raw advisory evidence reviewed; existing inactive chrono maintenance warning remains subject to D7. Owner-local final qualification passed 164 regression cases, lint, web build, fresh Bun audit, locked guard and HTTP smoke; prior browser/FIT evidence retained for unchanged frontend scope. No fresh FIT runtime or native build/release qualification; owner acceptance separate.
+
+### VA-CHT-005 custom charts and reference overlays (2026-12-05, Damien Greig / assisted implementation)
+
+- Add a dedicated Activity Custom chart with four axis field picklists, one multi-field axis at a time, semantic compatibility, explicit series associations and line/scatter rendering. Preserve the accepted Metric Analysis and Cycling Dynamics layouts.
+- Add optional Metric Analysis average references and Power Curve/Historical Power Curve power-zone shading with labelled CP basis. Retain existing scientific calculations, duration samples, storage and dependency locks. Focused synthetic tests passed; complete desktop web qualification remains outstanding.
+
+- 2026-12-17: Owner-authorised targeted semver 6.3.1 to 6.3.2 security patch for GHSA-rfgr-cjwv-66j6. Adopt exact owner-local Bun-generated lock blob after registry/archive and isolated audit qualification. Preserve manifest and unrelated dependencies; equivalent executable mapping verified. Full web and visual qualification outstanding; no native execution or advisory suppression.
+
+- 2026-12-17 owner desktop refinement, first tranche: remove master and analytical section expand/collapse controls, keep catalogue width and chart focus; add daily Volume Trends, rename Activity tab to Analysis and align Show Averages with Ride Metrics. Simplify Custom to one X field, multiple Y metrics, title-case labels, distinct colours and explicit shared raw mixed-unit scale. New Metric Curve, Best Splits, gradient table and Details scorecard remain outstanding under documented analytical contract. Revised candidate requires requalification.
+
+- 2026-12-17 owner continuation: implement activity Metric Curve with four metrics and conditional CP/maximum HR zones, shared exact covered-duration Best Splits, geometry-qualified By Gradient and restructured Details with cadence-active duration, observed ratio, descent, per-kilo power, derived torque and grade/elevation/temperature statistics. No historical cache, profile, source, persistence or dependency changes; existing export contracts preserved. Sixteen focused executable tests passed; full owner-local qualification and desktop acceptance outstanding.
+
+- 2026-12-17: Activity Metric Curve adds All Time Best, 90 Day Best and applied CP. Performance Metric Curve replaces the legacy displayed historical power panel with the shared duration engine, selectable metrics, conditional zones, All Time/Period Best (one Best for All Time) and current CP. Read-only session scan with explicit coverage; match training dose selector sizing to Volume Trends. Prior candidate 184/184 and HTTP PASS; revised candidate requalification required.
+
+- 2026-12-17: Final owner presentation corrections: numeric duration and grade values without parenthetical qualifiers, retain coverage and definitions in notes; explicit Metric Curve legend/tooltip order; stable regular font weights and non-animated opaque tooltips for Metric Curve and PMC. Prior candidate 191/191 and HTTP PASS; revised exact-head qualification pending.
+
+- 2026-12-17: Record VA-CHT-005 owner-local technical/HTTP qualification (194/194 at d772f640c90afced6060c1adbe5a5ff9b6dcd386); final visual confirmation outstanding. Owner approved D17–D27 and priority-next VA-HIS-011 persistent, incremental effective-dated historical metrics; reconcile dependencies and retain later historical zone/dense-duration scope. Documentation only; no implementation of persistent history or additional dependency changes.
+
+- 2026-12-17: Owner confirmed VA-CHT-005 final desktop checks R53–R59. Technical and HTTP evidence at d772f64 remains applicable to unchanged implementation. Close implementation checkpoint; historical scalability and as-of comparisons remain prioritised VA-HIS-011. Documentation only; no release or integration claimed.

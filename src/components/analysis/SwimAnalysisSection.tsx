@@ -54,7 +54,7 @@ export const SwimAnalysisSection: React.FC<SwimAnalysisSectionProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader
+      <SectionHeader hideToggle
         icon={Waves}
         title="Pool & Swim Lengths"
         description="Length splits, stroke efficiency (SWOLF), and stroke rate"

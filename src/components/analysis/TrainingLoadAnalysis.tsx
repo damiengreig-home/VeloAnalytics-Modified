@@ -27,15 +27,15 @@ export const TrainingLoadAnalysis: React.FC<TrainingLoadAnalysisProps> = ({
     if(containerRef.current) await exportComponentAsImage(containerRef.current, 'Velo_TrainingDose_' + Date.now() + '.png');
   }}];
   return <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-    <SectionHeader icon={Calendar} title="Daily Training Dose & Intensity"
+    <SectionHeader hideToggle icon={Calendar} title="Daily Training Dose & Intensity"
       description="Training dose and Relative Intensity by calendar period"
       isExpanded={isTrainingLoadExpanded} onToggle={()=>setIsTrainingLoadExpanded(!isTrainingLoadExpanded)}
       renderRight={panelAction} exportActions={exportActions}
       infoContent={{title:'Training dose and intensity',description:'Dose is summed BikeScore (unified cycling training load). Relative Intensity is weighted by each activity’s positive training score, or weight 1 for a qualifying RI with zero score, consistent with the existing PMC daily aggregation. Missing RI remains unavailable; rest days have zero dose.'}} />
     {isTrainingLoadExpanded && <div className="space-y-4">
-      <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border export-ignore">
+      <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border w-full lg:w-fit export-ignore">
         {(['daily','weekly','monthly','yearly'] as const).map(range=><button key={range} type="button" aria-pressed={trainingLoadRange===range} onClick={()=>setTrainingLoadRange(range)}
-          className={cn('flex-1 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest',trainingLoadRange===range?'bg-orange-500 text-black':'text-app-muted hover:text-app-text')}>{range}</button>)}
+          className={cn('flex-1 lg:flex-none px-4 lg:px-6 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all',trainingLoadRange===range?'bg-orange-500 text-black shadow-lg shadow-orange-500/20':'text-app-muted hover:text-app-text')}>{range}</button>)}
       </div>
       <div className="w-full min-w-0" style={{height:chartHeight}}>
         <ResponsiveContainer width="100%" height="100%">

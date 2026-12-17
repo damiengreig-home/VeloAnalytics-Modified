@@ -16,7 +16,13 @@ export function minimumObserved(points: CyclingDataPoint[], key: 'power' | 'hear
 /** Render source instant in the explicitly configured local zone; no implicit browser zone. */
 export function localSourceTime(evidence: ActivityStartEvidence | undefined, timeZone: string | null): string {
   if (!evidence || evidence.basis === 'unknown' || !evidence.instant || !timeZone) return 'Unavailable';
-  const instant = new Date(evidence.instant);
+  return localInstantTime(evidence.instant, timeZone);
+}
+
+/** Format an already-qualified instant in the explicitly selected local timezone. */
+export function localInstantTime(value: string | null, timeZone: string | null): string {
+  if (!value || !timeZone) return 'Unavailable';
+  const instant = new Date(value);
   if (!Number.isFinite(instant.getTime())) return 'Unavailable';
   try {
     return new Intl.DateTimeFormat('en-AU', { timeZone, hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).format(instant);

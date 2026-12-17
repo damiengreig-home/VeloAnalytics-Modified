@@ -5,11 +5,13 @@ import { ActivityOverview } from '../analysis/ActivityOverview';
 import { StrengthAnalysisSection } from '../analysis/StrengthAnalysisSection';
 import { SwimAnalysisSection } from '../analysis/SwimAnalysisSection';
 import { MetricAnalysis } from '../analysis/MetricAnalysis';
+import { CustomChart } from '../analysis/CustomChart';
 import { CyclingDynamicsCharts } from '../analysis/CyclingDynamicsCharts';
 import { CyclingDynamicsSection } from '../analysis/CyclingDynamicsSection';
 import { ActivityDetails } from '../analysis/ActivityDetails';
 import { WPrimeAnalysis } from '../analysis/WPrimeAnalysis';
 import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
+import { ActivityMetricAnalytics } from '../analysis/ActivityMetricAnalytics';
 import { ZonesAnalysis } from '../analysis/ZonesAnalysis';
 import { LapBreakdown } from '../analysis/LapBreakdown';
 
@@ -29,6 +31,8 @@ interface ActivityPageProps {
   curve: React.ComponentProps<typeof PowerCurveAnalysis>;
   zones: React.ComponentProps<typeof ZonesAnalysis>;
   laps: React.ComponentProps<typeof LapBreakdown>;
+  historical: React.ComponentProps<typeof ActivityMetricAnalytics>['historical'];
+  today: string;
   showMetrics: boolean;
   showDynamics: boolean;
   showMap: boolean;
@@ -38,7 +42,7 @@ interface ActivityPageProps {
 }
 
 // Analytical inputs and callbacks originate in the persistent application shell.
-const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics'] as const;
+const activityTabs = ['Overview', 'Details', 'Analysis', 'Cycling Dynamics', 'Custom'] as const;
 type ActivityTab = typeof activityTabs[number];
 
 export function ActivityPage(p: ActivityPageProps) {
@@ -75,11 +79,12 @@ export function ActivityPage(p: ActivityPageProps) {
         {summary.sportCategory === 'swimming' && summary.swimSummary && <SwimAnalysisSection {...p.swim} />}
         {p.showLaps && <LapBreakdown {...p.laps} />}
       </section>}
-      {tab === 'Metric Analysis' && <section className="space-y-4">
+      {tab === 'Analysis' && <section className="space-y-4">
         {p.showMetrics ? <MetricAnalysis {...p.metrics} /> : <p className="text-sm text-app-muted">Metric timeline unavailable.</p>}
-        {p.showPower && <PowerCurveAnalysis {...p.curve} />}
+        {(summary.sportCategory ?? 'cycling') === 'cycling' ? <ActivityMetricAnalytics summary={summary} historical={p.historical} today={p.today} points={p.metrics.rawData} powerZoneDefinitions={p.metrics.powerZoneDefinitions} hrZoneDefinitions={p.metrics.hrZoneDefinitions} /> : p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />
       </section>}
+      <CustomChart visible={tab === 'Custom'} data={p.metrics.rawData} metricsConfig={p.metrics.metricsConfig} sportCategory={p.metrics.sportCategory} />
       {tab === 'Cycling Dynamics' && <section className="space-y-4">
         {p.showDynamics ? <><CyclingDynamicsCharts {...p.dynamicsTimeline} /><CyclingDynamicsSection {...p.dynamics} /></> : <p className="text-sm text-app-muted">Cycling dynamics unavailable for this activity.</p>}
       </section>}

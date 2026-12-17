@@ -25,8 +25,8 @@ interface VolumeTrendsAnalysisProps {
   setActiveMetric: (metric: MetricType) => void;
   isExpanded: boolean;
   setIsExpanded: (expanded: boolean) => void;
-  range: 'weekly' | 'monthly' | 'yearly';
-  setRange: (range: 'weekly' | 'monthly' | 'yearly') => void;
+  range: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  setRange: (range: 'daily' | 'weekly' | 'monthly' | 'yearly') => void;
   data: any[];
   pmcSportFilter?: 'included' | SportCategory;
   setPmcSportFilter?: (filter: 'included' | SportCategory) => void;
@@ -90,7 +90,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={BarChart3}
         title="Volume Trends"
         description="Historical analysis of distance, time, and elevation gain"
@@ -100,7 +100,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
         renderRight={panelAction}
         infoContent={{
           title: "Volume Trends",
-          description: "Analyzes your weekly and monthly activity volume. Tracks total distance, elevation gain, and time to ensure consistent training progression."
+          description: "Analyses your daily, weekly, monthly and yearly activity volume. Tracks total distance, elevation gain, and time to ensure consistent training progression."
         }}
       />
 
@@ -117,7 +117,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 export-ignore">
                 {/* Range Selector - Matched with TrainingLoadSummary (Top Left) */}
                 <div className="flex items-center gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border w-full lg:w-auto">
-                  {(['weekly', 'monthly', 'yearly'] as const).map((r) => (
+                  {(['daily', 'weekly', 'monthly', 'yearly'] as const).map((r) => (
                     <button
                       key={r}
                       onClick={() => setRange(r)}
@@ -255,7 +255,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
                     {formatValue(currentStats.avg)}
                     <span className="text-[9px] ml-1 uppercase font-bold opacity-70">{activeMetricConfig.unit}</span>
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-app-muted uppercase tracking-widest font-bold text-center">AVG / {range === 'weekly' ? 'WEEK' : range === 'monthly' ? 'MONTH' : 'YEAR'}</div>
+                  <div className="text-[9px] sm:text-[10px] text-app-muted uppercase tracking-widest font-bold text-center">AVG / {range === 'daily' ? 'DAY' : range === 'weekly' ? 'WEEK' : range === 'monthly' ? 'MONTH' : 'YEAR'}</div>
                 </div>
               </div>
             </div>

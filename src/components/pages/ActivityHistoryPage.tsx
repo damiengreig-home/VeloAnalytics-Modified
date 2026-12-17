@@ -4,7 +4,7 @@ import type { ProfileRefreshProgress } from '../../services/profileRecalculation
 import type { HistoricalActivity } from '../../types';
 import type { usePerformanceScope } from '../../hooks/usePerformanceScope';
 import { validPeriod } from '../../lib/performanceScope';
-import { PowerCurveAnalysis } from '../analysis/PowerCurveAnalysis';
+import { MetricCurve } from '../analysis/ActivityMetricAnalytics';
 import { PmcAnalysis } from '../analysis/PmcAnalysis';
 import { TrainingLoadAnalysis } from '../analysis/TrainingLoadAnalysis';
 import { VolumeTrendsAnalysis } from '../analysis/VolumeTrendsAnalysis';
@@ -19,13 +19,12 @@ interface ActivityHistoryPageProps {
   recalculationDisabled: boolean;
   loadAnalyticsBlocked: boolean;
   history: HistoricalActivity[];
-  curve: React.ComponentProps<typeof PowerCurveAnalysis>;
+  curve: React.ComponentProps<typeof MetricCurve>;
   pmc: React.ComponentProps<typeof PmcAnalysis>;
   load: React.ComponentProps<typeof TrainingLoadAnalysis>;
   volume: React.ComponentProps<typeof VolumeTrendsAnalysis>;
   curveSectionRef: React.RefObject<HTMLDivElement>;
   pmcSectionRef: React.RefObject<HTMLDivElement>;
-  hasPowerCurves: boolean;
   onUpload: () => void;
 }
 
@@ -84,8 +83,7 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
       </section>}
       <div className={focused ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 auto-rows-fr gap-4"}>
         <div ref={p.curveSectionRef} className="scroll-mt-36 min-w-0 [&>div:first-child]:h-full" hidden={focused !== null && focused !== 'curve'}>
-          {p.hasPowerCurves ? <PowerCurveAnalysis {...p.curve} chartHeight={focused ? 560 : 400} panelAction={focusButton('curve','Power Curve',()=>p.curve.setIsPowerCurveExpanded(true))} /> :
-            <div className="bg-app-card border border-app-border rounded-3xl p-6 min-h-[460px]"><div className="flex justify-between items-center"><h3 className="font-bold">Historical Power Curve</h3>{focusButton('curve','Power Curve',()=>p.curve.setIsPowerCurveExpanded(true))}</div><p className="text-sm text-app-muted mt-2">No qualified power curves in this period.</p></div>}
+          <MetricCurve {...p.curve} chartHeight={focused ? 560 : 400} panelAction={focusButton('curve','Metric Curve',()=>{})} />
         </div>
         <div ref={p.pmcSectionRef} className="scroll-mt-36 min-w-0 [&>div:first-child]:h-full" hidden={focused !== null && focused !== 'pmc'}>
           {p.performance.pmc.length > 0 && !p.performance.blocked ? <PmcAnalysis {...p.pmc} chartHeight={focused ? 560 : 400} panelAction={focusButton('pmc','PMC Analysis',()=>p.pmc.setIsPmcExpanded(true))} /> :
@@ -100,7 +98,6 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
             <div className="bg-app-card border border-app-border rounded-3xl p-6 min-h-[460px]"><div className="flex justify-between items-center"><h3 className="font-bold">Volume Trends</h3>{focusButton('volume','Volume Trends',()=>p.volume.setIsExpanded(true))}</div><p className="text-sm text-app-muted mt-2">No dated cycling activities in this period.</p></div>}
         </div>
       </div>
-      {p.curve.selectedHistoryIds.length >= 2 && p.curve.getComparisonCurves().length < p.curve.selectedHistoryIds.length && <p role="status" className="text-sm text-app-muted">Some selected activities are outside the cycling/date scope or have no qualified power curve. Selection is retained.</p>}
       <p className="text-sm text-app-muted">Period-scoped activity overview and historical training-zone aggregation are not yet implemented.</p>
     </div>
   );

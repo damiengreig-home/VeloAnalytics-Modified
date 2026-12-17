@@ -747,7 +747,7 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader
+      <SectionHeader hideToggle
         icon={RotateCw}
         title="Cycling Dynamics"
         description="Dual-sided pedal stroke power phase, platform center offset, and seated/standing telemetry"

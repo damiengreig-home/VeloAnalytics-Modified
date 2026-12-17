@@ -6,8 +6,6 @@ import {
   Sun, 
   Moon, 
   BookOpen, 
-  LayoutList, 
-  Table, 
   Settings, 
   ChevronRight,
   History as HistoryIcon,
@@ -28,12 +26,9 @@ interface HeaderProps {
   theme: 'light' | 'dark';
   setTheme: (theme: 'light' | 'dark') => void;
   setShowAboutModal: (show: boolean) => void;
-  areAllPanelsCollapsed: boolean;
-  toggleAllPanels: (collapsed: boolean) => void;
   setShowSettings: (show: boolean) => void;
   page: AppPage;
   onNavigate: (page: AppPage) => void;
-  canTogglePanels: boolean;
   onSyncGarminClick?: () => void;
   isGarminSyncing?: boolean;
   onQuickLogClick?: () => void;
@@ -49,12 +44,9 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   setTheme,
   setShowAboutModal,
-  areAllPanelsCollapsed,
-  toggleAllPanels,
   setShowSettings,
   page,
   onNavigate,
-  canTogglePanels,
   onSyncGarminClick,
   isGarminSyncing,
   onQuickLogClick,
@@ -154,15 +146,6 @@ export const Header: React.FC<HeaderProps> = ({
                 {theme === 'dark' ? <Sun className="w-3.5 h-3.5 sm:w-5 sm:h-5" /> : <Moon className="w-3.5 h-3.5 sm:w-5 sm:h-5" />}
               </button>
               
-              <button 
-                disabled={!canTogglePanels}
-                aria-label={areAllPanelsCollapsed ? 'Expand all sections on this page' : 'Collapse all sections on this page'}
-                onClick={() => toggleAllPanels(areAllPanelsCollapsed)}
-                className="p-1.5 sm:p-2 hover:bg-app-card rounded-full transition-colors text-app-muted hover:text-orange-500"
-                title="Expand or collapse this page"
-              >
-                {areAllPanelsCollapsed ? <LayoutList className="w-3.5 h-3.5 sm:w-5 sm:h-5" /> : <Table className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-orange-500" />}
-              </button>
 
 
               <button type="button" onClick={onCoachClick} className="px-3 py-2 rounded-full text-orange-500 font-bold text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500" aria-label="Open Velo Coach">Velo Coach</button>
