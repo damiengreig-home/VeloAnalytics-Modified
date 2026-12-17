@@ -228,77 +228,59 @@ export async function getAllIndexedDbRows(): Promise<Array<{ id: string; data: a
   }
 }
 
-export async function getAllStoredFitFiles(): Promise<StoredFitFile[]> {
-  try {
-    const db = await openDB();
-    const rows: Array<{ id: string; data: any }> = await new Promise((resolve, reject) => {
-      try {
-        const transaction = db.transaction(STORE_NAME, 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
+/** Archive deduplication is a read-only projection; never delete source records. */
+export async function collectStoredFitFiles(rows: readonly { id: string; data: any }[]): Promise<StoredFitFile[]> {
+  const results: StoredFitFile[] = [];
+  const seenSignatures = new Set<string>();
 
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => resolve(request.result || []);
-        transaction.onerror = () => reject(transaction.error);
-      } catch (err) {
-        reject(err);
-      }
+  for (const row of rows) {
+    const data = row.data;
+    if (!data) continue;
+
+    const bytes = await extractStoredFileBytes(data);
+    if (!bytes || bytes.byteLength === 0) continue;
+
+    const rawName = data.originalFileName || (data.originalFile instanceof File ? data.originalFile.name : undefined) || data.fullSummary?.name || `${row.id}.fit`;
+    const safeName = ensureActivityFilename(rawName, '.fit');
+    const mime = safeName.toLowerCase().endsWith('.csv')
+      ? 'text/csv'
+      : (data.originalFileType || 'application/octet-stream');
+    const blob = new Blob([bytes], { type: mime });
+
+    const sig = getActivitySignature({
+      fullSummary: data.fullSummary,
+      duration: data.fullSummary?.duration,
+      distance: data.fullSummary?.distance,
+      originalFileName: safeName,
+      garminActivityId: data.garminActivityId
     });
 
-    const results: StoredFitFile[] = [];
-    const seenSignatures = new Set<string>();
-    const duplicateIdsToDelete: string[] = [];
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
 
-    for (const row of rows) {
-      const data = row.data;
-      if (!data) continue;
+    results.push({ id: row.id, fileName: safeName, blob, bytes });
+  }
+  return results;
+}
 
-      const bytes = await extractStoredFileBytes(data);
-      if (!bytes || bytes.byteLength === 0) continue;
-
-      const rawName = data.originalFileName || (data.originalFile instanceof File ? data.originalFile.name : undefined) || data.fullSummary?.name || `${row.id}.fit`;
-      const safeName = ensureActivityFilename(rawName, '.fit');
-      const mime = safeName.toLowerCase().endsWith('.csv')
-        ? 'text/csv'
-        : (data.originalFileType || 'application/octet-stream');
-      const blob = new Blob([bytes], { type: mime });
-
-      const sig = getActivitySignature({
-        fullSummary: data.fullSummary,
-        duration: data.fullSummary?.duration,
-        distance: data.fullSummary?.distance,
-        originalFileName: safeName,
-        garminActivityId: data.garminActivityId
-      });
-
-      if (seenSignatures.has(sig)) {
-        duplicateIdsToDelete.push(row.id);
-        continue;
-      }
-      seenSignatures.add(sig);
-
-      results.push({ id: row.id, fileName: safeName, blob, bytes });
-    }
-
-    if (duplicateIdsToDelete.length > 0) {
-      try {
-        const cleanupTx = db.transaction(STORE_NAME, 'readwrite');
-        const cleanupStore = cleanupTx.objectStore(STORE_NAME);
-        for (const dupId of duplicateIdsToDelete) {
-          cleanupStore.delete(dupId);
-        }
-      } catch (cleanupErr) {
-        console.warn('[IndexedDB] Background cleanup of duplicate rows failed:', cleanupErr);
-      }
-    }
-
-    return results;
+export async function getAllStoredFitFiles(): Promise<StoredFitFile[]> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openDB();
+    const rows = await new Promise<Array<{ id: string; data: any }>>((resolve, reject) => {
+      const tx = db!.transaction(STORE_NAME, 'readonly');
+      const request = tx.objectStore(STORE_NAME).getAll();
+      tx.oncomplete = () => resolve(request.result || []);
+      tx.onabort = () => reject(tx.error ?? new Error('Archive read aborted'));
+    });
+    return await collectStoredFitFiles(rows);
   } catch (err) {
     console.warn('[IndexedDB] Could not get all stored fit files:', err);
     return [];
+  } finally {
+    db?.close();
   }
 }
-
 
 /**
  * Commit a targeted profile derivative refresh only if the exact cached

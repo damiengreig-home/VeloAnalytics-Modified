@@ -174,3 +174,5 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added a pure compact curve reference aggregator, date and expiry change-point index, deterministic contributor provenance and focused synthetic tests. Existing telemetry engine, database schema and chart consumers remain unchanged at this checkpoint. No performance, migration or browser qualification claimed.
 
 - Added versioned compact activity-curve records with SHA-256 analytical identity, metric coverage and explicit unavailable interval offsets. Prepared non-destructive IndexedDB schema-version-2 helper and synthetic browser regression fixture; production storage activation remains deferred. No browser qualification claimed.
+
+- Prepared atomic version-2 source mutation and invalidation transactions, revision-guarded refresh, compact curve reuse and dirty-date tracking; production schema activation remains deferred. Removed automatic source-row deletion during archive deduplication. Added synthetic transaction regression fixtures; browser execution remains unqualified.
