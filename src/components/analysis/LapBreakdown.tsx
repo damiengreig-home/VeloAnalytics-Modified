@@ -91,7 +91,7 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={LayoutList}
         title="Lap Breakdown"
         description="Detailed performance metrics for individual segments"

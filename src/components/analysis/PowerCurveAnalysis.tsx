@@ -66,7 +66,7 @@ export const PowerCurveAnalysis: React.FC<PowerCurveAnalysisProps> = ({
 
   return (
     <div ref={mmpCurveRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={Zap}
         title={summary ? "Power Curve" : "Historical Power Curve"}
         description={summary ? "Peak power output across different time durations" : "Best power in the selected cycling period and eligible comparisons"}

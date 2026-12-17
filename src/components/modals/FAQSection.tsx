@@ -167,12 +167,12 @@ const FAQ_DATA: FAQCategory[] = [
     items: [
       {
         question: "How do I configure a Custom activity chart?",
-        beginnerAnswer: "Open Activity > Custom. Choose fields for the primary and optional secondary X and Y axes. One axis may contain multiple compatible fields at a time. When using two X axes, select the series associations. Choose Line or Scatter and export the chart as PNG.",
-        technicalAnswer: "Custom charts use finite recorded telemetry values and independent numeric scales, without changing the established Metric Analysis or Cycling Dynamics charts. Shared-axis fields require the same quantity, unit and scale semantics; a maximum of one axis may have multiple fields. Angular metrics use scatter; line segments follow acquisition order and missing observations are not filled. Selections remain local to the selected activity view and are not saved to the settings database."
+        beginnerAnswer: "Open Activity > Custom. Choose one Primary X field and one or more Primary Y metrics. Each metric uses a distinct colour and labelled unit on the shared numeric axis. Choose Line or Scatter and export the chart as PNG.",
+        technicalAnswer: "Custom charts use finite recorded telemetry values on a single X and Y axis, without changing the established Metric Analysis or Cycling Dynamics charts. Mixed-unit Y metrics share raw numeric values, are explicitly labelled and are not normalised. Angular metrics use scatter; line segments follow acquisition order and missing observations are not filled. Selections remain local to the selected activity view and are not saved to the settings database."
       },
       {
         question: "How do I display average lines and power zones?",
-        beginnerAnswer: "In Metric Analysis, enable Show Averages to see the selected metrics' activity-average reference lines. In Power Curve or Historical Power Curve, enable Power Zones to see the configured power intensity bands.",
+        beginnerAnswer: "In Activity > Analysis, enable Show Averages to see the selected metrics' activity-average reference lines. In Power Curve or Historical Power Curve, enable Power Zones to see the configured power intensity bands.",
         technicalAnswer: "Average lines are independent of smoothing: existing activity summary averages are retained, while altitude, slope and W' Balance use finite raw-sample means. Missing averages are omitted. The activity power curve uses the applied activity reference CP; the historical curve uses the current dated reference CP as a comparison benchmark, not a claim about historical zone membership."
       },
       {

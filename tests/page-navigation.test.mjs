@@ -151,8 +151,8 @@ test('Athlete configuration history is a separate controlled panel with a shared
   assert.match(editor, /const effective = snapshotForReferenceDate\(profile, referenceDate, defaults\)/);
   assert.match(editor, /makeDraft\(record\.kind, record\.from, record\.value, 'correct', record\)/);
   assert.doesNotMatch(editor.slice(editor.indexOf('export function AthleteProfileEditor(')), /visibleRecords\.map/);
-  assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(false\)/);
-  assert.match(app, /\[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\],/);
+  assert.match(dashboard, /const \[isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\] = useState\(true\)/);
+  assert.match(app, /\bisAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded\b/);
   assert.match(app, /configurationHistory=\{\{ expanded: isAthleteConfigurationHistoryExpanded, setExpanded: setIsAthleteConfigurationHistoryExpanded \}\}/);
 });
 

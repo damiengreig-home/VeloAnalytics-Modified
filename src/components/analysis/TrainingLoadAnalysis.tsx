@@ -27,7 +27,7 @@ export const TrainingLoadAnalysis: React.FC<TrainingLoadAnalysisProps> = ({
     if(containerRef.current) await exportComponentAsImage(containerRef.current, 'Velo_TrainingDose_' + Date.now() + '.png');
   }}];
   return <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-    <SectionHeader icon={Calendar} title="Daily Training Dose & Intensity"
+    <SectionHeader hideToggle icon={Calendar} title="Daily Training Dose & Intensity"
       description="Training dose and Relative Intensity by calendar period"
       isExpanded={isTrainingLoadExpanded} onToggle={()=>setIsTrainingLoadExpanded(!isTrainingLoadExpanded)}
       renderRight={panelAction} exportActions={exportActions}

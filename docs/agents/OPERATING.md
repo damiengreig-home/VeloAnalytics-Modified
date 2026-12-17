@@ -21,6 +21,12 @@ The original [AGENTS.md](../../AGENTS.md) owns design, documentation style and s
 
 ---
 
+## Desktop page controls
+
+Owner direction for VA-CHT-005 (2026-12-17) supersedes the original AGENTS.md section 4 and 6 collapsibility conventions on Athlete, Activity and Performance analytical panels only: keep content visible and remove master and individual section toggles. Retain independent Activity Catalogue width control, chart focus, exports and information controls. Settings and other dialogs retain their own interaction contracts.
+
+---
+
 ## External skills
 
 Consult [AOS compatibility guidance](https://github.com/damiengreig-home/agent-operating-standards/blob/main/guidance/external-skills.md) before selecting skills; establish actual version and applicable source. Prefer a single planning lifecycle. Matt Pocock deep-module design, research, local tickets and test-first practices are useful when appropriate. Superpowers brainstorming, systematic debugging, test-driven development, planning and verification are useful where compatible. Do not activate worktree-based or automatic merge/delegation workflows, install dependencies or execute unassessed helpers. If native invocation is unavailable or version unknown, apply only compatible instruction-level practices and disclose limitations. Use [local tracker rules](issue-tracker.md), [triage labels](triage-labels.md) and [domain guide](domain.md). No new skill library is vendored.

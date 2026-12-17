@@ -143,7 +143,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
 
   return (
     <div className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={Info}
         title="Activity Details"
         description="Key performance indicators and summary statistics"

@@ -97,7 +97,7 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={BarChart3}
         title="Metric Analysis"
         description={
@@ -130,7 +130,7 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted ml-1 sm:ml-0 shrink-0 w-24">
                   {sportCategory === 'cycling' ? 'Ride Metrics' : 'Session Metrics'}
                 </span>
-                <div className="flex items-center overflow-x-auto pb-1 sm:pb-0 gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border scrollbar-hide no-scrollbar max-w-full">
+                <div className="flex min-w-0 flex-1 items-center overflow-x-auto pb-1 sm:pb-0 gap-1 bg-app-bg/50 p-1 rounded-full border border-app-border scrollbar-hide no-scrollbar max-w-full">
                   {Object.entries(metricsConfig).map(([key, config]) => {
                     const typedConfig = config as { label: string, color: string, unit: string };
                     const isActive = activeMetrics.includes(key);
@@ -156,9 +156,9 @@ export const MetricAnalysis: React.FC<MetricAnalysisProps> = ({
                     );
                   })}
                 </div>
+                <button type="button" aria-pressed={showAverages} onClick={() => setShowAverages(value => !value)} className={cn('shrink-0 whitespace-nowrap px-4 py-2 rounded-full border border-app-border text-xs font-bold', showAverages ? 'bg-orange-500 text-black' : 'text-app-muted')}>Show Averages</button>
               </div>
 
-              <button type="button" aria-pressed={showAverages} onClick={() => setShowAverages(value => !value)} className={cn('self-start px-4 py-2 rounded-full border border-app-border text-xs font-bold', showAverages ? 'bg-orange-500 text-black' : 'text-app-muted')}>Show Averages</button>
               {/* Category: Smoothing Controls */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted ml-1 sm:ml-0 shrink-0 w-24">

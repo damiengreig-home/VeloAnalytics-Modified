@@ -1,36 +1,34 @@
 import type { ActivitySummary, CyclingDataPoint } from '../types';
 
-export const AXES = ['primaryX', 'secondaryX', 'primaryY', 'secondaryY'] as const;
-export type Axis = typeof AXES[number];
-export type AxisSelection = Record<Axis, string[]>;
 export type Field = { key: string; label: string; unit: string; quantity: string; colour: string; circular?: boolean };
-export type SeriesPair = { xAxis: Axis; x: string; yAxis: Axis; y: string };
 
-export function validateAxes(selection: AxisSelection, fields: readonly Field[]): string | null {
-  const byKey = new Map(fields.map(field => [field.key, field]));
-  if (AXES.filter(axis => selection[axis].length > 1).length > 1)
-    return 'Only one axis may contain multiple fields.';
-  for (const axis of AXES) {
-    const keys = selection[axis];
-    if (new Set(keys).size !== keys.length || keys.some(key => !byKey.has(key)))
-      return 'Select available, distinct fields.';
-    const first = byKey.get(keys[0]);
-    if (first && keys.some(key => {
-      const field = byKey.get(key)!;
-      return field.quantity !== first.quantity || field.unit !== first.unit || !!field.circular !== !!first.circular;
-    })) return 'Fields on the same axis must have compatible quantities, units and scales.';
-  }
+/** One X field and distinct Y metrics on a single, explicitly labelled numeric scale. */
+export function customSelectionError(x: string, y: readonly string[], fields: readonly Field[]): string | null {
+  const available = new Set(fields.map(field => field.key));
+  if (x && !available.has(x)) return 'Select an available X field.';
+  if (new Set(y).size !== y.length || y.some(key => key === 'timestamp' || !available.has(key)))
+    return 'Select available, distinct numeric Y metrics.';
   return null;
 }
 
-export function possiblePairs(selection: AxisSelection): SeriesPair[] {
-  return (['primaryX', 'secondaryX'] as const).flatMap(xAxis =>
-    (['primaryY', 'secondaryY'] as const).flatMap(yAxis =>
-      selection[xAxis].flatMap(x => selection[yAxis].map(y => ({ xAxis, x, yAxis, y })))));
-}
-
-export function pairKey(pair: SeriesPair): string {
-  return [pair.xAxis, pair.x, pair.yAxis, pair.y].join(':');
+/** Preserve canonical colours when possible and allocate stable, distinct colours for collisions. */
+export function assignFieldColours(fields: readonly Field[], palette: readonly string[]): Field[] {
+  const unique = [...new Map(fields.map(field => [field.key, field])).values()];
+  const reserved = new Set(unique.map(field => field.colour.toLowerCase()));
+  const used = new Set<string>();
+  return unique.map(field => {
+    let colour = field.colour.toLowerCase();
+    if (used.has(colour)) {
+      const available = palette.map(value => value.toLowerCase()).find(value => !reserved.has(value) && !used.has(value));
+      if (available) colour = available;
+      else {
+        let n = 0;
+        do { colour = 'hsl(' + ((n++ * 137.508) % 360).toFixed(3) + ' 72% 52%)'; } while (used.has(colour));
+      }
+    }
+    used.add(colour);
+    return { ...field, colour };
+  });
 }
 
 export function finiteValue(value: unknown): number | null {

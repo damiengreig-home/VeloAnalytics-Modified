@@ -17,3 +17,10 @@ test('performance has separate dose pane and in-header focus controls',()=>{
   assert.match(read('src/components/pages/ActivityHistoryPage.tsx'),/auto-rows-fr/);
   assert.doesNotMatch(read('src/components/pages/ActivityPage.tsx'),/tab === "W' Balance"/);
 });
+
+test('Volume Trends exposes daily through yearly grain and the daily average label',()=>{
+  const volume=read('src/components/analysis/VolumeTrendsAnalysis.tsx');
+  assert.match(volume, /'daily', 'weekly', 'monthly', 'yearly'/);
+  assert.match(volume, /range === 'daily' \? 'DAY'/);
+  assert.match(read('src/hooks/useActivityHistory.ts'), /volumeTrendsRange, setVolumeTrendsRange\] = useState<'daily'/);
+});

@@ -1,24 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateAxes, possiblePairs, pairKey, pointValue, sampleMean, activityAverage } from '../src/lib/customChart.ts';
-const field = (key, quantity, unit) => ({ key, quantity, unit, label: key, colour: '#000' });
-const fields = [field('elapsedTime','elapsedTime','S'),field('distance','distance','M'),field('power','power','W'),field('heartRate','hr','BPM'),field('leftPco','pco','MM'),field('rightPco','pco','MM'),field('leftTE','te','%'),field('rightTE','te','%'),field('slope','slope','%')];
-const axes = overrides => ({ primaryX:['elapsedTime'],secondaryX:[],primaryY:['power'],secondaryY:[],...overrides });
-test('one compatible multi-series axis and independent axes are supported', () => {
-  assert.equal(validateAxes(axes({primaryY:['leftPco','rightPco'],secondaryY:['heartRate']}),fields),null);
-  assert.equal(validateAxes(axes({primaryX:['leftPco','rightPco'],secondaryX:['distance']}),fields),null);
+import { customSelectionError, assignFieldColours, pointValue, sampleMean, activityAverage } from '../src/lib/customChart.ts';
+const field = (key, quantity, unit, colour='#000') => ({ key, quantity, unit, label: key, colour });
+const fields = [field('elapsedTime','elapsedTime','S'),field('timestamp','timestamp','TIME'),field('power','power','W'),field('heartRate','hr','BPM'),field('leftPco','pco','MM'),field('rightPco','pco','MM')];
+test('one X and multiple Y metrics, including mixed units, are supported', () => {
+  assert.equal(customSelectionError('elapsedTime',['power','heartRate','leftPco','rightPco'],fields),null);
 });
-test('rejects two multi-series axes, duplicate fields, incompatible quantities and unknown fields', () => {
-  assert.match(validateAxes(axes({primaryX:['leftPco','rightPco'],primaryY:['leftTE','rightTE']}),fields),/Only one/);
-  assert.match(validateAxes(axes({primaryY:['leftTE','slope']}),fields),/compatible/);
-  assert.match(validateAxes(axes({primaryY:['power','heartRate']}),fields),/compatible/);
-  assert.match(validateAxes(axes({primaryY:['power','power']}),fields),/distinct/);
-  assert.match(validateAxes(axes({primaryY:['unknown']}),fields),/available/);
+test('rejects duplicate or unknown metrics and absolute timestamps as Y metrics', () => {
+  assert.match(customSelectionError('elapsedTime',['power','power'],fields),/distinct/);
+  assert.match(customSelectionError('elapsedTime',['unknown'],fields),/available/);
+  assert.match(customSelectionError('unknown',['power'],fields),/available X/);
+  assert.match(customSelectionError('elapsedTime',['timestamp'],fields),/numeric Y/);
 });
-test('pair identities distinguish both axes and field associations', () => {
-  const pairs = possiblePairs(axes({secondaryX:['distance'],primaryY:['leftPco','rightPco'],secondaryY:['power']}));
-  assert.equal(pairs.length,6);
-  assert.equal(new Set(pairs.map(pairKey)).size,6);
+test('field colours remain stable and distinct, including palette collisions', () => {
+  const inputs = [field('leftTE','te','%','#123456'),field('leftPS','ps','%','#123456'),field('rightTE','te','%','#abcdef')];
+  const assigned = assignFieldColours(inputs,['#abcdef','#fedcba','#111111']);
+  assert.deepEqual(assigned.map(f=>f.colour),['#123456','#fedcba','#abcdef']);
+  assert.deepEqual(assignFieldColours(inputs,['#abcdef','#fedcba','#111111']),assigned);
+  assert.equal(new Set(assignFieldColours(fields,[]).map(f=>f.colour)).size,fields.length);
 });
 test('raw numeric values retain zero and negatives and exclude missing and nonfinite values', () => {
   assert.equal(sampleMean([0,-2,undefined,null,Infinity,NaN,8]),2);

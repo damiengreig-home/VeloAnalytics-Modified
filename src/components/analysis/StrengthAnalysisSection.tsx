@@ -144,7 +144,7 @@ export const StrengthAnalysisSection: React.FC<StrengthAnalysisSectionProps> = (
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader
+      <SectionHeader hideToggle
         icon={Dumbbell}
         title="Strength & Sets"
         description="Exercise volume, reps, tonnage, and inline set editor"

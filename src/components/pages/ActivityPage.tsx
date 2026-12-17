@@ -39,7 +39,7 @@ interface ActivityPageProps {
 }
 
 // Analytical inputs and callbacks originate in the persistent application shell.
-const activityTabs = ['Overview', 'Details', 'Metric Analysis', 'Cycling Dynamics', 'Custom'] as const;
+const activityTabs = ['Overview', 'Details', 'Analysis', 'Cycling Dynamics', 'Custom'] as const;
 type ActivityTab = typeof activityTabs[number];
 
 export function ActivityPage(p: ActivityPageProps) {
@@ -76,7 +76,7 @@ export function ActivityPage(p: ActivityPageProps) {
         {summary.sportCategory === 'swimming' && summary.swimSummary && <SwimAnalysisSection {...p.swim} />}
         {p.showLaps && <LapBreakdown {...p.laps} />}
       </section>}
-      {tab === 'Metric Analysis' && <section className="space-y-4">
+      {tab === 'Analysis' && <section className="space-y-4">
         {p.showMetrics ? <MetricAnalysis {...p.metrics} /> : <p className="text-sm text-app-muted">Metric timeline unavailable.</p>}
         {p.showPower && <PowerCurveAnalysis {...p.curve} />}
         <ZonesAnalysis {...p.zones} />

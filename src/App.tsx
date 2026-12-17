@@ -969,30 +969,6 @@ export default function App() {
   const showPower = Boolean(summary && (isCyclingActivity || (summary.avgPower || 0) > 0));
   const showLaps = currentLaps.length > 0 && summary?.sportCategory !== 'strength';
   const hasHistoryCurves = performance.bestCurve.length > 0 || getComparisonCurves().length > 0;
-  type PanelControl = [boolean, (expanded: boolean) => void];
-  const panels: PanelControl[] = page === 'athlete' ? [
-    [isAthletePhysiologyExpanded, setIsAthletePhysiologyExpanded],
-    [isAthleteConfigurationHistoryExpanded, setIsAthleteConfigurationHistoryExpanded],
-  ] : page === 'activity' ? [
-    [dashboardState.isHistoryExpanded, dashboardState.setIsHistoryExpanded],
-    ...(summary && activityProfileCurrent ? [
-    [isOverviewExpanded, setIsOverviewExpanded],
-    ...(summary.sportCategory === 'strength' ? [[isStrengthExpanded, setIsStrengthExpanded] as PanelControl] : []),
-    ...(summary.sportCategory === 'swimming' && summary.swimSummary ? [[isSwimExpanded, setIsSwimExpanded] as PanelControl] : []),
-    ...(showMetrics ? [[isChartExpanded, setIsChartExpanded] as PanelControl] : []),
-    ...(showDynamics ? [[isCyclingDynamicsChartsExpanded, setIsCyclingDynamicsChartsExpanded] as PanelControl, [isCyclingDynamicsExpanded, setIsCyclingDynamicsExpanded] as PanelControl] : []),
-    ...(showMap ? [[isMapExpanded, setIsMapExpanded] as PanelControl] : []),
-    [isDetailsExpanded, setIsDetailsExpanded],
-    ...(showPower ? [[isPowerCurveExpanded, setIsPowerCurveExpanded] as PanelControl] : []),
-    [isZonesExpanded, setIsZonesExpanded],
-    ...(showLaps ? [[isLapsExpanded, setIsLapsExpanded] as PanelControl] : []),
-  ] : []) as PanelControl[],
-  ] : [
-    ...(hasHistoryCurves ? [[isHistoryPowerCurveExpanded, setIsHistoryPowerCurveExpanded] as PanelControl] : []),
-    ...(history.length ? [[isPmcExpanded, setIsPmcExpanded] as PanelControl, [isTrainingLoadExpanded, setIsTrainingLoadExpanded] as PanelControl, [isVolumeTrendsExpanded, setIsVolumeTrendsExpanded] as PanelControl] : []),
-  ];
-  const areAllPanelsCollapsed = panels.every(([expanded]) => !expanded);
-  const toggleAllPanels = (expand: boolean) => panels.forEach(([, setExpanded]) => setExpanded(expand));
   const openSettings = (tab: 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance' = 'general') => {
     setShowCoach(false);
     setSettingsInitialTab(tab);
@@ -1037,12 +1013,9 @@ export default function App() {
         theme={theme}
         setTheme={setTheme}
         setShowAboutModal={setShowAboutModal}
-        areAllPanelsCollapsed={areAllPanelsCollapsed}
-        toggleAllPanels={toggleAllPanels}
         setShowSettings={show => show ? openSettings() : setShowSettings(false)}
         page={page}
         onNavigate={selectPage}
-        canTogglePanels={panels.length > 0}
         onCoachClick={() => setShowCoach(true)}
         onSyncGarminClick={() => setShowGarminSyncModal(true)}
         onQuickLogClick={() => setShowQuickLogModal(true)}

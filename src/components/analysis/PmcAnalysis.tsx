@@ -58,7 +58,7 @@ export const PmcAnalysis: React.FC<PmcAnalysisProps> = ({
 
   return (
     <div ref={containerRef} className="bg-app-card border border-app-border rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
-      <SectionHeader 
+      <SectionHeader hideToggle
         icon={LineChartIcon}
         title="PMC Analysis"
         description="Fitness, fatigue and form over the selected period"
