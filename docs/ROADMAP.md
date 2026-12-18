@@ -1,52 +1,76 @@
 # Roadmap
 
-Baseline introduced 2026-12-02. This document is the sole package allocator and lifecycle authority. Prefix VA is a documented short override for VeloAnalytics Modified; numbering is globally increasing across streams. Earlier conversational identifiers were proposals, not persisted allocations. Status vocabulary: Proposed, Authorised, In progress, Blocked, Implemented, Accepted, Deferred. A package is Accepted only after recorded owner acceptance; integration and deployment are separate milestones. The documentation baseline proposed all immediate packages and deferred future packages. Subsequent package status is recorded in the table; implementation authority is package-specific.
+**Status:** VA-HIS-011 initial metric curves and VA-ATH-027 Reference Critical Power are integrated. No work package is currently assigned.
 
-Stream codes: GOV governance, UI presentation, ATH athlete, CHT charting, ACT activity, DYN dynamics, ANA analytical modules, HIS history, QA acceptance, FUT future, SEC dependency security. Priority is implicit in dependency order; individual effort/cost to be estimated at assignment, not measured here. See [work packages](WORK-PACKAGES.md) for scope and exit gates; [decisions](DECISIONS.md) for authority.
+Authoritative allocator for work-package IDs, sequence, lifecycle status and exit criteria. Recording an ID is not authority to implement or merge. Owner decisions are in `DECISIONS.md`, architecture in `DESIGN.md`, history in `../CHANGES.md` and current resumption state in `../HANDOFF.md`.
 
-## Immediate delivery
+## Conventions
 
-| ID | Outcome | Dependencies | Status |
+- **ID:** `VA-<STREAM>-<NNN>` (documented short override of the AOS repository prefix). Numbering is global, increasing and never reused. Streams: GOV governance, UI presentation, ATH athlete, CHT charting, ACT activity, DYN dynamics, ANA analytical modules, HIS history, QA acceptance, SEC dependency security, FUT future.
+- **Status vocabulary:** Proposed, Authorised, In progress, Blocked, Implemented, Accepted, Deferred. Implemented means built and technically validated, not integrated. Accepted requires recorded owner acceptance. Integration (PR merge), release and deployment are separate milestones recorded in Git and `CHANGES.md`. Temporary PR status stays in PR metadata.
+- **Order:** delivery sequence by dependency. Dependencies must be Accepted before a package starts.
+
+## Work-package status
+
+| Seq | ID | Workstream | Intended outcome | Depends on | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | VA-GOV-001 | GOV | Application licence identity and release safeguards | None | Accepted |
+| 2 | VA-SEC-023 | SEC | Dependency security audit and remediation | 001 | Accepted |
+| 3 | VA-UI-002 | UI | Decommission specified UI surfaces | 001 | Accepted |
+| 4 | VA-UI-003 | UI | Three-page navigation and shared state | 002 | Accepted |
+| 5 | VA-ATH-004 | ATH | Effective-dated athlete configurations and summary | 003 | Accepted |
+| 6 | VA-UI-024 | UI | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Accepted |
+| 7 | VA-UI-025 | UI | Restore Velo Coach with explicit provider and disclosure controls (no Apple or Siri) | 002, 023, 024 | Accepted |
+| 8 | VA-SEC-026 | SEC | Remediate yanked native pin-project-lite dependency | 023, 025 | Accepted |
+| 9 | VA-CHT-005 | CHT | Custom chart, metric curves and analytical reference overlays | 003 | Accepted |
+| 10 | VA-HIS-011 | HIS | Persistent, incremental, effective-dated historical metric curves; historical zones tranche remains, gated by 009 and 010 | 004, 005, 024 | Accepted |
+| 11 | VA-ATH-027 | ATH | Single effective-dated Reference Critical Power | 004, VA-HIS-011 initial tranche | Implemented |
+| 12 | VA-ACT-006 | ACT | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
+| 13 | VA-DYN-007 | DYN | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
+| 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Proposed |
+| 15 | VA-ANA-009 | ANA | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
+| 16 | VA-HIS-010 | HIS | Period-aware overview and catalogue analytics | 003, 004, 024 | Proposed |
+| 17 | VA-HIS-012 | HIS | PMC trend lines | 010 | Proposed |
+| 18 | VA-HIS-013 | HIS | Period-on-period training load and volume | 010 | Proposed |
+| 19 | VA-QA-014 | QA | Integrated acceptance and release qualification | 001–013, 023–027 | Proposed |
+
+- **VA-HIS-011:** The owner accepted the initial metric-curve tranche, integrated in [PR #11](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/11) on 2026-12-17 AWST. The remaining historical zones scope is gated by VA-ANA-009 and VA-HIS-010.
+- **VA-ATH-027:** The owner assigned this package ahead of VA-ACT-006 on 2026-12-17 and approved D1–D7 Option A. The ordinary schema-4 startup and restore policy passed owner-local synthetic qualification under D9 and was integrated in [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) on 2026-12-18 AWST. The Implemented status records technical delivery. Private migration and release require separate owner authority.
+- **VA-QA-014:** Accessibility, Tauri import and Recharts measurement follow-ups remain in scope.
+
+## Package scope and exit criteria
+
+| Package | Scope and source seams | Exit criteria and principal risk |
+| --- | --- | --- |
+| VA-GOV-001 | Header, AboutModal, `index.html`, metadata, Tauri and release templates | Modified title and About text, README and binaries identified consistently; original licence and credits retained; no upstream release targets. Risk: misleading branding |
+| VA-SEC-023 | Frontend, build and native dependencies; manifests, lockfiles, lifecycle scripts, workflow supply chain | Resolved versions, reachability and risk documented; material findings remediated or dispositioned; reproducible frozen install; no automatic script trust. Risk: vulnerable dependency execution |
+| VA-UI-002 | App, Header, SettingsModal, SummaryCards, FAQ | No reachable retired Siri, Intelligence or wellness UI; existing data and exports intact. Risk: hidden dependencies |
+| VA-UI-003 | `App.tsx`, `useDashboardState`, page modules | Navigate Athlete, Activity and Performance in empty and loaded states; selection, theme, upload and sync preserved. Risk: state loss |
+| VA-ATH-004 | `useSharedSettings`, settings UI, types, storage, recalculation | Effective-date resolution, overlap rejection, migration without invented dates, correct historical settings, archive round-trip. Risk: retrospective contamination |
+| VA-UI-024 | Navigation shell, Performance page, shared period selector, Activity catalogue pane | One shared date range for every Performance chart; selection and comparison retained; period totals reconcile. Risk: inconsistent period scope |
+| VA-UI-025 | Intelligence settings, Velo Coach drawer, provider adapters | Seven non-Apple providers; explicit opt-in context and preview; no credentials in exports; no live-provider claim beyond evidence. Risk: unintended data disclosure |
+| VA-SEC-026 | Native `Cargo.lock` only | Yanked `pin-project-lite` replaced with 0.2.19; D7 chrono conditions retained; no native execution. Risk: unrelated lock drift |
+| VA-CHT-005 | Custom chart, Metric Analysis, Details, shared Metric Curve, Best Splits, By Gradient | One X and multiple Y metrics with labelled units; average references; conditional zones; covered-duration curves; retained exports. Risk: misleading axes or stale comparisons |
+| VA-HIS-011 | Versioned activity-curve store, incremental historical bests, worker, coordinator, query adapters | No historical telemetry scans on selection, metric or period change; no future leakage; resumable backfill; qualified at 1,500 or more synthetic activities with warm lookup at or below 100 ms and period at or below 250 ms. Later tranche: historical zone coverage. Risk: stale aggregates, destructive migration, partial publication |
+| VA-ATH-027 | Profile resolution, power model, refresh, charts and zones, coach context, legacy restore and export | One effective-dated Reference CP replaces Manual CP Override; activity estimates and W' capacity stay separate; conflicting legacy histories archived, not rewritten; boundary, same-day, conflict and round-trip tests. Risk: silent history rewrite |
+| VA-ACT-006 | ActivityOverview, ActivityDetails, ActivityMap, LapBreakdown | All Activity modules retained; switching activity refreshes every view; non-cycling and no-GPS behaviour retained. Risk: regression |
+| VA-DYN-007 | `fitParserUtils`, `activityProcessor`, dynamics components and settings | Independent Auto, Show and Hide settings for PCO and rider position; missing differs from `0 MM`; no false seated classification; synthetic FIT event and invalid-field cases. Risk: fabricated telemetry |
+| VA-ANA-008 | `metrics`, worker interfaces, PowerCurveAnalysis, activity cache | Exact means at every 1-second duration checked against a brute-force oracle; gaps, zeros, cancellation, bounded resources. Risk: quadratic cost |
+| VA-ANA-009 | ZonesAnalysis, profile resolver, metrics, telemetry charts | Zone bands and distribution for power, HR and cadence; configurable cadence thresholds; unknown coverage reported. Risk: inconsistent zone versions |
+| VA-HIS-010 | `useActivityHistory`, catalogue analytics, Performance overview | Period-aware overview extending the UI-024 scope; independent grain; totals reconcile; row opens the exact activity. Risk: date leakage |
+| VA-HIS-012 | PmcAnalysis, history worker | Owner-approved descriptive trend method and window; labelled toggles; pre-range state preserved. Risk: forecast misinterpretation |
+| VA-HIS-013 | TrainingLoadAnalysis, VolumeTrendsAnalysis, history aggregation | Period and grain independent; aligned previous period; totals reconcile; zero denominators safe. Risk: unequal exposure |
+| VA-QA-014 | Integrated web and desktop workflow, documentation, attribution | Synthetic end-to-end import, selection, migration, charts and exports; both themes and mobile; no retired UI; licence check; owner private-file acceptance. Risk: cross-module regression |
+
+## Deferred
+
+| ID | Workstream | Objective and acceptance boundary | Status |
 | --- | --- | --- | --- |
-| VA-GOV-001 | Application licence identity and release safeguards | None | Accepted |
-| VA-UI-002 | Decommission specified UI surfaces | 001 | Accepted |
-| VA-UI-003 | Three-page navigation and shared state | 002 | Accepted |
-| VA-ATH-004 | Effective-dated athlete configurations and summary | 003 | Accepted |
-| VA-UI-024 | Performance navigation, shared date range and Activity catalogue pane | 003, 004 | Accepted |
-| VA-CHT-005 | Custom chart composition and analytical reference overlays (desktop web validated) | 003 | Accepted |
-| VA-HIS-011 | Persistent, incremental, effective-dated historical metric curves (priority next); historical zones follow-up | 005 (integrated), 004, 024; later zones: 009, 010 | In progress |
-| VA-ACT-006 | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
-| VA-DYN-007 | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
-| VA-ANA-008 | Metric-duration engine and activity curve | 004, 006 | Proposed |
-| VA-ANA-009 | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
-| VA-HIS-010 | Period-aware overview and catalogue analytics | 003, 004, 024 | Proposed |
-| VA-HIS-012 | PMC trend lines | 010 | Proposed |
-| VA-HIS-013 | Period-on-period training load and volume | 010 | Proposed |
-| VA-SEC-023 | Dependency security audit and remediation | 001 | Accepted |
-| VA-UI-025 | Restore Velo Coach with explicit provider and data-disclosure controls; exclude Apple and Siri | 002, 023, 024 | Accepted |
-| VA-SEC-026 | Remediate yanked native pin-project-lite dependency and requalify native resolution | 023, 025 | Accepted |
-| VA-ATH-027 | Consolidate configured critical power into one effective-dated Reference Critical Power | 004, 011 initial tranche | In progress |
-| VA-QA-014 | Integrated acceptance and release qualification | 001–013, 023–027 | Proposed |
-
----
-
-VA-SEC-023 was allocated after 022. VA-UI-024 and VA-UI-025 are newly allocated identifiers, not renumberings of existing packages. VA-UI-024 establishes the shared date scope and catalogue placement; VA-HIS-010 extends period-aware analytical coverage without duplicating those controls. VA-SEC-026 is newly allocated for targeted native dependency maintenance. VA-SEC-026 was owner accepted and integrated via PR #9 at aa3b3e222cb4e5e87c458a9475d0e61a2aecda82; its remediation prerequisite is satisfied, but native execution and release remain separately authority-gated. VA-SEC-023 remains the accepted security prerequisite; no distribution or use of affected integrations before security disposition. VA-UI-024 precedes VA-ACT-006 and VA-HIS-010 to avoid duplicate layout and date-scope work.
-
-**Owner-approved sequencing, 2026-12-17 AWST:** VA-HIS-011 persistent metric history is the first delivery priority after VA-CHT-005 acceptance and integration, ahead of VA-ACT-006 and the other proposed packages. Existing 13-duration covered-time engine and date controls delivered in VA-CHT-005/VA-UI-024 satisfy the bounded initial curve prerequisite; do not wait for VA-ANA-008 dense-duration expansion, VA-ANA-009 additional zone analytics or VA-HIS-010 wider history presentation. Those requirements remain allocated and are not implicitly accepted or removed. The original historical zone scope of VA-HIS-011 is retained as a later bounded tranche, gated by VA-ANA-009 and VA-HIS-010; dense-duration support remains gated by VA-ANA-008. D17–D27 design and sequencing approved; implementation assignment remains separate. VA-CHT-005's known historical scan performance limitation transfers to VA-HIS-011, not a claim of scale qualification.
-
-**Owner assignment, 2026-12-17:** VA-HIS-011 initial metric-curve tranche accepted and integrated via PR #11 at `4693ba5944864379109d39d5dde21e500577c148`. Its later historical zone tranche remains in progress as a separate scope subject to VA-ANA-009 and VA-HIS-010. VA-ATH-027 assigned next, ahead of VA-ACT-006; owner accepted D1–D7 Option A. No private migration, integration or release authority.
-
-## Future delivery
-
-| ID | Outcome | Dependencies | Status |
-| --- | --- | --- | --- |
-| VA-FUT-015 | Route planning | 014 | Deferred |
-| VA-FUT-016 | Individual workout library | 014 | Deferred |
-| VA-FUT-017 | Pre-built training plans | 016 | Deferred |
-| VA-FUT-018 | Training plan recommendations | 017, 019, 020 | Deferred |
-| VA-FUT-019 | Wahoo DTL scientific feasibility | 014 | Deferred |
-| VA-FUT-020 | Wahoo 4DP and athlete profile | 004, 014 | Deferred |
-| VA-FUT-021 | Expanded scientific and analytical metrics | 014 | Deferred |
-| VA-FUT-022 | Activity categorisation | 014 | Deferred |
-
-No completion dates or deployments claimed. Future dependencies are provisional; no future implementation or external service is approved.
+| VA-FUT-015 | FUT | Route planning: evaluate routing, privacy and licensing; explicit provider approval required | Deferred |
+| VA-FUT-016 | FUT | Workout library: versioned schema, intervals and targets, validation, export | Deferred |
+| VA-FUT-017 | FUT | Training plans: calendar, workout references, progression, editable scheduling | Deferred |
+| VA-FUT-018 | FUT | Plan recommendations: explainable, qualified profile and load; no unsupported prescription | Deferred |
+| VA-FUT-019 | FUT | Wahoo DTL: investigate published method; qualify or withhold; no equivalence claim | Deferred |
+| VA-FUT-020 | FUT | Wahoo 4DP: effective-dated NM, AC, MAP and FTP with measured versus estimated provenance | Deferred |
+| VA-FUT-021 | FUT | Expanded analytics: metric contract, evidence and test vectors before implementation | Deferred |
+| VA-FUT-022 | FUT | Categorisation: purpose, race format and environment with provenance | Deferred |
