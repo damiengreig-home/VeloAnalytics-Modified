@@ -170,3 +170,35 @@ test('recovery-only prior receipt requires full previously executed qualificatio
   assert.throws(()=>recoveryEvidence(...evidence({...prior,browser:prior.browser.slice(0,-1)})),/incomplete or ineligible/);
   assert.throws(()=>recoveryEvidence(...evidence({...prior,desktop:{status:'pass',checks:[]}})),/incomplete or ineligible/);
 });
+
+test('production startup qualification requires marker-free schema 4, legacy custody and stable reopen', async()=>{
+  const {productionStartup}=await import('../scripts/qualify-va-ath-027.mjs');
+  const base='http://127.0.0.1:45678';
+  const report=legacy=>({raw:JSON.stringify({schemaVersion:4,records:[],fallbacks:legacy?{cp:{value:180},manualWPrime:{value:15000},cpMode:{value:'manual'}}:{cp:{value:250}},retiredCriticalPower:{fallbacks:legacy?{manualCP:{value:200}}:{}}}),reference:true,override:false,marker:null,legacyCP:legacy?'180':null,legacyOverride:legacy?'200':null});
+  function browser(first,reopened=first){
+    const calls=[];let reads=0;
+    return {calls,call:async(method,args)=>{calls.push([method,args]);return method==='Page.addScriptToEvaluateOnNewDocument'?{identifier:'seed'}:{};},
+      evaluate:async expression=>expression.startsWith('location.href')?true:(reads++===0?first:reopened)};
+  }
+  const fresh=browser(report(false));
+  assert.equal((await productionStartup(fresh,base,false)).archivedOverride,null);
+  assert.ok(!fresh.calls.some(([method])=>method==='Page.addScriptToEvaluateOnNewDocument'));
+  const migrated=browser(report(true));
+  assert.equal((await productionStartup(migrated,base,true)).archivedOverride,200);
+  assert.ok(migrated.calls.some(([method,args])=>method==='Page.addScriptToEvaluateOnNewDocument'&&args.source.includes(base)&&args.source.includes('localStorage.length!==0')));
+  assert.ok(migrated.calls.some(([method,args])=>method==='Page.removeScriptToEvaluateOnNewDocument'&&args.identifier==='seed'));
+  await assert.rejects(()=>productionStartup(browser({...report(false),marker:'ready'}),base,false),/schema 4/);
+  await assert.rejects(()=>productionStartup(browser({...report(true),legacyOverride:'190'}),base,true),/legacy reference/);
+  await assert.rejects(()=>productionStartup(browser(report(true),{...report(true),raw:'changed'}),base,true),/changed on reopen/);
+});
+
+test('activation runner refuses predecessor-only execution options before touching a checkout', async()=>{
+  const {spawnSync}=await import('node:child_process');
+  const {fileURLToPath}=await import('node:url');
+  const runner=fileURLToPath(new URL('../scripts/qualify-va-ath-027.mjs',import.meta.url));
+  for(const mode of ['--continue','--recovery-only']){
+    const result=spawnSync(process.execPath,[runner,'a'.repeat(40),mode],{encoding:'utf8'});
+    assert.notEqual(result.status,0);
+    assert.match(result.stderr,/Activation requires fresh full exact-head qualification/);
+  }
+});
