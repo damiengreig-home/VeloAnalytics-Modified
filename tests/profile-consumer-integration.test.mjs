@@ -157,3 +157,49 @@ test('schema-4 guarded refresh calls the W-prime calculator only for changed or 
     assert.equal(calls,override===180?1:2,'unbound cache requires recalculation');
   }
 });
+
+test('D8-F02 and F03: cached refresh cannot qualify unknown date or malformed estimation evidence', async () => {
+  const { migrateSingleReferenceCPProfile } = await import('../src/lib/referenceCriticalPowerMigrationProjection.ts');
+  const prior = await process('2025-06-30');
+  const migrated = migrateSingleReferenceCPProfile(profile, defaults);
+  const unresolved = snapshotForActivity(migrated,{basis:'unknown'},defaults);
+  const target = snapshotForActivity(migrated,prior.summary.profileStartEvidence,defaults);
+  let calls=0;
+  const worker=async(p,cp,w)=>{calls++;return p.map(()=>w);};
+  const original=structuredClone(prior.data);
+  assert.equal((await refreshProfileMetrics(prior.summary,prior.data,unresolved,defaults,worker)).status,'blocked');
+  for (const estimated of [undefined,null,{}, {cp:null}, {cp:NaN,wPrime:15000}]) {
+    const altered={...prior.summary,powerModel:{...prior.summary.powerModel,estimated}};
+    assert.equal((await refreshProfileMetrics(altered,prior.data,target,defaults,worker)).status,'blocked');
+  }
+  assert.equal(calls,0);
+  const valid={...prior.summary,powerModel:{...prior.summary.powerModel,estimated:{cp:null,wPrime:null}}};
+  const result=await refreshProfileMetrics(valid,prior.data,target,defaults,worker);
+  assert.equal(result.status,'refreshed');
+  assert.equal(result.summary.powerModel.applied.wPrimeSource,'default');
+  assert.equal(calls,1);
+  assert.deepEqual(prior.data,original);
+});
+
+test('D8-F04: source commit retained after catalogue failure; retry qualifies only after verified write', async () => {
+  const { persistProfileCatalogueRow } = await import('../src/lib/profileCataloguePersistence.ts');
+  const prior={id:'synthetic',date:'2025-06-30',name:'Synthetic',profileInputIdentity:'old'};
+  const next={...prior,profileInputIdentity:'new'};
+  let bytes=JSON.stringify([prior]), fail=true, sourceCommitted=false, sourceWrites=0;
+  const storage={getItem:()=>bytes,setItem:(_key,value)=>{if(fail) throw Error('injected quota');bytes=value;}};
+  const refresh=async()=>{
+    if(!sourceCommitted){sourceCommitted=true;sourceWrites++;}
+    return persistProfileCatalogueRow(storage,prior,next) ? null : 'Source committed; catalogue unverified';
+  };
+  const first=await refreshProfileBatch([prior.id],refresh,()=>{});
+  assert.equal(first.refreshed,0);
+  assert.equal(first.blocked.length,1);
+  assert.equal(sourceWrites,1);
+  assert.deepEqual(JSON.parse(bytes),[prior]);
+  fail=false;
+  const retry=await refreshProfileBatch([prior.id],refresh,()=>{});
+  assert.equal(retry.refreshed,1);
+  assert.equal(retry.blocked.length,0);
+  assert.equal(sourceWrites,1);
+  assert.deepEqual(JSON.parse(bytes),[next]);
+});
