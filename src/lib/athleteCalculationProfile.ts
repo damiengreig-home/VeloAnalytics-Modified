@@ -194,3 +194,14 @@ export function profileInputsMatch(
     stored.schemaVersion === current.schemaVersion &&
     profileSemanticKey(stored) === profileSemanticKey(current);
 }
+
+/** An unresolved cycling date must not qualify schema-4 calculations, even
+ * when the receipt is internally consistent and matches the fallback inputs. */
+export function canQualifyActivityProfileDate(current: ActivityProfileSnapshot, sport: string | undefined): boolean {
+  return current.schemaVersion !== 2 || (sport ?? 'cycling') !== 'cycling' || Boolean(current.date.date);
+}
+
+export function catalogueProfileCurrent(identity: string | undefined, current: ActivityProfileSnapshot,
+  sport: string | undefined): boolean {
+  return canQualifyActivityProfileDate(current, sport) && identity === profileSemanticKey(current);
+}
