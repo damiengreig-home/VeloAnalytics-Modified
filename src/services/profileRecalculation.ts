@@ -1,11 +1,11 @@
 import type { ActivitySummary, CyclingDataPoint, HistoricalActivity, StressSource } from '../types.ts';
 import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics.ts';
 import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils.ts';
-import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile.ts';
+import { calculationSettings, profileInputsMatch, canQualifyActivityProfileDate } from '../lib/athleteCalculationProfile.ts';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage.ts';
-import { prepareEquivalentReferenceCPRefresh, verifiedReceiptTransition } from '../lib/referenceCriticalPowerReceiptCompatibility.ts';
-import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
+import { prepareEquivalentReferenceCPRefresh, preserveReferenceCPReceipt } from '../lib/referenceCriticalPowerReceiptCompatibility.ts';
+import { resolvePowerModel, validStoredPowerEstimates } from '../lib/powerModelEvidence.ts';
 
 export type ProfileRefreshResult =
   | { status: 'refreshed'; summary: ActivitySummary; data: CyclingDataPoint[] }
@@ -30,6 +30,9 @@ export async function refreshProfileMetrics(
   const cfg = calculationSettings(current, defaults);
   const isManual = previous.source === 'manual';
   const sport = previous.sportCategory || 'cycling';
+  if (!canQualifyActivityProfileDate(current, sport)) {
+    return { status: 'blocked', reason: 'Activity local date unresolved. Recover the original source or configure Local Timezone.' };
+  }
   const origin = previous.powerProcessing.origin;
   if (!['source', 'virtual', 'none'].includes(origin)) {
     return { status: 'blocked', reason: 'Stored power origin is unsupported.' };
@@ -45,7 +48,7 @@ export async function refreshProfileMetrics(
 
   const equivalent = prepareEquivalentReferenceCPRefresh(previous, points, current, defaults, equivalentCatalogue);
   if (equivalent) return { status: 'refreshed', ...equivalent };
-  const transition = verifiedReceiptTransition(previous, current, 'recalculated');
+  const transition = preserveReferenceCPReceipt(previous, current, 'recalculated');
 
   // Copy before calculation. The source points remain untouched.
   const data = points.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
@@ -88,7 +91,8 @@ export async function refreshProfileMetrics(
 
   let powerModel = previous.powerModel;
   if (hasPower) {
-    if (!powerModel || !['initial_processing', 'legacy_recalculation'].includes(powerModel.fallbackPath)) {
+    if (!powerModel || !['initial_processing', 'legacy_recalculation'].includes(powerModel.fallbackPath) ||
+        !validStoredPowerEstimates(powerModel.estimated)) {
       return { status: 'blocked', reason: 'Stored W’ estimation evidence is unavailable.' };
     }
     powerModel = resolvePowerModel(cfg.cpMode, cfg.manualCP, cfg.manualWPrime, powerModel.estimated, powerModel.fallbackPath);
