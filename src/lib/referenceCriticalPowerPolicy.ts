@@ -14,6 +14,18 @@ function positive(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** Explicit distinction between an athlete reference and an unqualified benchmark. */
+export function referenceCPProvenance(provenance: CPInput['provenance'] | undefined): string {
+  switch (provenance) {
+    case 'configured': return 'Configured';
+    case 'configured_baseline': return 'Configured baseline';
+    case 'legacy': return 'Legacy supplied reference';
+    case 'estimated': return 'Estimated benchmark (not configured)';
+    case 'default': return 'Default benchmark (not configured)';
+    default: return 'Unknown reference';
+  }
+}
+
 /** Assess configured reference evidence separately from the retired override.
  * Legacy supplied reference values are eligible; defaults and estimates are not.
  * This is a migration assessment, not a calculation receipt or proof of equivalence. */

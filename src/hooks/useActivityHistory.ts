@@ -19,6 +19,7 @@ import {
 import { refreshProfileMetrics, refreshProfileBatch } from '../services/profileRecalculation';
 import { recoverOriginalFit } from '../services/sourceRecovery';
 import type { ProfileRefreshProgress } from '../services/profileRecalculation';
+import { sameProfileRefreshCatalogueEntry, verifiedReceiptTransition } from '../lib/referenceCriticalPowerReceiptCompatibility';
 import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculationProfile';
 import { PROFILE_DEFAULTS } from './useSharedSettings';
 import { calculateAerobicDecoupling } from '../services/metrics';
@@ -716,11 +717,26 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     return committedEntries.map(entry => entry.id);
   }, [settings.activeBikeId]);
 
+  // Cross-version writes must still belong to the same persisted catalogue row
+  // and live profile at the source transaction's compare-and-swap boundary.
+  const profileTransitionCurrent = (expected: HistoricalActivity | undefined): boolean => {
+    if (!expected) return false;
+    try {
+      settings.requireCurrentProfile();
+      const persisted: HistoricalActivity[] = JSON.parse(localStorage.getItem('veloanalytics_history') ?? '[]');
+      const matching = persisted.filter(row => row.id === expected.id);
+      const live = historyRef.current.filter(row => row.id === expected.id);
+      return matching.length === 1 && live.length === 1 &&
+        sameProfileRefreshCatalogueEntry(expected, matching[0]) &&
+        sameProfileRefreshCatalogueEntry(expected, live[0]);
+    } catch { return false; }
+  };
   const loadGenerationRef = useRef(0);
   const cancelPendingLoad = useCallback(() => { loadGenerationRef.current++; }, []);
   const loadFromHistory = useCallback(async (id: string) => {
     const generation = ++loadGenerationRef.current;
-    let activity = history.find(h => h.id === id);
+    const catalogue = history.find(h => h.id === id);
+    let activity = catalogue;
     let stored: any = null;
 
     try {
@@ -784,10 +800,14 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
 
       let readySummary: ActivitySummary = { ...restoredSummary, name: activity?.name || restoredSummary.name };
       const currentProfile = settings.resolveActivityProfile(readySummary.profileStartEvidence);
+      const crossVersion = currentProfile.schemaVersion === 2 && (stored?.fullSummary?.profileSnapshot?.schemaVersion === 1 ||
+        Boolean(catalogue && catalogue.profileInputIdentity !== profileSemanticKey(currentProfile)));
+      const transitionCurrent = () => !crossVersion || profileTransitionCurrent(catalogue);
       let issue: string | null = null;
       if (!profileInputsMatch(readySummary.profileSnapshot, currentProfile)) {
         try {
-          const refreshed = await refreshProfileMetrics(readySummary, restoredData, currentProfile, PROFILE_DEFAULTS, workers.calculateWPrimeBalance);
+          const refreshed = await refreshProfileMetrics(readySummary, restoredData, currentProfile, PROFILE_DEFAULTS, workers.calculateWPrimeBalance,
+            stored?.fullSummary?.profileStartEvidence && transitionCurrent() ? catalogue : undefined);
           if (loadGenerationRef.current !== generation) return false;
           if (refreshed.status === 'blocked') {
             issue = refreshed.reason;
@@ -797,7 +817,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
             const committed = await commitActivityProfileRefresh(id, {
               fullSummary: stored.fullSummary, fullData: stored.fullData,
             }, { fullSummary: refreshed.summary, fullData: refreshed.data }, () =>
-              loadGenerationRef.current === generation &&
+              loadGenerationRef.current === generation && transitionCurrent() &&
               profileInputsMatch(currentProfile, settings.resolveActivityProfile(readySummary.profileStartEvidence)));
             if (committed) {
               readySummary = refreshed.summary;
@@ -810,12 +830,12 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
           issue = 'Profile-dependent recalculation or persistence failed. Existing activity data has been retained.';
         }
       }
-      const currentAtCompletion = profileInputsMatch(readySummary.profileSnapshot, settings.resolveActivityProfile(readySummary.profileStartEvidence));
+      const currentAtCompletion = transitionCurrent() && profileInputsMatch(readySummary.profileSnapshot, settings.resolveActivityProfile(readySummary.profileStartEvidence));
       if (loadGenerationRef.current !== generation) return false;
       if (currentAtCompletion && readySummary.profileSnapshot) {
         const identity = profileSemanticKey(readySummary.profileSnapshot);
         const calculated = readySummary;
-        setHistory(prev => prev.map(h => h.id === id ? {
+        setHistory(prev => prev.map(h => h.id === id && (!crossVersion || sameProfileRefreshCatalogueEntry(catalogue, h)) ? {
           ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
           cp: calculated.profileSnapshot?.inputs.cp.value ?? undefined,
           bikeScore: calculated.bikeScore ?? 0, relativeIntensity: calculated.relativeIntensity,
@@ -868,11 +888,16 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
           laps: stored.fullSummary.laps?.map((lap: NonNullable<ActivitySummary['laps']>[number]) => ({ ...lap, startTime: new Date(lap.startTime) })),
         };
         const target = settings.resolveActivityProfile(previous.profileStartEvidence);
+        const crossVersion = target.schemaVersion === 2 && (previous.profileSnapshot?.schemaVersion === 1 ||
+          activity.profileInputIdentity !== profileSemanticKey(target));
+        const transitionCurrent = () => !crossVersion || profileTransitionCurrent(activity);
+        if (!transitionCurrent()) return 'Activity catalogue or profile changed; reopen before refresh.';
         let calculated = previous;
         if (!profileInputsMatch(previous.profileSnapshot, target) || !target.date.date || !Array.isArray(stored.fullData) || !stored.fullData.length) {
           let processingIsCurrent = () => true;
           let result = target.date.date && Array.isArray(stored.fullData) && stored.fullData.length > 0
-            ? await refreshProfileMetrics(previous, stored.fullData, target, PROFILE_DEFAULTS, workers.batchCalculateWPrimeBalance)
+            ? await refreshProfileMetrics(previous, stored.fullData, target, PROFILE_DEFAULTS, workers.batchCalculateWPrimeBalance,
+                stored.fullSummary.profileStartEvidence ? activity : undefined)
             : { status: 'blocked' as const, reason: 'Activity local date unresolved.' };
           if (result.status === 'blocked') {
             const original = await reconstructStoredFile(stored, activity.originalFileName);
@@ -902,19 +927,21 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
             });
           }
           if (result.status === 'blocked') return result.reason;
-          const refreshed = result;
+          const transition = !result.summary.retiredReferenceCPReceipt
+            ? verifiedReceiptTransition(previous, result.summary.profileSnapshot ?? target, 'recalculated') : undefined;
+          const refreshed = transition ? { ...result, summary: { ...result.summary, retiredReferenceCPReceipt: transition } } : result;
           const committed = await commitActivityProfileRefresh(id, {
             fullSummary: stored.fullSummary, fullData: stored.fullData,
           }, { fullSummary: refreshed.summary, fullData: refreshed.data }, () =>
-            profileInputsMatch(refreshed.summary.profileSnapshot, settings.resolveActivityProfile(refreshed.summary.profileStartEvidence)) && processingIsCurrent());
+            profileInputsMatch(refreshed.summary.profileSnapshot, settings.resolveActivityProfile(refreshed.summary.profileStartEvidence)) && processingIsCurrent() && transitionCurrent());
           if (!committed) return 'Activity or profile changed during refresh; retry recalculation.';
-          calculated = result.summary;
+          calculated = refreshed.summary;
         }
-        if (!calculated.profileSnapshot || !profileInputsMatch(calculated.profileSnapshot, settings.resolveActivityProfile(calculated.profileStartEvidence))) {
+        if (!transitionCurrent() || !calculated.profileSnapshot || !profileInputsMatch(calculated.profileSnapshot, settings.resolveActivityProfile(calculated.profileStartEvidence))) {
           return 'Profile changed during refresh; retry recalculation.';
         }
         const identity = profileSemanticKey(calculated.profileSnapshot);
-        setHistory(prev => prev.map(h => h.id === id ? {
+        setHistory(prev => prev.map(h => h.id === id && (!crossVersion || sameProfileRefreshCatalogueEntry(activity, h)) ? {
           ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
           date: calculated.profileSnapshot?.date.date ?? h.date,
           startTime: calculated.startTime.toISOString(),

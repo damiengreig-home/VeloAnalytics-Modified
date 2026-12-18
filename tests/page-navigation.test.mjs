@@ -126,10 +126,11 @@ test('Athlete parameters and Settings zones use accessible tables with group-lev
   assert.match(zones, /label: 'Power Zone'/);
   assert.match(zones, /label: 'Heart Rate Zone'/);
   assert.doesNotMatch(athlete, /TrainingZoneEditor|Training Zone Configuration/);
-  assert.doesNotMatch(parameterTable, /input\.provenance/);
+  assert.match(parameterTable, /profile\.schemaVersion === 4 && kind === 'cp'[\s\S]*referenceCPProvenance\(input\.provenance\)/);
+  assert.match(parameterTable, /parameterKinds\.filter\(kind => isEditable\(profile, kind\)\)/);
   assert.match(zones, /<TrainingZoneEditor\b/);
   assert.doesNotMatch(editor, /thresholdRunPaceSecPerKm|criticalSwimSpeedSecPer100m/);
-  assert.match(editor, /profile\.records\.filter\(record => isEditable\(record\.kind\)\)/);
+  assert.match(editor, /profile\.records\.filter\(record => isEditable\(profile, record\.kind\)\)/);
   assert.match(read('src/lib/athleteProfile.ts'), /thresholdRunPaceSecPerKm/);
   assert.match(read('src/lib/athleteProfile.ts'), /criticalSwimSpeedSecPer100m/);
 });
@@ -163,7 +164,7 @@ test('Parameter History retains accessible columns and contains no zone history'
   const table = history.match(/<table aria-label="Parameter History"[\s\S]*?<\/table>/)?.[0];
   assert.ok(table);
   assert.deepEqual([...table.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map(m => m[1]), ['Parameter', 'Value', 'Version', 'Start date', 'End date']);
-  assert.match(history, /configurationHistoryRows\(visibleRecords, labels, baseline\)/);
+  assert.match(history, /configurationHistoryRows\(visibleRecords, Object\.fromEntries\(parameterKinds\.filter\(kind => isEditable\(profile, kind\)\)/);
   assert.match(history, /editAction\(record, kind, parameter\)/);
   assert.doesNotMatch(history, /Power Zone History|Heart Rate Zone History|zoneActions|projectZoneHistory/);
   assert.equal((history.match(/record \? record\.to : baselineEnd\(visibleRecords, kind\)/g) || []).length, 1);

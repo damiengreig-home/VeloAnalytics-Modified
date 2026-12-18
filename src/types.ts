@@ -1,4 +1,5 @@
 import type { ActivityStartEvidence } from './lib/activityStartEvidence';
+import type { ReferenceCPReceiptTransition } from './lib/referenceCriticalPowerReceiptCompatibility';
 import type { ActivityProfileSnapshot } from './lib/athleteCalculationProfile';
 import type { PowerModelEvidence, PowerProcessingEvidence } from './lib/powerModelEvidence';
 
@@ -189,6 +190,7 @@ export interface ActivitySummary {
   startTime: Date;
   profileStartEvidence?: ActivityStartEvidence;
   profileSnapshot?: ActivityProfileSnapshot;
+  retiredReferenceCPReceipt?: ReferenceCPReceiptTransition;
   powerModel?: PowerModelEvidence;
   powerProcessing?: PowerProcessingEvidence;
   duration: number; // seconds

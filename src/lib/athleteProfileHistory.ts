@@ -7,6 +7,11 @@ import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
 export const BASELINE_START = '1900-01-01';
 export const BASELINE_VERSION = 0;
 
+/** Retired inputs remain archive evidence, never active editor/history rows. */
+export function activeAthleteParameter<K extends ProfileKind>(profile: Pick<AthleteProfile, 'schemaVersion'>, kind: K): boolean {
+  return profile.schemaVersion !== 4 || kind !== 'manualCP';
+}
+
 /** The baseline covers dates before the earliest dated version. Its fallback
  * value is also retained for activities with unknown dates. */
 export function baselineEnd(records: readonly ProfileRecord[], kind: ProfileKind): string | null {

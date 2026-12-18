@@ -127,3 +127,33 @@ test('batch profile refresh is sequential, deduplicated and reports blocked and 
   assert.equal(result.total,4);
   assert.equal(progress[0].blocked.length,0);
 });
+
+test('schema-4 guarded refresh calls the W-prime calculator only for changed or unbound receipts', async () => {
+  const { migrateLegacyAthleteProfile } = await import('../src/lib/athleteProfileStorage.ts');
+  const { migrateSingleReferenceCPProfile } = await import('../src/lib/referenceCriticalPowerMigrationProjection.ts');
+  const { profileSemanticKey } = await import('../src/lib/athleteCalculationProfile.ts');
+  for (const override of [180, 200]) {
+    const prior = withGlobalZoneConfiguration(migrateLegacyAthleteProfile({ cp:180, manualCP:override, cpMode:'manual', manualWPrime:15000 },defaults),defaults,'2025-06-30');
+    const evidence={basis:'fit_session',localDate:'2025-06-30'};
+    const receipt=snapshotForActivity(prior,evidence,defaults);
+    const data=points(evidence.localDate);
+    const {summary}=await processActivityData(data,'synthetic.fit',{
+      ...calculationSettings(receipt,defaults),profileStartEvidence:evidence,profileSnapshot:receipt,
+      bikeWeight:8,enableVirtualPower:false,ridingPosition:'hoods',surfaceType:'road',sportCategory:'cycling',source:'fit',
+      workerCalculatePowerCurve:async()=>[],workerEstimateCPWPrime:async()=>({cp:230,wPrime:17000}),workerCalculateWPrimeBalance:balance,
+    });
+    const target=snapshotForActivity(migrateSingleReferenceCPProfile(prior,defaults),evidence,defaults);
+    const catalogue={id:'synthetic',name:summary.name,date:evidence.localDate,source:'fit',sportCategory:'cycling',profileStartEvidence:evidence,profileInputIdentity:profileSemanticKey(receipt)};
+    let calls=0;
+    const worker=async(p,cp,w)=>{calls++;assert.equal(cp,180);assert.equal(w,15000);return p.map(()=>w);};
+    const source=structuredClone(data);
+    const result=await refreshProfileMetrics(summary,data,target,defaults,worker,catalogue);
+    assert.equal(result.status,'refreshed');
+    assert.equal(calls,override===180?0:1);
+    assert.equal(result.summary.retiredReferenceCPReceipt.method,override===180?'equivalent_applied_inputs':'recalculated');
+    assert.deepEqual(result.summary.retiredReferenceCPReceipt.previous,receipt);
+    assert.deepEqual(data,source);
+    await refreshProfileMetrics(summary,data,target,defaults,worker);
+    assert.equal(calls,override===180?1:2,'unbound cache requires recalculation');
+  }
+});

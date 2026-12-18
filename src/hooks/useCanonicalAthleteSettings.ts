@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../lib/athleteProfileStorage';
-import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
+import type { AthleteProfilePolicy, LegacyProfileDefaults } from '../lib/athleteProfileStorage';
 import { applyProfileSettingsDraft } from '../lib/globalZoneConfiguration';
 import type { ZoneDefinition } from '../types';
 import type { AthleteProfile } from '../lib/athleteProfile';
@@ -12,8 +12,18 @@ export class AthleteProfileStartupError extends Error {
 }
 
 export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, weightUnit: 'kg' | 'lbs') {
+  // Synthetic, isolated browser qualification only. Ordinary builds remain schema 3.
+  const profilePolicy: AthleteProfilePolicy = import.meta.env.VITE_SINGLE_REFERENCE_CP_PROFILE === 'true'
+    ? 'single_reference_cp' : 'legacy_global_zones';
   const [athleteProfile, setAthleteProfile] = useState(() => {
-    try { return loadOrMigrateAthleteProfile(localStorage, defaults); }
+    try {
+      if (profilePolicy === 'single_reference_cp' &&
+          (location.protocol !== 'http:' || location.hostname !== '127.0.0.1' ||
+           localStorage.getItem('va-ath-027-synthetic-desktop') !== 'ready')) {
+        throw new Error('Schema-4 qualification requires the isolated synthetic fixture origin');
+      }
+      return loadOrMigrateAthleteProfile(localStorage, defaults, profilePolicy);
+    }
     catch { throw new AthleteProfileStartupError(); }
   });
   const profileRef = useRef(athleteProfile);
@@ -51,7 +61,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     calculationSettings(referenceSnapshot, defaults, weightUnit),
     [referenceSnapshot, defaults, weightUnit]);
   return {
-    athleteProfile, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
+    athleteProfile, profilePolicy, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
     saveProfileSettingsDraft,
     referenceDate, referenceSnapshot, ...referenceSettings,
   };

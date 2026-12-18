@@ -13,7 +13,8 @@ import { Header } from './components/layout/Header';
 import { AboutModal } from './components/modals/AboutModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import type { CoachSessionCredentials } from './lib/coachConfiguration';
-import { buildCoachContext } from './lib/coachContext';
+import { referenceCPProvenance } from './lib/referenceCriticalPowerPolicy';
+import { buildCoachContext, hasQualifiedCoachAthleteContext } from './lib/coachContext';
 import { IntelligenceDrawer } from './components/analysis/IntelligenceDrawer';
 import { GarminSyncModal } from './components/modals/GarminSyncModal';
 import { QuickLogModal } from './components/modals/QuickLogModal';
@@ -1012,6 +1013,7 @@ export default function App() {
       <Header 
         estimatedCp={estimatedCp}
         cp={cp}
+        referenceCPStatus={settings.referenceSnapshot.schemaVersion === 2 ? referenceCPProvenance(settings.referenceSnapshot.inputs.cp.provenance) : undefined}
         autoUpdateCP={settings.autoUpdateCP}
         showUploadView={showUploadView}
         setShowUploadView={setShowUploadView}
@@ -1087,7 +1089,7 @@ export default function App() {
             <>
             <div role="status" className="mb-4 text-sm text-app-muted">
               Applied athlete profile: {summary.profileSnapshot?.date.date ?? 'Unknown activity date; undated fallbacks only'}.
-              Reference CP: {activitySettings.cp} W ({summary.profileSnapshot?.inputs.cp.provenance}).
+              Reference CP: {activitySettings.cp} W ({summary.profileSnapshot?.schemaVersion === 2 ? referenceCPProvenance(summary.profileSnapshot.inputs.cp.provenance) : summary.profileSnapshot?.inputs.cp.provenance}).
               {loadAnalyticsBlocked && ' Historical load analytics are withheld until affected activities are refreshed.'}
             </div>
             <ActivityPage key={currentActivityId ?? 'unsaved'} overviewRef={overviewRef} historical={historicalMetrics} today={performance.today}
@@ -1101,7 +1103,7 @@ export default function App() {
               dynamics={{ summary, data, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
               map={{ isMapExpanded, setIsMapExpanded, mapContainerRef, isMapMaximized, setIsMapMaximized, isFullscreen, toggleFullScreen, setActivePoint: throttledSetActivePoint, setIsPointLocked, mapProvider, setMapProvider, weather, isWeatherLoading, gpsPoints, activePoint, isPointLocked, mapType, setMapType, theme, data, showTraffic, setShowTraffic, showBicycling, setShowBicycling, showTransit, setShowTransit, googleMapRef, aiSettings: settings.aiSettings }}
               details={{ points: data, localTimeZone: settings.athleteProfile.fallbackTimeZone, equipmentName: settings.equipment.find(bike => bike.id === history.find(h => h.id === currentActivityId)?.bikeId)?.name, isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp: summary.powerModel?.estimated.cp ?? null, userWeight: activitySettings.userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
-              wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, powerModel: summary.powerModel, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cpMode: activitySettings.cpMode, onEditProfile: () => selectPage('athlete') }}
+              wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, powerModel: summary.powerModel, singleReferenceCP: summary.profileSnapshot?.schemaVersion === 2, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cpMode: activitySettings.cpMode, onEditProfile: () => selectPage('athlete') }}
               curve={{ isPowerCurveExpanded, setIsPowerCurveExpanded, setSelectedHistoryIds, summary, allTimeBestCurve, rolling90DayBestCurve, mmpCurveRef, theme, zoneReference: { cp: activitySettings.cp, date: summary.profileSnapshot?.date.date ?? null, definitions: activitySettings.powerZoneDefinitions, label: 'Activity reference CP' }, selectedHistoryIds: [], getComparisonCurves: () => [] }}
               zones={{ isZonesExpanded, setIsZonesExpanded, summary }}
               laps={{ isLapsExpanded, setIsLapsExpanded, currentLaps, lapMode, setLapMode, sportCategory: summary.sportCategory }}
@@ -1143,7 +1145,7 @@ export default function App() {
               load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats }}
               volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, pmcSportFilter: 'cycling' }}
               history={history}
-              curve={{ historical: historicalMetrics, today: performance.today, period: performance.period, currentReference: { cp, maxHR, date: settings.referenceDate }, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds, onClearComparisons: () => setSelectedHistoryIds([]) }}
+              curve={{ historical: historicalMetrics, today: performance.today, period: performance.period, currentReference: { cp, maxHR, date: settings.referenceDate }, currentReferenceCPStatus: settings.referenceSnapshot.schemaVersion === 2 ? referenceCPProvenance(settings.referenceSnapshot.inputs.cp.provenance) : undefined, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds, onClearComparisons: () => setSelectedHistoryIds([]) }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}
             onUpload={() => setShowUploadView(true)}
           />
@@ -1246,7 +1248,7 @@ export default function App() {
           ...(history.length && !performance.population.scoped.length ? ['No attributable cycling activities in the selected Performance period.'] : []),
           ...(performance.pmcPending ? ['Performance management calculation is pending.'] : []),
           ...(performance.pmcFailed ? ['Performance management calculation failed. Review the Performance page.'] : []),
-          ...(!['cp', 'manualCP', 'manualWPrime', 'maxHR'].some(key => { const input = settings.referenceSnapshot.inputs[key as 'cp' | 'manualCP' | 'manualWPrime' | 'maxHR']; return ['configured', 'estimated', 'configured_baseline'].includes(input.provenance) && typeof input.value === 'number' && Number.isFinite(input.value) && input.value > 0; }) ? ['No qualified athlete reference values. Configure the relevant physiological parameters on the Athlete page; default values are withheld.'] : []),
+          ...(!hasQualifiedCoachAthleteContext(settings.referenceSnapshot) ? ['No qualified athlete reference values. Configure the relevant physiological parameters on the Athlete page; default values are withheld.'] : []),
         ]}
         context={buildCoachContext(settings.referenceSnapshot, activityProfileCurrent && !isLoadingActivity && !isRecalculatingProfiles && (!currentActivityId || !staleProfileActivityIds.has(currentActivityId)) ? summary : null, performance, staleProfileActivityIds)} />}
 

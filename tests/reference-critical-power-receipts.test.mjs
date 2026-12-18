@@ -82,3 +82,73 @@ test('tampered receipts or model evidence fail eligibility; other effective inpu
   assert.equal(profileInputsMatch(modified, modified), false);
   assert.equal(referenceCPReceiptCompatibility(old, modified, model(old), defaults), false);
 });
+
+import { prepareEquivalentReferenceCPRefresh, sameProfileRefreshCatalogueEntry, verifiedReceiptTransition } from '../src/lib/referenceCriticalPowerReceiptCompatibility.ts';
+import { analyticalFingerprint, materialiseActivityCurve } from '../src/lib/historicalCurveRecords.ts';
+import { reusableSourceCurve } from '../src/services/historicalSourceTransactions.ts';
+import { activeAthleteParameter } from '../src/lib/athleteProfileHistory.ts';
+import { referenceCPProvenance } from '../src/lib/referenceCriticalPowerPolicy.ts';
+
+function boundCache(config = { cp: 180, manualCP: 180, cpMode: 'manual' }) {
+  const [old, current] = snapshots(config);
+  const evidence = { basis: 'fit_session', localDate: date.localDate };
+  const summary = { name: 'Synthetic', startTime: new Date(date.localDate), profileStartEvidence: evidence,
+    source: 'fit', sportCategory: 'cycling', duration: 60, distance: 600,
+    profileSnapshot: old, powerModel: model(old), powerProcessing: { origin: 'source' },
+    stressSource: 'bikeScore', xPower: 180, relativeIntensity: 1, bikeScore: 2,
+    powerZones: [{name:'Z1',seconds:61,percentage:100,color:'#94a3b8'}], hrZones: [{name:'Z1',seconds:61,percentage:100,color:'#94a3b8'}] };
+  const points = Array.from({ length: 61 }, (_, i) => ({ timestamp: new Date(Date.parse(date.localDate) + 1000*i), power: 180, wPrimeBalance: 14000, speed: 36, cadence: 90, heartRate: 140 }));
+  const catalogue = { id: 'synthetic', date: date.localDate, name: summary.name, source: 'fit', sportCategory: 'cycling',
+    profileInputIdentity: profileSemanticKey(old), profileStartEvidence: evidence, bikeId: 'default-bike' };
+  return { summary, points, current, catalogue };
+}
+test('bound equivalent receipt retains source values and original receipt with explicit transition evidence', async () => {
+  const { summary, points, current, catalogue } = boundCache();
+  const original = structuredClone({summary,points});
+  const result = prepareEquivalentReferenceCPRefresh(summary, points, current, defaults, catalogue);
+  assert.ok(result);
+  assert.deepEqual(result.summary.retiredReferenceCPReceipt, { previous: summary.profileSnapshot, targetKey: current.key, method: 'equivalent_applied_inputs' });
+  assert.deepEqual(result.data, original.points);
+  assert.deepEqual({summary,points}, original);
+  assert.deepEqual(result.summary.powerModel, original.summary.powerModel);
+  assert.equal(result.summary.bikeScore, original.summary.bikeScore);
+  assert.ok(profileInputsMatch(result.summary.profileSnapshot, current));
+  const identity = await analyticalFingerprint(summary, points);
+  assert.equal(await analyticalFingerprint(result.summary,result.data),identity);
+  const curve = await materialiseActivityCurve({id:catalogue.id,date:catalogue.date,sourceRevision:'before'}, summary, points);
+  assert.ok(curve);
+  const prior = { id: catalogue.id, sourceRevision:'before', analyticalIdentity:identity };
+  assert.deepEqual(reusableSourceCurve(prior,curve,{revision:'after',identity}),{...curve,sourceRevision:'after'});
+  assert.equal(reusableSourceCurve(prior,{...curve,methodVersion:'other'},{revision:'after',identity}),null);
+  assert.equal(reusableSourceCurve({...prior,sourceRevision:'replaced'},curve,{revision:'after',identity}),null);
+  const changed = structuredClone(points); changed[0].power += 1;
+  assert.equal(reusableSourceCurve(prior,curve,{revision:'after',identity:await analyticalFingerprint(summary,changed)}),null);
+});
+test('unbound, incomplete, conflicting or changed caches cannot take the equivalent path', () => {
+  const {summary,points,current,catalogue} = boundCache();
+  const attempt=(s=summary,p=points,c=catalogue)=>prepareEquivalentReferenceCPRefresh(s,p,current,defaults,c);
+  assert.equal(attempt(summary,points,null),null);
+  assert.equal(attempt(summary,points,{...catalogue,profileInputIdentity:'forged'}),null);
+  assert.equal(attempt(summary,points,{...catalogue,date:'2025-01-02'}),null);
+  assert.equal(attempt(summary,points,{...catalogue,profileStartEvidence:{basis:'unknown'}}),null);
+  assert.equal(attempt({...summary,profileStartEvidence:undefined}),null);
+  assert.equal(attempt({...summary,source:'manual'}),null);
+  assert.equal(attempt({...summary,powerZones:undefined}),null);
+  assert.equal(attempt({...summary,powerProcessing:{origin:'virtual',virtualRiderMassKg:150}}),null);
+  assert.equal(attempt(summary,points.map(p=>({...p,wPrimeBalance:undefined}))),null);
+  const conflict=boundCache({cp:180,manualCP:200,cpMode:'manual'});
+  assert.equal(prepareEquivalentReferenceCPRefresh(conflict.summary,conflict.points,conflict.current,defaults,conflict.catalogue),null);
+  assert.equal(verifiedReceiptTransition(conflict.summary,conflict.current,'recalculated').method,'recalculated');
+  assert.equal(sameProfileRefreshCatalogueEntry(catalogue,structuredClone(catalogue)),true);
+  for (const change of [{id:'different'},{profileInputIdentity:'changed'},{bikeId:'different'},{name:'changed'},{profileStartEvidence:{basis:'unknown'}}]) {
+    assert.equal(sameProfileRefreshCatalogueEntry(catalogue,{...catalogue,...change}),false);
+  }
+});
+test('schema-4 editor projection excludes the retired override and qualifies benchmark labels', () => {
+  assert.equal(activeAthleteParameter({schemaVersion:3},'manualCP'),true);
+  assert.equal(activeAthleteParameter({schemaVersion:4},'manualCP'),false);
+  for (const kind of ['cp','cpMode','manualWPrime','maxHR']) assert.equal(activeAthleteParameter({schemaVersion:4},kind),true);
+  assert.match(referenceCPProvenance('default'),/not configured/);
+  assert.match(referenceCPProvenance('estimated'),/not configured/);
+  assert.match(referenceCPProvenance('legacy'),/Legacy/);
+});

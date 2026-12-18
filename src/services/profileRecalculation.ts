@@ -1,9 +1,10 @@
-import type { ActivitySummary, CyclingDataPoint, StressSource } from '../types.ts';
+import type { ActivitySummary, CyclingDataPoint, HistoricalActivity, StressSource } from '../types.ts';
 import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics.ts';
 import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils.ts';
 import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile.ts';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage.ts';
+import { prepareEquivalentReferenceCPRefresh, verifiedReceiptTransition } from '../lib/referenceCriticalPowerReceiptCompatibility.ts';
 import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
 
 export type ProfileRefreshResult =
@@ -20,6 +21,7 @@ export async function refreshProfileMetrics(
   previous: ActivitySummary, points: CyclingDataPoint[], current: ActivityProfileSnapshot,
   defaults: LegacyProfileDefaults,
   calculateWPrimeBalance: (points: CyclingDataPoint[], cp: number, wPrime: number) => Promise<number[]>,
+  equivalentCatalogue?: HistoricalActivity,
 ): Promise<ProfileRefreshResult> {
   if (!previous.profileSnapshot || !profileInputsMatch(previous.profileSnapshot, previous.profileSnapshot) || !previous.powerProcessing) {
     return { status: 'blocked', reason: 'Legacy calculation inputs or power origin are not attributable. Re-import the original source to qualify these results.' };
@@ -40,6 +42,10 @@ export async function refreshProfileMetrics(
   }
   const duration = previous.duration;
   if (!Number.isFinite(duration) || duration <= 0) return { status: 'blocked', reason: 'Stored duration is not usable.' };
+
+  const equivalent = prepareEquivalentReferenceCPRefresh(previous, points, current, defaults, equivalentCatalogue);
+  if (equivalent) return { status: 'refreshed', ...equivalent };
+  const transition = verifiedReceiptTransition(previous, current, 'recalculated');
 
   // Copy before calculation. The source points remain untouched.
   const data = points.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
@@ -97,6 +103,7 @@ export async function refreshProfileMetrics(
     status: 'refreshed', data,
     summary: {
       ...previous, profileSnapshot: current, powerModel,
+      ...(transition ? { retiredReferenceCPReceipt: transition } : {}),
       xPower, relativeIntensity: ri, bikeScore: load, stressSource,
       powerZones: hasPower ? calculateZones(powers, getZonesFromDefinitions(cfg.powerZoneDefinitions, cfg.cp)) : undefined,
       hrZones: !isManual && heartRates.length > 0 ? calculateZones(heartRates, getZonesFromDefinitions(cfg.hrZoneDefinitions, cfg.maxHR)) : undefined,
