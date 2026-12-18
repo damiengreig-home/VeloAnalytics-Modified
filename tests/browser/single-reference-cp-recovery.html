@@ -6,12 +6,12 @@
 <pre id="result" data-status="running">Preparing synthetic origin</pre>
 <script type="module">
 import FitParser from 'fit-file-parser';
-import { syntheticRecoveryFit } from './synthetic-recovery-fit.mjs';
+import { syntheticRecoveryFit, seedRecoveryMassTimeline, correctRecoveryMass } from './synthetic-recovery-fit.mjs';
 import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
-import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
 import { withGlobalZoneConfiguration } from '../../src/lib/globalZoneConfiguration.ts';
-import { putProfileRecord, validateAthleteProfile, withFallbackActivityTimeZone } from '../../src/lib/athleteProfile.ts';
-import { snapshotForActivity, calculationSettings, profileSemanticKey, profileReceiptIntegrity } from '../../src/lib/athleteCalculationProfile.ts';
+import { validateAthleteProfile, withFallbackActivityTimeZone } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey, profileReceiptIntegrity, catalogueProfileCurrent } from '../../src/lib/athleteCalculationProfile.ts';
 import { normalizeFitData } from '../../src/lib/fitParserUtils.ts';
 import { processActivityData } from '../../src/services/activityProcessor.ts';
 import { calculatePowerCurve, calculateWPrimeBalance } from '../../src/services/metrics.ts';
@@ -91,10 +91,13 @@ async function correctMass(){
   const before=JSON.parse(localStorage.getItem(migratedKey)),current=await readState();
   check(equal(current,before),'Source changed before synthetic correction');
   const profile=validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY)));
-  const corrected=putProfileRecord(profile,{id:'synthetic-recovery-body-mass',kind:'bodyMassKg',from:'2026-06-30',to:'2026-07-01',value:90,revision:1,provenance:'configured'});
-  localStorage.setItem(ATHLETE_PROFILE_STORAGE_KEY,JSON.stringify(corrected));
-  check(equal(validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY))),corrected),'Synthetic profile correction readback failed');
-  return true;
+  const corrected=correctRecoveryMass(profile);
+  const saved=writeAthleteProfile(localStorage,corrected,localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY),PROFILE_DEFAULTS);
+  const reopened=loadOrMigrateAthleteProfile(localStorage,PROFILE_DEFAULTS,'single_reference_cp');
+  check(equal(saved,reopened),'Synthetic correction differs after canonical startup');
+  const affected=rowNames.filter(id=>!catalogueProfileCurrent(current.sources[id].identity,snapshotForActivity(reopened,current.sources[id].catalogueEvidence,PROFILE_DEFAULTS),'cycling'));
+  check(equal(affected,['recovery-virtual']),'Unexpected post-startup affected identities: '+JSON.stringify(affected));
+  return {affected};
 }
 async function inspectRecovered(){
   const before=JSON.parse(localStorage.getItem(migratedKey)),after=await readState();
@@ -111,7 +114,7 @@ async function seed(){
   check(localStorage.length===0,'Refusing a nonempty localStorage origin');
   check(typeof indexedDB.databases==='function'&&(await indexedDB.databases()).length===0,'Refusing existing or unverified database origin');
   let profile=withGlobalZoneConfiguration(migrateLegacyAthleteProfile({cp:180,manualCP:180,cpMode:'manual',manualWPrime:15000,userWeight:70,weightUnit:'kg'},PROFILE_DEFAULTS),PROFILE_DEFAULTS,'2026-01-01');
-  profile=withFallbackActivityTimeZone(profile,'UTC',null);
+  profile=seedRecoveryMassTimeline(withFallbackActivityTimeZone(profile,'UTC',null));
   const catalogue=[],changes=[];
   for(const [id,date,native] of [['recovery-virtual','2026-06-30',false],['recovery-undated','2026-07-01',true]]){
     const bytes=syntheticRecoveryFit(date,native).buffer;
