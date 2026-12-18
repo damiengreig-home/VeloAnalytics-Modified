@@ -4,7 +4,7 @@ import { resolveEvidenceDate } from './activityStartEvidence.ts';
 import { calculationSettings, profileReceiptIntegrity, profileSemanticKey, sameReferenceProfileInputs } from './athleteCalculationProfile.ts';
 import type { ActivityProfileSnapshot } from './athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
-import { resolvePowerModel } from './powerModelEvidence.ts';
+import { resolvePowerModel, validStoredPowerEstimates } from './powerModelEvidence.ts';
 import type { PowerModelEvidence } from './powerModelEvidence.ts';
 
 /** Necessary compatibility proof for a legacy calculation receipt. The
@@ -20,10 +20,9 @@ export function referenceCPReceiptCompatibility(
       stored.schemaVersion !== 1 || current.schemaVersion !== 2 ||
       !sameReferenceProfileInputs(stored, current) || !storedModel ||
       !['initial_processing', 'legacy_recalculation'].includes(storedModel.fallbackPath)) return false;
-  if (!storedModel.estimated || !storedModel.applied) return false;
+  if (!validStoredPowerEstimates(storedModel.estimated) || !storedModel.applied) return false;
   const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
-  if (![storedModel.estimated.cp, storedModel.estimated.wPrime].every(value => value === null || positive(value)) ||
-      !positive(storedModel.applied.cp) || !positive(storedModel.applied.wPrime)) return false;
+  if (!positive(storedModel.applied.cp) || !positive(storedModel.applied.wPrime)) return false;
   const before = calculationSettings(stored, defaults);
   const after = calculationSettings(current, defaults);
   const expected = (settings: typeof before) => resolvePowerModel(
@@ -71,6 +70,14 @@ export function verifiedReceiptTransition(previous: ActivitySummary, current: Ac
   if (current.schemaVersion !== 2 || !profileReceiptIntegrity(current) ||
       !profileReceiptIntegrity(previous.profileSnapshot) || previous.profileSnapshot.schemaVersion !== 1) return undefined;
   return { previous: structuredClone(previous.profileSnapshot), targetKey: current.key, method };
+}
+
+/** Keep the original archive, including its original target identity, on
+ * later source recovery. A new transition is only created from a v1 receipt. */
+export function preserveReferenceCPReceipt(previous: ActivitySummary, current: ActivityProfileSnapshot,
+  method: ReferenceCPReceiptTransition['method']): ReferenceCPReceiptTransition | undefined {
+  return previous.retiredReferenceCPReceipt ? structuredClone(previous.retiredReferenceCPReceipt)
+    : verifiedReceiptTransition(previous, current, method);
 }
 
 /** Prepare an equivalent receipt replacement, not a persistence operation.
