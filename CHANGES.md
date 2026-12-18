@@ -196,7 +196,7 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 
 - Added validated schema-4 profile and retired CP archive, explicit idempotent migration and verified startup persistence, archive-preserving parameter/zone edits and configuration restore compatibility. Legacy override values remain inactive archive evidence; no private migration or default application activation.
 - Prepared version-2 calculation receipts and the manual CP processor adapter using qualified effective Reference CP. Added version-aware integrity and model compatibility checks; guarded historical catalogue and derivative reconciliation, editor/display integration and approved-toolchain qualification remain outstanding.
-- Added synthetic storage, failure and receipt tests. See WORK-PACKAGES for observed checks and limitations.
+- Added synthetic storage, failure and receipt tests. See [archived work-package evidence](docs/archive/WORK-PACKAGES.md) for observed checks and limitations.
 - Integrated schema-4 editor/history, reference provenance and Coach projection behind an isolated synthetic qualification-only startup/restore policy. Added guarded equivalent/recalculated receipt replacement retaining original receipt evidence through the historical source transaction. Numerical reuse remains conditional on existing fingerprint, method, source revision and generation authority.
 - Added synthetic desktop qualification fixture and expanded tests. The actual browser migration, full approved-toolchain regression and production activation remain outstanding.
 - Prepared an exact-head owner-local synthetic qualification runner and a migration-specific 120/500/1500-activity scale fixture. Runner parser tests and syntax gates passed; actual approved Windows, browser and scale execution remain outstanding.
@@ -204,3 +204,9 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Retain complete local fixture failure evidence with compact qualification receipts and add a digest-bound, provenance-labelled continuation for outstanding synthetic scale and desktop checks.
 - Corrected D8 review findings: preserve original receipt across later recovery, withhold unresolved cycling dates, reject malformed stored estimation evidence and verify catalogue persistence before qualification. Added focused regressions and isolated desktop interrupted-write/reload/retry checks. Independent static closure complete; fresh exact-head qualification outstanding.
 - D9 approved: make the qualified single-reference schema-4 startup and restore policy unconditional in ordinary builds; retain archival and refresh safeguards, remove the application-only qualification gate and require fresh ordinary-build and full isolated synthetic qualification. Private migration and integration remain excluded.
+
+### Documentation consolidation after PR #12
+
+- Reconciled the reorganised roadmap and architecture design with the integrated VA-ATH-027 decisions and qualification. Recorded the VA-HIS-011 initial-tranche acceptance and retained the historical zones dependencies.
+- Consolidated current project guidance and package scope in their canonical records and moved the prior documents to the archive.
+- Updated the qualification runner continuation allowlists after the work-package evidence moved to the archive.

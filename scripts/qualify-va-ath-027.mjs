@@ -22,12 +22,16 @@ const protectedBlobs = {
 };
 const predecessor = '3ca482ecfa91409e4004eff63fcce12d07f677d3';
 const predecessorDigest = 'fc986a86d4dea65ab18a1b82c97b480ffb57e75a45ba1c0d9bd5110cb3bb12f4';
-const continuationPaths = new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs','HANDOFF.md','docs/WORK-PACKAGES.md','CHANGES.md']);
+// const continuationPaths = new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs','HANDOFF.md','docs/WORK-PACKAGES.md','CHANGES.md']);
+const continuationPaths = new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs','HANDOFF.md','CHANGES.md']);
 const recoveryPredecessor='afc44ae3dc27656cb08500c8988facc3b7a2bf1a';
 const recoveryDigest='847b47518923c621fe1a0c8e331d7e907dab0dbc6929273334c25b580a924fb8';
+// const recoveryPaths=new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs',
+//   'tests/va-ath-027-recovery-fit.test.mjs','tests/browser/synthetic-recovery-fit.mjs','tests/browser/single-reference-cp-recovery.html',
+//   'HANDOFF.md','docs/WORK-PACKAGES.md','docs/DECISIONS.md','CHANGES.md']);
 const recoveryPaths=new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs',
   'tests/va-ath-027-recovery-fit.test.mjs','tests/browser/synthetic-recovery-fit.mjs','tests/browser/single-reference-cp-recovery.html',
-  'HANDOFF.md','docs/WORK-PACKAGES.md','docs/DECISIONS.md','CHANGES.md']);
+  'HANDOFF.md','docs/DECISIONS.md','CHANGES.md']);
 const fixtures = ['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500','1500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const blobIdentity = bytes => createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');

@@ -1,215 +1,64 @@
-# VeloAnalytics Design System & Implementation Guidelines
+# AGENTS.md — VeloAnalytics Modified
 
-This document serves as the authoritative source of truth ("Design Bible") for the visual, structural, and documentation design of VeloAnalytics. Adhere strictly to these rules when creating or modifying components, charts, layouts, and documentation.
+## 1. Mission & Scope
 
----
+Independent, non-commercial Modified Version of VeloAnalytics (original author and copyright: Bruce H. Kraus). Local-first cycling analysis: React 19, TypeScript 5.8, Vite 6, Recharts 3, Tauri 2; localStorage and IndexedDB.
 
-## 1. Visual Identity
-- **Primary Color:** Orange (`#f97316` / `text-orange-500`)
-- **Backgrounds:** 
-  - Light Mode: `#f8f9fa`
-  - Dark Mode: `#0a0a0a`
-- **Cards:** 
-  - Light Mode: White with subtle border
-  - Dark Mode: `rgba(255, 255, 255, 0.05)` (Glassmorphism effect)
-  - Radius: Use `rounded-3xl` for major modals (like Settings and About) to maintain consistency. Secondary cards (like bike profiles) should use `rounded-2xl` or matching `rounded-3xl` for a tasteful, unified look.
-- **Borders:** `var(--app-border)` (Subtle, semi-transparent)
+Shared owner standards come from `damiengreig-home/agent-operating-standards` (AOS). At session start, retrieve `core/operating-principles.md` and its mandatory themes from `main`; this file never restates AOS. If required AOS guidance is inaccessible, stop affected consequential work and do not copy AOS into this public fork. Applicable precedence: platform rules, this repository, then AOS.
 
----
+## 2. Canonical Commands
 
-## 2. Typography
-- **Headings:** `font-bold tracking-tight`
-- **Metric Labels:** `text-[10px] uppercase tracking-widest font-bold text-app-muted`
-- **Chart Labels:** `text-[10px] uppercase tracking-widest text-app-muted`
-- **Tooltips:** `text-[12px]` for content, `font-bold` for labels.
+Toolchain pins: Node 24.23.0, Bun 1.4.5, Rust 1.100.1. Use these exact commands; do not invent wrappers.
 
----
+- **Install:** `bun install --frozen-lockfile --ignore-scripts` (never `npm install` or `npm ci`)
+- **Lint (TypeScript):** `npm run lint`
+- **Test:** `node --test tests/` (no `test` script exists in `package.json`; confirm with owner)
+- **Build:** `npm run build`
+- **Native lock guard:** `node scripts/check-native-lock.mjs`
+- **Audit:** `bun audit --json`
 
-## 3. Chart Design (Recharts)
-- **Tooltips:** 
-  - Background: `var(--app-tooltip-bg)` (Semi-transparent)
-  - Blur: `backdrop-filter: blur(8px)`
-  - Border: `1px solid var(--app-border)`
-  - Shadow: `shadow-xl`
-- **Grid Lines:** `stroke="var(--app-border)"`, `vertical={false}`, `strokeDasharray="3 3"`
-- **Axes:** `axisLine={false}`, `tickLine={false}`, `fontSize={10}`, `stroke="var(--app-muted)"`
-- **Legends:** `fontSize: '10px'`, `textTransform: 'uppercase'`, `letterSpacing: '0.1em'`, `color: 'var(--app-text)'`
+## 3. Architecture & Directory Map
 
----
+- `src/` — application; metric colours in `src/constants/metricColors.ts`
+- `tests/` — `*.test.mjs` regression tests; `tests/browser/*.html` synthetic fixtures
+- `scripts/` — deterministic checks; `native-macos/` — Tauri v2 templates
+- `.github/workflows/release.yml` — manual, main-only, non-publishing build
+- `docs/` — records listed in section 6
 
-## 4. Layout & Structure
-- **Sections:** Every major analysis area must be wrapped in a card with a `SectionHeader`.
-- **Collapsibility:** All sections must be collapsible using the `SectionHeader` and `AnimatePresence` with `motion.div`.
-- **Responsive Grids:** 
-  - Summary Cards: `grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5` to accommodate growth.
-  - Main Layout: `max-w-7xl mx-auto px-4 sm:px-6`.
+## 4. Non-Negotiable Engineering Standards
 
----
+- **Preserve:** original copyright, `LICENSE`, scientific attribution (Coggan and Allen; Skiba et al.), `bun.lock`, `Cargo.lock`, original `.FIT` and CSV files, storage keys and import/export contracts.
+- **Data semantics:** domain invariants in `CONTEXT.md` are binding. Never map missing data to zero; measured `0` is valid.
+- **Scientific changes** need an explicit contract, version, tests, coverage and reference evidence. Successful compilation is not physiological accuracy.
+- **Synthetic only:** never commit private activity files, routes, config exports or device serials; never run synthetic qualification builds against private origins or profiles.
+- **Licence:** every material change is recorded in `CHANGES.md` (required by `LICENSE`); this repository is an independent fork with no upstream PRs.
 
-## 5. Interaction
-- **Hover States:** Buttons and cards should have subtle hover effects (e.g., `hover:bg-app-card/80`, `hover:border-orange-500/30`).
-- **Transitions:** Use `framer-motion` (imported from `motion/react`) for all layout changes, entrances, and expansions.
-- **Tooltips (UI):** Use standard HTML `title` attributes for simple tooltips on icons/buttons.
+## 5. Authority Boundaries
 
----
+- **Autonomous:** read, run local tests and linters, edit within the assigned package on the one feature branch, open draft PRs.
+- **Ask first:** dependency or lockfile changes, workflow edits, IndexedDB or localStorage schema changes, new remote services or AI data transfer, deleting files.
+- **Owner only:** merging, releases, native builds, deployment, publication, material recurring cost, scientific acceptance, new scope. Skills and roadmap entries grant no authority.
 
-## 6. Global Controls
-- **Collapse All:** A global toggle should exist to mass-expand or mass-collapse all sections.
-- **Theme Toggle:** Supports Light and Dark modes with smooth transitions.
+## 6. Contextual Instruction Routing
 
----
+Read the listed file before working in that scope.
 
-## 7. Control Standards
-- **Selection Groups:** Use the "Capsule" pattern exclusively for all metric, range, and mode toggles: `bg-app-bg/50 p-1 rounded-full border border-app-border`.
-- **Active State:** Active capsules use `bg-orange-500 text-black shadow-lg shadow-orange-500/20`.
-- **Inactive State:** Inactive capsules use `text-app-muted hover:text-app-text transition-all`.
+| Scope / Trigger | Read First |
+|---|---|
+| Any session start | `HANDOFF.md`, reconciled with Git |
+| Package scope, status, exit criteria, IDs | `docs/ROADMAP.md` |
+| Owner authority or prior decisions | `docs/DECISIONS.md` |
+| Architecture, module contracts, storage | `docs/DESIGN.md` |
+| Domain terms and invariants | `CONTEXT.md` |
+| UI, charts, colours, Markdown, formulas | [Existing design and Markdown standards](docs/archive/AGENTS.md) |
+| Scientific methods | `docs/METHODOLOGY.md` |
+| PCO, rider position, FIT field provenance | `docs/references/cycling-dynamics-sources.md` |
+| Dependencies and security | `docs/DEPENDENCY_SECURITY.md` |
+| Build and packaging | `docs/LOCAL_BUILD.md` |
 
----
+## 7. Agent Skills
 
-## 8. Typography & Units
-- **Unit Case:** All units MUST be uppercase: `KM`, `M`, `W`, `RPM`, `KM/H`, `BPM`, `KJ`, `MS`, `L/MIN`.
-- **Label Size:** Minimum secondary label size is `text-[10px]`. Avoid `text-[8px]` for data labels.
-- **Metric Headers:** Consistent `text-[10px] uppercase tracking-widest font-bold text-app-muted`.
-
----
-
-## 9. Chart Consistency
-- **Tooltips:** MUST use `{ backgroundColor: 'var(--app-tooltip-bg)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }`.
-- **Legends:** MUST use `verticalAlign="top"`, `fontSize: '10px'`, `textTransform: 'uppercase'`, `letterSpacing: '0.1em'`.
-- **Grid:** `stroke="var(--app-border)"`, `vertical={false}`, `strokeDasharray="3 3"`.
-
----
-
-## 10. Spacing & Visual Hierarchy
-- **Section Spacing:** Main content vertical spacing is `space-y-6`.
-- **Header Gaps:** Flex headers (e.g., summary metrics or control bars) use `gap-4`.
-- **Card Padding:** All cards use consistent `p-8` for desktop and `p-4` or `p-6` for mobile.
-- **Section Headers:** Vertical gap between section headers and content is established via the `space-y-6` container.
-
----
-
-## 11. Metric Color Palette
-All metric colors are defined in `src/constants/metricColors.ts` (`METRIC_COLORS`) with globally unique hex values legible in both Light (`#f8f9fa`) and Dark (`#0a0a0a`) themes.
-
-- **Core Ride & Multisport Telemetry:**
-  - **Power:** Orange (`#f97316`)
-  - **W' Balance:** Purple (`#a855f7`)
-  - **Heart Rate:** Red (`#ef4444`)
-  - **Cadence / Stroke Rate:** Green (`#22c55e`)
-  - **Speed:** Cyan (`#06b6d4`)
-  - **Pace (Run / Swim / Row / Ski):** Cobalt Blue (`#2563eb`)
-  - **Altitude:** Amber (`#f59e0b`)
-  - **Slope:** Slate (`#64748b`)
-  - **Efficiency Factor (EF):** Deep Pink (`#be185d`)
-  - **Pace Efficiency (Pace EF):** Orchid Purple (`#9333ea`)
-  - **Aerobic / Pace Decoupling:** Plum (`#a21caf`)
-  - **Calories:** Rust Orange (`#c2410c`)
-  - **Temperature:** Warm Stone (`#78716c`)
-- **Cycling Dynamics:**
-  - **Left Pedal / Power Phase:** Sky Blue (`#38bdf8`)
-  - **Right Pedal / Power Phase:** Rose (`#fb7185`)
-  - **Peak Power Phase:** Amber Gold (`#fbbf24`)
-  - **Platform Center Offset (PCO Left):** Teal (`#14b8a6`)
-  - **Platform Center Offset (PCO Right):** Deep Teal (`#0d9488`)
-  - **L/R Balance:** Magenta (`#c026d3`)
-  - **Power Phase Start:** Azure (`#0284c7`)
-  - **Power Phase End:** Crimson Rose (`#e11d48`)
-  - **Torque Effectiveness:** Lime (`#65a30d`)
-  - **Pedal Smoothness:** Violet (`#8b5cf6`)
-  - **Rider Position (Seated):** Cool Slate (`#94a3b8`)
-  - **Rider Position (Standing):** Tangelo (`#e85d04`)
-- **Training Load, Volume & Multisport:**
-  - **Training Stress (`BikeScore™` / `HRSS` / `PaceLoad` / `sRPE`):** Electric Violet (`#7c3aed`)
-  - **Relative Intensity (RI):** Flame Orange (`#ea580c`)
-  - **Fitness (LTS):** Blue (`#3b82f6`)
-  - **Fatigue (STS):** Pink (`#ec4899`)
-  - **Form (SB):** Emerald Green (`#16a34a`)
-  - **Distance:** Cerulean (`#0369a1`)
-  - **Duration / Moving Time:** Iris Purple (`#8957e5`)
-  - **Elevation Gain:** Deep Amber (`#d97706`)
-  - **Strength Tonnage:** Bronze (`#b45309`)
-  - **Strength Sets & Reps:** Pine Teal (`#0f766e`)
-  - **Swim SWOLF:** Berry Pink (`#db2777`)
-  - **Swim Active Lengths:** Deep Cyan (`#0e7490`)
-- **Recovery & Wellness:**
-  - **HRV:** Indigo (`#6366f1`)
-  - **PulseOX:** Fuchsia (`#d946ef`)
-  - **Respiration:** Emerald (`#10b981`)
-  - **Resting Heart Rate (RHR):** Crimson (`#dc2626`)
-  - **Sleep Quality / Duration:** Royal Indigo (`#4f46e5`)
-  - **Standard Readiness:** Ocean Cyan (`#0891b2`)
-  - **Velo Readiness (VRS):** Rich Gold (`#ca8a04`)
-- **Color Scope Boundaries:**
-  - **Intensity Zones (Z1–Z7):** Discrete training-zone bands (`Z1`–`Z7`) use a traffic-light progression scale rather than metric identity colors.
-  - **Semantic Status Badges:** Threshold states (e.g., Decoupling `<5% / 5–10% / >10%` or Sleep Score quality tiers) indicate physiological pass/caution/alert status.
-  - **Sport Discipline Badges (`SPORT_CONFIG`):** Categorize workout activity types (Cycling, Running, Swimming, Strength, Rowing, Hiking, XC Skiing, Cross-Train) rather than individual numerical metrics.
-
----
-
-## 12. Mobile Responsiveness & Patterns
-- **Capsule Sliders:** For selection groups with many items (e.g., AI Providers), use a horizontal scroll pattern on mobile: `flex overflow-x-auto no-scrollbar whitespace-nowrap`. This maintains the "Capsule" aesthetic without breaking the layout or forcing awkward abbreviations.
-- **Touch Targets:** Maintain a minimum height of `py-2.5` (approx 40-44px) for all interactive elements.
-  - **Exception (Section Header Utility Pills):** Compact utility action pills placed in `SectionHeader` (e.g., **Collapse**/**Expand** and **Quick Log**) use `px-3 py-1.5 bg-app-card border border-app-border rounded-full text-[10px] font-bold uppercase tracking-widest text-orange-500/60 hover:text-orange-500 hover:border-orange-500/30` with `w-3 h-3` icons in both Light and Dark themes to maintain uniform header height and visual consistency.
-- **Scroll Indication:**
-  - **Horizontal Capsules:** Use `<ScrollableCapsules>` so overflowing pill rows automatically display a CSS edge fade (`mask-image`) and conditional left/right micro-chevrons (`w-5 h-5`, `ChevronLeft`/`ChevronRight`) only when content overflows in that direction.
-  - **Vertical Dialogs & Lists:** Use `<ScrollableBody>` (or visible `custom-scrollbar`, never combining `no-scrollbar` on vertical scroll areas) so thin scrollbars remain visible alongside subtle top/bottom edge fades and a conditional bottom `ChevronDown` nudge cue that disappears at the bottom.
-
----
-
-## 13. Documentation & Markdown Architecture
-- **Bullet Marker Syntax:** All lists must use standard dash markers (`- `) exclusively. Never use asterisks (`* `) or mixed markers within the same document.
-- **Indentation Standard:** Nested lists must use exactly 2 spaces of indentation per hierarchy level (`  - `). Never use 3 or 4 spaces.
-- **Spacing Uniformity:** Exactly one blank line must separate headings, paragraphs, lists, code fences, and section dividers. Never use consecutive blank lines or trailing document whitespace.
-- **Horizontal Dividers:** Separate major sections (`##` or `###`) with a standard Markdown horizontal divider (`---`) flanked by single blank lines.
-- **Heading Hierarchy:**
-  - `## [Topic Title]` for conceptual, architectural, or reference documentation.
-  - `## 1. [Action Title]`, `## 2. [Action Title]` for procedural step-by-step installation and configuration guides.
-  - No decorative or informal emojis in technical documentation headings.
-
----
-
-## 14. Mathematical Formula Standards (Option A Unicode)
-- **Universal Option A Standard:** Formulas in Markdown documentation must NEVER rely on raw LaTeX (such as `$`, `$$`, `\frac`, `\times`), which frequently fails to render in web viewports or third-party Markdown parsers.
-- **Inline Monospace Blocks:** Mathematical expressions must be enclosed in inline code backticks with explicit Unicode symbols (`×`, `²`, `⁴`, `÷`, `τ`, `±`, `°`, `e`, `≤`, `≥`, `√`).
-- **Standard Formula Block Structure:**
-  - **Concept:** Concise definition of what the metric represents.
-  - **Formula:** `` `Variable = Expression` ``
-  - **Calculation:** Bulleted breakdown detailing variable definitions, windowing, and constants.
-  - **Interpretation:** Performance context, physiological benchmark, and operational guidance.
-
----
-
-## 15. Brand, Metric & Terminology Standards
-- **BikeScore™:** Must include the trademark symbol (`BikeScore™`) on first occurrence per document; subsequent occurrences may use `BikeScore`.
-- **W' Balance (W'bal):** Standardized name for the dynamic anaerobic battery.
-- **Critical Power (CP):** Always capital `CP` when abbreviated.
-- **xPower:** Standardized normalized power notation with lowercase `x` and capital `P`.
-- **Relative Intensity (RI):** Ratio of `xPower` to `CP`.
-- **Efficiency Factor (EF):** Ratio of `xPower` to average Heart Rate.
-- **Aerobic Decoupling (Pw:HR):** Percentage drift between first and second half efficiency.
-- **Velo Readiness (VRS):** The 5-in-1 composite physiological readiness index.
-- **Training Load Metrics:** LTS (Fitness, 42-day rolling EMA), STS (Fatigue, 7-day rolling EMA), and SB (Form, LTS - STS).
-- **File Format:** Always write as `.FIT` (uppercase with dot) or `FIT file`. Never write as `.fit` or `Fit file`.
-
----
-
-## 16. Blockquotes & Alert Standards
-- **Format:** Informational and caution callouts must use standard Markdown blockquotes with bold lead-ins:
-  - `> **Note:** [Explanatory details]`
-  - `> **Warning:** [Critical operational warnings]`
-  - `> **Important:** [Vital requirements or prerequisites]`
-- **No HTML Alerts:** Do not use custom raw HTML warning containers or non-standard markdown extensions.
-
----
-
-## 17. Licensing, Attribution & Provenance Standards
-- **License Model:** VeloAnalytics is Source-Available, non-commercial software (NOT open source). Commercial use requires a separate written license.
-- **Coggan Attribution:** The conceptual framework of power-based training metrics (NP, IF, TSS) is acknowledged to Dr. Andrew Coggan and Hunter Allen.
-- **Skiba Attribution:** The W' balance dynamic continuous integral and exponential recovery model is attributed to Dr. Philip Skiba et al.
-- **Author & Copyright:** Copyright © Bruce H. Kraus. All rights reserved.
-
----
-
-## 18. Modified fork operating instructions
-
-The original design, methodology and attribution rules above remain intact. For work in this fork, also read [fork operating instructions](docs/agents/OPERATING.md) and reconcile [HANDOFF.md](HANDOFF.md). The fork adapter references canonical Agent Operating Standards (AOS) without copying their contents. Licence and project-specific constraints remain binding; skills do not grant authority.
+- **Tickets:** local Markdown per [issue tracker](docs/agents/issue-tracker.md); `docs/ROADMAP.md` remains the only package allocator.
+- **Triage:** [labels](docs/agents/triage-labels.md); labels do not authorise implementation.
+- **Domain:** [reading guide](docs/agents/domain.md).
+- No skill library is vendored; follow AOS external-skill guidance.

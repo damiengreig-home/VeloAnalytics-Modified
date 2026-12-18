@@ -6,10 +6,10 @@ This is a Modified Version. See CHANGES.md for a description of changes.
 
 This independently maintained, non-commercial fork is not endorsed by the original author. The following upstream description and release history are retained for attribution and historical context. The modified identity and build safeguards are the subject of VA-GOV-001; analytical enhancements remain proposed. No qualified fork release is claimed. Links to upstream releases and landing page refer to the original software.
 
-- [Fork review](docs/REVIEW.md)
-- [Proposed design](docs/DESIGN.md)
+- [Archived fork review](docs/archive/REVIEW.md)
+- [Architecture and design](docs/DESIGN.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Work packages](docs/WORK-PACKAGES.md)
+<!-- - [Work packages](docs/WORK-PACKAGES.md) -->
 - [Changes](CHANGES.md)
 
 > **High-Performance Multisport & Cycling Analytics & Physiological Modeling**  
