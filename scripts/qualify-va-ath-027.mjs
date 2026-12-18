@@ -23,6 +23,11 @@ const protectedBlobs = {
 const predecessor = '3ca482ecfa91409e4004eff63fcce12d07f677d3';
 const predecessorDigest = 'fc986a86d4dea65ab18a1b82c97b480ffb57e75a45ba1c0d9bd5110cb3bb12f4';
 const continuationPaths = new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs','HANDOFF.md','docs/WORK-PACKAGES.md','CHANGES.md']);
+const recoveryPredecessor='afc44ae3dc27656cb08500c8988facc3b7a2bf1a';
+const recoveryDigest='847b47518923c621fe1a0c8e331d7e907dab0dbc6929273334c25b580a924fb8';
+const recoveryPaths=new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs',
+  'tests/va-ath-027-recovery-fit.test.mjs','tests/browser/synthetic-recovery-fit.mjs','tests/browser/single-reference-cp-recovery.html',
+  'HANDOFF.md','docs/WORK-PACKAGES.md','docs/DECISIONS.md','CHANGES.md']);
 const fixtures = ['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500','1500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const blobIdentity = bytes => createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
@@ -48,6 +53,26 @@ export function validateContinuationChanges(paths) {
   check(paths.length>0&&paths.every(path=>continuationPaths.has(path)),'Continuation refused: application, fixture or dependency changes');
 }
 
+export function validateRecoveryChanges(paths){
+  check(paths.length>0&&paths.every(path=>recoveryPaths.has(path)),'Recovery-only refused: runtime, existing fixture or dependency changes');
+}
+export function recoveryEvidence(bytes,digest=recoveryDigest){
+  check(Buffer.isBuffer(bytes)&&hash(bytes)===digest,'Recovery predecessor receipt digest mismatch');
+  const prior=JSON.parse(bytes.toString('utf8'));
+  const stages=['candidate-inventory','toolchain','bun-audit','frozen-install','dependency-diagnostics','node-regression','typescript','production-build','production-http','preservation'];
+  check(prior.workPackage==='VA-ATH-027'&&prior.revision===recoveryPredecessor&&prior.status==='pass'&&
+    prior.node==='v24.23.0'&&prior.bun==='1.4.5'&&prior.edge==='Edg/159.0.4402.55'&&
+    !prior.preservationFailure&&!prior.cleanupFailures?.length&&
+    prior.stages?.length===stages.length&&stages.every((name,i)=>prior.stages[i]?.name===name&&prior.stages[i]?.status==='pass')&&
+    prior.stages[0].tracked===290&&prior.stages[5].pass===275&&prior.stages[5].tests===275&&prior.stages[5].fail===0&&
+    prior.stages[9].checkout==='pass'&&prior.stages[9].trackedSnapshot===290&&
+    prior.browser?.length===fixtures.length&&prior.browser.every((row,i)=>row.fixture===fixtures[i]&&row.status==='pass'&&row.revision===prior.revision&&row.provenance==='executed')&&
+    prior.desktop?.status==='pass'&&prior.desktop.checks?.includes('Reload and retry without duplicate source replacement'),
+    'Recovery predecessor qualification is incomplete or ineligible');
+  return {revision:prior.revision,sha256:digest,edge:prior.edge,startedAt:prior.startedAt,finishedAt:prior.finishedAt,
+    priorNodeCases:prior.stages[5].pass,priorBrowserFixtures:prior.browser.length};
+}
+
 export function summariseFixture(file, raw) {
   if(!file.includes('scale.html?'))return {summary:raw.slice(0,2000)};
   const data=JSON.parse(raw);
@@ -62,14 +87,14 @@ export function summariseFixture(file, raw) {
   return {summary};
 }
 
-function locatePriorReceipt() {
+function locatePriorReceipt(digest=predecessorDigest) {
   const candidates=[];
   for(const entry of readdirSync(tmpdir(),{withFileTypes:true})) {
     if(!entry.isDirectory()||!entry.name.startsWith('va-ath-027-qualification-'))continue;
     const file=join(tmpdir(),entry.name,'evidence','receipt.json');
     if(!existsSync(file)||!statSync(file).isFile()||statSync(file).size>16*1024*1024)continue;
     const bytes=readFileSync(file);
-    if(hash(bytes)===predecessorDigest)candidates.push(bytes);
+    if(hash(bytes)===digest)candidates.push(bytes);
   }
   check(candidates.length===1,'Expected exactly one retained matching qualification receipt');
   return candidates[0];
@@ -329,10 +354,53 @@ async function desktop(cdp,base){
   return {status:'pass',checks:['Reference-only Athlete tables','Activity Refresh All','Injected catalogue write failure with blocked progress','Reload and retry without duplicate source replacement','Original receipt and curve preservation','Reopen generation and epoch unchanged at bounded observation']};
 }
 
+async function recoveryDesktop(cdp,base){
+  const fixtureUrl=base+'/tests/browser/single-reference-cp-recovery.html',appUrl=base+'/?page=activity';
+  const openFixture=async()=>{
+    await navigate(cdp,fixtureUrl);
+    await until(async()=>{const value=await cdp.evaluate('(()=>{const e=document.getElementById("result");return e?{status:e.dataset.status,text:e.textContent}:null})()');
+      check(value?.status!=='failed','Recovery fixture failed: '+value?.text);return value?.status==='ready';},120000,'Recovery fixture readiness');
+  };
+  const invoke=async name=>{
+    const outcome=await cdp.evaluate(`(async()=>{try{return {ok:true,value:await window.vaRecovery[${JSON.stringify(name)}]()}}catch(e){return {ok:false,reason:String(e)}}})()`);
+    check(outcome?.ok,'Recovery fixture '+name+': '+outcome?.reason);return outcome.value;
+  };
+  const openApp=async()=>navigate(cdp,appUrl);
+  const select=async id=>until(()=>cdp.evaluate('(()=>{const b=document.querySelector('+JSON.stringify('button[aria-label="View '+id+'"]')+');if(!b||b.disabled)return false;b.click();return true})()'),60000,'Select '+id);
+  const blocked=async()=>until(()=>cdp.evaluate(`[...document.querySelectorAll('[role="alert"]')].some(e=>e.textContent.includes('Activity local date unresolved'))&&!Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes('Applied athlete profile:'))`),60000,'Unresolved selection withheld');
+  const selectedDate=async date=>until(()=>cdp.evaluate(`Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes(${JSON.stringify('Applied athlete profile: '+date)}))`),60000,'Qualified selected date '+date);
+  const refresh=async count=>{
+    await until(()=>cdp.evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==='+JSON.stringify('Refresh All ('+count+')')+'&&!b.disabled);if(!b)return false;b.click();return true})()'),60000,'Expected affected activity count '+count);
+    await until(()=>cdp.evaluate(`Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes(${JSON.stringify(count+'/'+count+' processed · '+count+' qualified · 0 blocked')}))`),180000,'Recovery qualified progress');
+  };
+  const ready=()=>cdp.evaluate(`(async()=>{const raw=JSON.parse(localStorage.getItem('veloanalytics_history')||'[]');if(raw.length!==2||raw.some(r=>!r.profileInputIdentity||JSON.parse(r.profileInputIdentity)[0]!==2))return null;if(!(await indexedDB.databases()).some(d=>d.name==='VeloAnalyticsDB'))return null;return await new Promise(resolve=>{const open=indexedDB.open('VeloAnalyticsDB');open.onerror=()=>resolve(null);open.onsuccess=()=>{const db=open.result;const tx=db.transaction('historicalMetricState','readonly'),r=tx.objectStore('historicalMetricState').get('historical-curves');tx.oncomplete=()=>{db.close();const s=r.result;resolve(s?.status==='ready'&&s.published?.sourceEpoch===s.sourceEpoch&&s.coverage?.ready===2&&s.coverage?.total===2?{epoch:s.sourceEpoch,generation:s.published.id}:null);};tx.onabort=()=>{db.close();resolve(null);};};});})()`);
+  await openFixture();
+  await openApp();await select('recovery-undated');await blocked();
+  await openFixture();const first=await invoke('inspectBlocked');
+  await openApp();await select('recovery-undated');await blocked();
+  await openFixture();const reopened=await invoke('inspectBlocked');
+  check(first.unchanged&&reopened.unchanged&&first.epoch===reopened.epoch,'Unresolved selection/reopen changed source');
+  await openApp();await refresh(2);await until(ready,180000,'Initial recovery generation');
+  await select('recovery-undated');await selectedDate('2026-07-01');
+  await openFixture();const migrated=await invoke('inspectMigrated');
+  check(await invoke('correctMass'),'Synthetic dated mass correction failed');
+  await openApp();await refresh(1);const later=await until(ready,180000,'Later FIT recovery generation');
+  await select('recovery-virtual');await selectedDate('2026-06-30');
+  await openFixture();const recovered=await invoke('inspectRecovered');
+  await openApp();await select('recovery-virtual');await selectedDate('2026-06-30');await sleep(2000);
+  const final=await until(ready,60000,'Recovered generation reopen');
+  check(final.epoch===later.epoch&&final.generation===later.generation&&recovered.epoch===final.epoch,'Reopen replaced recovered source or generation');
+  await openFixture();const finalInspection=await invoke('inspectRecovered');
+  check(JSON.stringify(finalInspection)===JSON.stringify(recovered),'Reopened source/receipt inspection changed');
+  return {status:'pass',checks:['Unresolved selection and reload withheld with unchanged source/catalogue','Native FIT session date recovered by Refresh All and selected display qualified',
+    'Migrated virtual-power receipt preserved across later original-FIT recovery after dated mass change','Original FIT bytes and timestamps preserved; unaffected measured activity unchanged','Reopen preserved source epoch and generation'],
+    first,reopened,migrated,recovered,final,finalInspection};
+}
+
 async function main(){
   const head=process.argv[2], override=process.argv.find(arg=>arg.startsWith('--edge='))?.slice(7);
-  const continuation=process.argv.includes('--continue');
-  check(process.argv.slice(3).every(arg=>arg==='--continue'||arg.startsWith('--edge=')),'Unknown qualification argument');
+  const continuation=process.argv.includes('--continue'),recoveryOnly=process.argv.includes('--recovery-only');
+  check(!(continuation&&recoveryOnly)&&process.argv.slice(3).every(arg=>arg==='--continue'||arg==='--recovery-only'||arg.startsWith('--edge=')),'Unknown or conflicting qualification argument');
   check(process.platform==='win32','This operator entry point requires Windows');
   check(process.version==='v24.23.0','Approved Node 24.23.0 required');
   check(/^[0-9a-f]{40}$/.test(head||''),'Pass the pinned candidate commit');
@@ -356,6 +424,16 @@ async function main(){
   let viteServer,browser,rows,tracked;
   try{
     let prior;
+    if(recoveryOnly){
+      stage('recovery-predecessor-evidence');
+      git(['merge-base','--is-ancestor',recoveryPredecessor,head],root);
+      const paths=git(['diff','--name-only','--no-renames','-z',recoveryPredecessor,head],root).split('\0').filter(Boolean);
+      validateRecoveryChanges(paths);
+      const bytes=locatePriorReceipt(recoveryDigest);
+      receipt.recoveryPredecessor={...recoveryEvidence(bytes),changedPaths:paths};
+      writeFileSync(join(logs,'recovery-predecessor.json'),bytes,{flag:'wx'});
+      passed('recovery-predecessor-evidence',{revision:recoveryPredecessor,unchangedRuntime:true});
+    }
     if(continuation){
       stage('continuation-evidence');
       git(['merge-base','--is-ancestor',predecessor,head],root);
@@ -375,6 +453,19 @@ async function main(){
     passed('candidate-inventory',{tracked,representation:'raw Git blob bytes'});
     receipt.node=process.version;receipt.bun=run('bun-version','bun.exe',['--version']).trim();check(receipt.bun==='1.4.5','Approved Bun 1.4.5 required');
     passed('toolchain',{node:receipt.node,bun:receipt.bun});
+    if(recoveryOnly){
+      run('frozen-install','bun.exe',['install','--frozen-lockfile','--ignore-scripts'],snapshot,1200000);passed('frozen-install');
+      const tap=run('recovery-regression',process.execPath,['--test','--test-reporter=tap','tests/va-ath-027-qualification-runner.test.mjs','tests/va-ath-027-recovery-fit.test.mjs']);
+      passed('recovery-regression',{...parseTapSummary(tap)});
+      const vite=join(snapshot,'node_modules','vite','bin','vite.js');
+      stage('recovery-dev-server');viteServer=await server(vite,snapshot,logs,'dev',true);
+      stage('browser-recovery');browser=await openBrowser(edge,runRoot,logs,'recovery');receipt.edge=browser.version;record();
+      check(receipt.edge===receipt.recoveryPredecessor.edge,'Recovery browser differs from qualified predecessor');
+      receipt.recovery=await recoveryDesktop(browser.cdp,viteServer.base);record();
+      await closeBrowser(browser);browser=null;await stop(viteServer.child);viteServer=null;
+      receipt.status='pass';receipt.scope='Targeted synthetic original-FIT recovery and unresolved-date browser qualification only; unaffected gates retained at pinned predecessor; private migration and release excluded';
+      return;
+    }
     const audit=run('bun-audit','bun.exe',['audit','--json']);check(auditIsEmpty(audit),'Nonempty or unrecognised audit report; separate disposition required');passed('bun-audit',{advisories:0});
     run('frozen-install','bun.exe',['install','--frozen-lockfile','--ignore-scripts'],snapshot,1200000);passed('frozen-install');
     run('dependency-tree','bun.exe',['pm','ls','--all']);run('untrusted-scripts','bun.exe',['pm','untrusted']);passed('dependency-diagnostics');
