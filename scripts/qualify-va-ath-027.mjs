@@ -270,6 +270,40 @@ async function fixture(cdp,base,file,timeout){
   },timeout,file);
   return result;
 }
+/** Verify a partial source commit, not a successful catalogue refresh. */
+export function verifyInterruptedCatalogue(report) {
+  check(report && Number.isSafeInteger(report.epoch) && report.epoch > 0 &&
+    Array.isArray(report.before) && report.before.length === 2 &&
+    Array.isArray(report.catalogue) && report.catalogue.length === 2 &&
+    report.before.every(row => typeof row.identity === 'string' && row.version !== 2 &&
+      report.catalogue.filter(next => next.id === row.id && next.identity === row.identity && next.version !== 2).length === 1) &&
+    report.before.some(row => row.id === 'equivalent') && report.before.some(row => row.id === 'conflicting') &&
+    Array.isArray(report.sources) && report.sources.length === 2 &&
+    report.sources.every(row => row.version === 2 && row.previousVersion === 1 &&
+      typeof row.targetKey === 'string' && row.targetKey.length > 0) &&
+    report.sources.some(row => row.id === 'equivalent' && row.method === 'equivalent_applied_inputs') &&
+    report.sources.some(row => row.id === 'conflicting' && row.method === 'recalculated'),
+    'Interrupted catalogue did not preserve the committed source receipts and stale catalogue');
+  return report.epoch;
+}
+async function desktopInterruptedCatalogue(cdp,base){
+  // Fail only writes to the synthetic catalogue; source IndexedDB transactions remain real.
+  const before=await cdp.evaluate(`(()=>{if(location.hostname!=='127.0.0.1'||localStorage.getItem('va-ath-027-synthetic-desktop')!=='ready')return false;const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(this===localStorage&&key==='veloanalytics_history')throw new DOMException('Synthetic catalogue quota failure','QuotaExceededError');return original.call(this,key,value);};return JSON.parse(localStorage.getItem('veloanalytics_history')||'[]').map(r=>({id:r.id,identity:r.profileInputIdentity,version:JSON.parse(r.profileInputIdentity)[0]}));})()`);
+  check(Array.isArray(before)&&before.length===2,'Synthetic catalogue failure injection refused');
+  const clickRefresh=async()=>until(()=>cdp.evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("Refresh All")&&!b.disabled);if(!b)return false;b.click();return true})()'),60000,'Activity Refresh All');
+  await clickRefresh();
+  await until(()=>cdp.evaluate(`[...document.querySelectorAll('[role="status"]')].some(e=>e.textContent.includes('2/2 processed · 0 qualified · 2 blocked')&&e.textContent.includes('catalogue persistence could not be verified'))`),180000,'Injected catalogue failure report');
+  const report=await cdp.evaluate(`(async()=>{const catalogue=JSON.parse(localStorage.getItem('veloanalytics_history')||'[]').map(r=>({id:r.id,identity:r.profileInputIdentity,version:JSON.parse(r.profileInputIdentity)[0]}));if(!(await indexedDB.databases()).some(d=>d.name==='VeloAnalyticsDB'))return null;return await new Promise(resolve=>{const open=indexedDB.open('VeloAnalyticsDB');open.onerror=()=>resolve(null);open.onsuccess=()=>{const db=open.result;const tx=db.transaction(['activities','historicalMetricState'],'readonly'),rows=tx.objectStore('activities').getAll(),state=tx.objectStore('historicalMetricState').get('historical-curves');tx.oncomplete=()=>{db.close();resolve({catalogue,epoch:state.result?.sourceEpoch,sources:rows.result.map(({id,data})=>({id,version:data.fullSummary.profileSnapshot?.schemaVersion,previousVersion:data.fullSummary.retiredReferenceCPReceipt?.previous.schemaVersion,targetKey:data.fullSummary.retiredReferenceCPReceipt?.targetKey,method:data.fullSummary.retiredReferenceCPReceipt?.method}))});};tx.onabort=()=>{db.close();resolve(null);};};});})()`);
+  const epoch=verifyInterruptedCatalogue(report&&{...report,before});
+  // A real cross-document reload removes the injected failure. Retry the stale
+  // catalogue against the existing committed source, not another replacement.
+  await navigate(cdp,base+'/?page=athlete');
+  await until(()=>cdp.evaluate(`Boolean(document.querySelector('table[aria-label="Effective parameters"]'))`),60000,'Athlete after failed refresh');
+  await navigate(cdp,base+'/?page=activity');
+  await clickRefresh();
+  return epoch;
+}
+
 async function desktop(cdp,base){
   const fixtureUrl=base+'/tests/browser/single-reference-cp-desktop.html';
   const appUrl=base+'/?page=athlete';
@@ -279,10 +313,11 @@ async function desktop(cdp,base){
   const tables=await until(()=>cdp.evaluate('(()=>{const a=document.querySelector(\'table[aria-label="Effective parameters"]\'),h=document.querySelector(\'table[aria-label="Parameter History"]\');return a&&h?{a:a.innerText,h:h.innerText}:null})()'),60000,'Athlete tables');
   check(/Reference critical power/i.test(tables.a)&&/Reference critical power/i.test(tables.h)&&!/Manual CP override/i.test(tables.a+' '+tables.h),'Retired override visible or reference missing');
   await navigate(cdp,base+'/?page=activity');
-  await until(()=>cdp.evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("Refresh All")&&!b.disabled);if(!b)return false;b.click();return true})()'),60000,'Activity Refresh All');
+  const interruptedEpoch=await desktopInterruptedCatalogue(cdp,base);
   // Read only the already seeded synthetic DB; never open an unverified origin.
   const settled=()=>cdp.evaluate(`(async()=>{const raw=JSON.parse(localStorage.getItem("veloanalytics_history")||"[]");if(raw.length!==2||raw.some(r=>!r.profileInputIdentity||JSON.parse(r.profileInputIdentity)[0]!==2))return null;const inventory=await indexedDB.databases();if(!inventory.some(d=>d.name==="VeloAnalyticsDB"))return null;return await new Promise(resolve=>{const open=indexedDB.open("VeloAnalyticsDB");open.onerror=()=>resolve(null);open.onsuccess=()=>{const db=open.result;const tx=db.transaction("historicalMetricState","readonly"),r=tx.objectStore("historicalMetricState").get("historical-curves");tx.oncomplete=()=>{db.close();const s=r.result;resolve(s?.status==="ready"&&s.published?.sourceEpoch===s.sourceEpoch&&s.coverage?.ready===2&&s.coverage?.total===2?{epoch:s.sourceEpoch,generation:s.published.id}:null);};tx.onabort=()=>{db.close();resolve(null);};};});})()`);
   const first=await until(settled,180000,'Desktop receipt and publication');
+  check(first.epoch===interruptedEpoch,'Catalogue retry replaced an already committed source receipt');
   await navigate(cdp,fixtureUrl);
   await until(()=>cdp.evaluate('(()=>{const button=document.getElementById("inspect");if(!button||button.disabled)return false;button.click();return true;})()'),30000,'Desktop inspection control');
   await until(async()=>{const state=await cdp.evaluate('document.getElementById("result").dataset.status');check(state!=='failed','Desktop source/curve inspection failed');return state==='passed';},30000,'Desktop inspection');
@@ -291,7 +326,7 @@ async function desktop(cdp,base){
   await sleep(2000);
   const second=await until(settled,60000,'Desktop reopen');
   check(first.epoch===second.epoch&&first.generation===second.generation,'Desktop reopen changed source epoch or generation');
-  return {status:'pass',checks:['Reference-only Athlete tables','Activity Refresh All','Original receipt and curve preservation','Reopen generation and epoch unchanged at bounded observation']};
+  return {status:'pass',checks:['Reference-only Athlete tables','Activity Refresh All','Injected catalogue write failure with blocked progress','Reload and retry without duplicate source replacement','Original receipt and curve preservation','Reopen generation and epoch unchanged at bounded observation']};
 }
 
 async function main(){
