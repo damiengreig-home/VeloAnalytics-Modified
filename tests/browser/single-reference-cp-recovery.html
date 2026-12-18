@@ -143,7 +143,7 @@ async function seed(){
   localStorage.setItem(baselineKey,JSON.stringify(await readState()));
 }
 try{
-  check(location.protocol==='http:'&&location.hostname==='127.0.0.1'&&import.meta.env.VITE_SINGLE_REFERENCE_CP_PROFILE==='true','Isolated qualification origin/build required');
+  check(location.protocol==='http:'&&location.hostname==='127.0.0.1'&&import.meta.env.DEV&&new URLSearchParams(location.search).get('synthetic')==='va-ath-027','Explicit isolated synthetic development fixture required');
   if(localStorage.getItem(own)!=='ready')await seed();
   check(localStorage.getItem(baselineKey)!==null,'Synthetic baseline missing');
   window.vaRecovery={inspectBlocked,inspectMigrated,correctMass,inspectRecovered};
