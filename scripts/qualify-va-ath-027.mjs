@@ -33,7 +33,8 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const blobIdentity = bytes => createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 
-// Prior evidence is a pinned, inspected synthetic receipt, not a new-head PASS.
+// Historical receipt audit helpers only. The activation entry point refuses
+// predecessor reuse and always executes every gate at the current head.
 export function continuationEvidence(bytes, digest=predecessorDigest) {
   check(Buffer.isBuffer(bytes)&&hash(bytes)===digest,'Prior receipt digest mismatch');
   const prior=JSON.parse(bytes.toString('utf8'));
@@ -85,19 +86,6 @@ export function summariseFixture(file, raw) {
       ['sourceReads','sourceReadRequests','calculations','curveCalculations','reuses','curveReuses','jobs','elapsedMs'].includes(name)));
   }
   return {summary};
-}
-
-function locatePriorReceipt(digest=predecessorDigest) {
-  const candidates=[];
-  for(const entry of readdirSync(tmpdir(),{withFileTypes:true})) {
-    if(!entry.isDirectory()||!entry.name.startsWith('va-ath-027-qualification-'))continue;
-    const file=join(tmpdir(),entry.name,'evidence','receipt.json');
-    if(!existsSync(file)||!statSync(file).isFile()||statSync(file).size>16*1024*1024)continue;
-    const bytes=readFileSync(file);
-    if(hash(bytes)===digest)candidates.push(bytes);
-  }
-  check(candidates.length===1,'Expected exactly one retained matching qualification receipt');
-  return candidates[0];
 }
 
 export function parseGitTree(raw) {
@@ -226,11 +214,11 @@ function launch(executable,args,cwd,env,logfile){
     return child;
   }finally{closeSync(fd);}
 }
-async function server(vite,root,logs,mode,qualification){
+async function server(vite,root,logs,mode){
   const port=await availablePort(), base='http://127.0.0.1:'+port;
   const log=join(logs,mode+'-server.log');
   const child=launch(process.execPath,[vite,...(mode==='preview'?['preview']:[]),'--host','127.0.0.1','--port',String(port),'--strictPort'],root,
-    safeEnvironment(qualification?{VITE_SINGLE_REFERENCE_CP_PROFILE:'true'}:{}),log);
+    safeEnvironment(),log);
   try{
     await until(async()=>{check(!child.launchError&&child.exitCode===null,'Vite '+mode+' stopped');try{return readFileSync(log,'utf8').includes(base)&& (await fetch(base+'/',{signal:AbortSignal.timeout(2000)})).ok;}catch{return false;}},60000,'Vite '+mode);
   }catch(error){await stop(child);throw error;}
@@ -287,6 +275,41 @@ async function navigate(cdp,url){
   const result=await cdp.call('Page.navigate',{url});check(!result.errorText,'Browser navigation failed');
   await until(async()=>{try{return await cdp.evaluate('location.href === '+JSON.stringify(url)+' && document.readyState !== "loading"');}catch{return false;}},30000,'Page navigation');
 }
+export async function productionStartup(cdp,base,legacy){
+  const appUrl=base+'/?page=athlete';
+  let seed;
+  if(legacy){
+    // Only the runner's newly allocated browser profile and exact loopback
+    // origin receive these deterministic synthetic legacy settings.
+    seed=await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
+      if(location.origin!==${JSON.stringify(base)}||localStorage.length!==0)return;
+      localStorage.setItem('veloanalytics_cp','180');
+      localStorage.setItem('veloanalytics_manual_cp','200');
+      localStorage.setItem('veloanalytics_cp_mode','manual');
+      localStorage.setItem('veloanalytics_manual_wprime','15000');
+    })()`});
+  }
+  await navigate(cdp,appUrl);
+  if(seed)await cdp.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:seed.identifier});
+  const read=()=>cdp.evaluate(`(()=>{const table=document.querySelector('table[aria-label="Effective parameters"]');
+    const raw=localStorage.getItem('veloanalytics_athlete_profile');if(!table||!raw)return null;
+    return {raw,reference:/Reference critical power/i.test(table.innerText),
+      override:/Manual CP override/i.test(table.innerText),marker:localStorage.getItem('va-ath-027-synthetic-desktop'),
+      legacyCP:localStorage.getItem('veloanalytics_cp'),legacyOverride:localStorage.getItem('veloanalytics_manual_cp')};})()`);
+  const first=await until(read,60000,'Ordinary production Athlete startup');
+  const profile=JSON.parse(first.raw);
+  check(first.reference&&!first.override&&first.marker===null&&profile.schemaVersion===4&&profile.retiredCriticalPower&&
+    !profile.records.some(r=>r.kind==='manualCP')&&!Object.hasOwn(profile.fallbacks,'manualCP'),'Ordinary startup did not activate reference-only schema 4');
+  if(legacy)check(first.legacyCP==='180'&&first.legacyOverride==='200'&&profile.fallbacks.cp?.value===180&&
+    profile.retiredCriticalPower.fallbacks.manualCP?.value===200&&profile.fallbacks.manualWPrime?.value===15000&&
+    profile.fallbacks.cpMode?.value==='manual','Ordinary startup failed legacy reference/archive preservation');
+  else check(first.legacyCP===null&&first.legacyOverride===null&&!Object.hasOwn(profile.retiredCriticalPower.fallbacks,'manualCP'),'Fresh startup invented a legacy override');
+  await navigate(cdp,appUrl);
+  const reopened=await until(read,60000,'Ordinary production Athlete reopen');
+  check(JSON.stringify(first)===JSON.stringify(reopened),'Ordinary startup changed on reopen');
+  return {status:'pass',seed:legacy?'legacy-scalars':'empty',schema:profile.schemaVersion,syntheticMarker:false,referenceOnly:true,
+    archivedOverride:profile.retiredCriticalPower.fallbacks.manualCP?.value??null,reopenUnchanged:true};
+}
 async function fixture(cdp,base,file,timeout){
   await navigate(cdp,base+'/tests/browser/'+file);
   const result=await until(async()=>{
@@ -330,7 +353,7 @@ async function desktopInterruptedCatalogue(cdp,base){
 }
 
 async function desktop(cdp,base){
-  const fixtureUrl=base+'/tests/browser/single-reference-cp-desktop.html';
+  const fixtureUrl=base+'/tests/browser/single-reference-cp-desktop.html?synthetic=va-ath-027';
   const appUrl=base+'/?page=athlete';
   await navigate(cdp,fixtureUrl);
   await until(async()=>{const state=await cdp.evaluate('({failed:document.getElementById("result")?.dataset.status==="failed",ready:Boolean(document.getElementById("app")&&!document.getElementById("app").hidden)})');check(!state?.failed,'Desktop seed failed');return state?.ready;},120000,'Desktop seed');
@@ -355,7 +378,7 @@ async function desktop(cdp,base){
 }
 
 async function recoveryDesktop(cdp,base,checkpoint){
-  const fixtureUrl=base+'/tests/browser/single-reference-cp-recovery.html',appUrl=base+'/?page=activity';
+  const fixtureUrl=base+'/tests/browser/single-reference-cp-recovery.html?synthetic=va-ath-027',appUrl=base+'/?page=activity';
   const openFixture=async()=>{
     await navigate(cdp,fixtureUrl);
     await until(async()=>{const value=await cdp.evaluate('(()=>{const e=document.getElementById("result");return e?{status:e.dataset.status,text:e.textContent}:null})()');
@@ -409,8 +432,7 @@ async function recoveryDesktop(cdp,base,checkpoint){
 
 async function main(){
   const head=process.argv[2], override=process.argv.find(arg=>arg.startsWith('--edge='))?.slice(7);
-  const continuation=process.argv.includes('--continue'),recoveryOnly=process.argv.includes('--recovery-only');
-  check(!(continuation&&recoveryOnly)&&process.argv.slice(3).every(arg=>arg==='--continue'||arg==='--recovery-only'||arg.startsWith('--edge=')),'Unknown or conflicting qualification argument');
+  check(process.argv.slice(3).every(arg=>arg.startsWith('--edge=')),'Activation requires fresh full exact-head qualification; prior-evidence modes retired');
   check(process.platform==='win32','This operator entry point requires Windows');
   check(process.version==='v24.23.0','Approved Node 24.23.0 required');
   check(/^[0-9a-f]{40}$/.test(head||''),'Pass the pinned candidate commit');
@@ -433,28 +455,6 @@ async function main(){
   }
   let viteServer,browser,rows,tracked;
   try{
-    let prior;
-    if(recoveryOnly){
-      stage('recovery-predecessor-evidence');
-      git(['merge-base','--is-ancestor',recoveryPredecessor,head],root);
-      const paths=git(['diff','--name-only','--no-renames','-z',recoveryPredecessor,head],root).split('\0').filter(Boolean);
-      validateRecoveryChanges(paths);
-      const bytes=locatePriorReceipt(recoveryDigest);
-      receipt.recoveryPredecessor={...recoveryEvidence(bytes),changedPaths:paths};
-      writeFileSync(join(logs,'recovery-predecessor.json'),bytes,{flag:'wx'});
-      passed('recovery-predecessor-evidence',{revision:recoveryPredecessor,unchangedRuntime:true});
-    }
-    if(continuation){
-      stage('continuation-evidence');
-      git(['merge-base','--is-ancestor',predecessor,head],root);
-      const paths=git(['diff','--name-only','--no-renames','-z',predecessor,head],root).split('\0').filter(Boolean);
-      validateContinuationChanges(paths);
-      const bytes=locatePriorReceipt();
-      prior=continuationEvidence(bytes);
-      writeFileSync(join(logs,'prior-receipt.json'),bytes,{flag:'wx'});
-      receipt.continuation={revision:prior.revision,sha256:predecessorDigest,startedAt:prior.startedAt,finishedAt:prior.finishedAt,changedPaths:paths};
-      passed('continuation-evidence',{reusedFixtures:prior.browser.length});
-    }
     stage('candidate-inventory');
     rows=parseGitTree(git(['ls-tree','-r','-z','HEAD'],root));
     for(const [path,sha] of Object.entries(protectedBlobs))check(rows.find(row=>row.path===path)?.sha===sha,'Protected blob differs: '+path);
@@ -463,20 +463,6 @@ async function main(){
     passed('candidate-inventory',{tracked,representation:'raw Git blob bytes'});
     receipt.node=process.version;receipt.bun=run('bun-version','bun.exe',['--version']).trim();check(receipt.bun==='1.4.5','Approved Bun 1.4.5 required');
     passed('toolchain',{node:receipt.node,bun:receipt.bun});
-    if(recoveryOnly){
-      run('frozen-install','bun.exe',['install','--frozen-lockfile','--ignore-scripts'],snapshot,1200000);passed('frozen-install');
-      const tap=run('recovery-regression',process.execPath,['--test','--test-reporter=tap','tests/va-ath-027-qualification-runner.test.mjs','tests/va-ath-027-recovery-fit.test.mjs']);
-      passed('recovery-regression',{...parseTapSummary(tap)});
-      const vite=join(snapshot,'node_modules','vite','bin','vite.js');
-      stage('recovery-dev-server');viteServer=await server(vite,snapshot,logs,'dev',true);
-      stage('browser-recovery');browser=await openBrowser(edge,runRoot,logs,'recovery');receipt.edge=browser.version;record();
-      check(receipt.edge===receipt.recoveryPredecessor.edge,'Recovery browser differs from qualified predecessor');
-      receipt.recoveryProgress=[];record();
-      receipt.recovery=await recoveryDesktop(browser.cdp,viteServer.base,(name,details)=>{receipt.recoveryProgress.push({name,details});record();});record();
-      await closeBrowser(browser);browser=null;await stop(viteServer.child);viteServer=null;
-      receipt.status='pass';receipt.scope='Targeted synthetic original-FIT recovery and unresolved-date browser qualification only; unaffected gates retained at pinned predecessor; private migration and release excluded';
-      return;
-    }
     const audit=run('bun-audit','bun.exe',['audit','--json']);check(auditIsEmpty(audit),'Nonempty or unrecognised audit report; separate disposition required');passed('bun-audit',{advisories:0});
     run('frozen-install','bun.exe',['install','--frozen-lockfile','--ignore-scripts'],snapshot,1200000);passed('frozen-install');
     run('dependency-tree','bun.exe',['pm','ls','--all']);run('untrusted-scripts','bun.exe',['pm','untrusted']);passed('dependency-diagnostics');
@@ -488,45 +474,47 @@ async function main(){
     run('typescript',process.execPath,[tsc,'--noEmit']);passed('typescript');
     run('production-build',process.execPath,[vite,'build']);passed('production-build');
     stage('production-http');
-    viteServer=await server(vite,snapshot,logs,'preview',false);
+    viteServer=await server(vite,snapshot,logs,'preview');
     const response=await fetch(viteServer.base+'/',{signal:AbortSignal.timeout(10000)});check(response.ok,'Production HTML unavailable');
     const html=await response.text(),asset=/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
     check(asset&&/^(?:\.\/|\/)?assets\/[A-Za-z0-9_.-]+\.js$/.test(asset),'Unexpected production entry asset');
     const fetched=await fetch(new URL(asset,viteServer.base+'/'),{signal:AbortSignal.timeout(15000)});check(fetched.ok,'Production entry asset unavailable');
     const bytes=Buffer.from(await fetched.arrayBuffer());check(hash(bytes)===hash(readFileSync(join(snapshot,'dist',asset.replace(/^(\.\/|\/)/,'')))),'Production entry asset differs from build');
-    passed('production-http',{entrySha256:hash(bytes)});await stop(viteServer.child);viteServer=null;
-    stage('qualification-dev-server');viteServer=await server(vite,snapshot,logs,'dev',true);
-    browser=await openBrowser(edge,runRoot,logs,'fixtures');receipt.edge=browser.version;record();
-    if(prior){
-      check(receipt.edge===prior.edge,'Continuation browser version differs from prior qualification');
-      receipt.browser.push(...prior.browser);record();
+    passed('production-http',{entrySha256:hash(bytes)});
+    receipt.productionStartup=[];
+    for(const legacy of [false,true]){
+      const label=legacy?'production-legacy':'production-empty';
+      stage(label);browser=await openBrowser(edge,runRoot,logs,label);
+      if(receipt.edge)check(browser.version===receipt.edge,'Browser version changed');
+      receipt.edge=browser.version;record();
+      receipt.productionStartup.push(await productionStartup(browser.cdp,viteServer.base,legacy));record();
+      await closeBrowser(browser);browser=null;
     }
-    let fixtureFailed=false;
-    for(let i=prior?.browser.length??0;i<fixtures.length;i++){
+    await stop(viteServer.child);viteServer=null;
+    stage('qualification-dev-server');viteServer=await server(vite,snapshot,logs,'dev');
+    browser=await openBrowser(edge,runRoot,logs,'fixtures');check(browser.version===receipt.edge,'Browser version changed');record();
+    for(let i=0;i<fixtures.length;i++){
       const file=fixtures[i];
       stage('browser '+file);
-      if(continuation&&i>prior.browser.length){
-        browser=await openBrowser(edge,runRoot,logs,'fixture-'+i);
-        check(browser.version===prior.edge,'Continuation browser version changed');
-      }
       const result=await fixture(browser.cdp,viteServer.base,file,file.includes('scale')?1800000:180000);
       const evidenceFile='fixture-'+i+'.txt';
       writeFileSync(join(logs,evidenceFile),result.text,{flag:'wx'});
       const entry={fixture:file,status:result.status,provenance:'executed',revision:head,evidenceFile,sha256:hash(Buffer.from(result.text,'utf8'))};
       receipt.browser.push(entry);record();
       Object.assign(entry,summariseFixture(file,result.text));record();
-      if(result.status==='fail'){
-        fixtureFailed=true;
-        check(continuation,file+' failed; full fixture result retained');
-      }
-      if(continuation){await closeBrowser(browser);browser=null;}
+      check(result.status==='pass',file+' failed; full fixture result retained');
     }
     await closeBrowser(browser);browser=null;
     stage('browser-desktop');browser=await openBrowser(edge,runRoot,logs,'desktop');
+    check(browser.version===receipt.edge,'Browser version changed');
     receipt.desktop=await desktop(browser.cdp,viteServer.base);record();
+    await closeBrowser(browser);browser=null;
+    stage('browser-recovery');browser=await openBrowser(edge,runRoot,logs,'recovery');
+    check(browser.version===receipt.edge,'Browser version changed');
+    receipt.recoveryProgress=[];record();
+    receipt.recovery=await recoveryDesktop(browser.cdp,viteServer.base,(name,details)=>{receipt.recoveryProgress.push({name,details});record();});record();
     await closeBrowser(browser);browser=null;await stop(viteServer.child);viteServer=null;
-    check(!fixtureFailed,'One or more outstanding scale fixtures failed; inspect retained results');
-    receipt.status='pass';receipt.scope='Automated synthetic web qualification only; visual acceptance, private migration, independent review and release excluded';
+    receipt.status='pass';receipt.scope='Fresh ordinary-build startup and full synthetic regression, browser and recovery qualification; private migration, native build and release excluded';
   }catch(error){receipt.status='fail';receipt.reason=String(error.message||error);process.exitCode=1;}
   finally{
     for(const [name,close] of [['browser',()=>closeBrowser(browser)],['server',()=>stop(viteServer?.child)]]){
