@@ -20,9 +20,60 @@ const protectedBlobs = {
   'native-macos/src-tauri-templates/Cargo.lock': '92d5f14c142686885f7a7ebe772dc0b27f7214ee',
   '.github/workflows/release.yml': 'c357b807e7f9196586e4ed5c018b9511d6156eb7',
 };
+const predecessor = '3ca482ecfa91409e4004eff63fcce12d07f677d3';
+const predecessorDigest = 'fc986a86d4dea65ab18a1b82c97b480ffb57e75a45ba1c0d9bd5110cb3bb12f4';
+const continuationPaths = new Set(['scripts/qualify-va-ath-027.mjs','tests/va-ath-027-qualification-runner.test.mjs','HANDOFF.md','docs/WORK-PACKAGES.md','CHANGES.md']);
+const fixtures = ['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500','1500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const blobIdentity = bytes => createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
 const check = (condition, message) => { if (!condition) throw new Error(message); };
+
+// Prior evidence is a pinned, inspected synthetic receipt, not a new-head PASS.
+export function continuationEvidence(bytes, digest=predecessorDigest) {
+  check(Buffer.isBuffer(bytes)&&hash(bytes)===digest,'Prior receipt digest mismatch');
+  const prior=JSON.parse(bytes.toString('utf8'));
+  check(prior.workPackage==='VA-ATH-027'&&prior.revision===predecessor&&prior.status==='fail'&&
+    prior.stage==='browser historical-scale.html?size=1500'&&prior.desktop===null&&
+    prior.node==='v24.23.0'&&prior.bun==='1.4.5'&&prior.edge==='Edg/159.0.4402.55'&&
+    !prior.preservationFailure&&!prior.cleanupFailures?.length,'Prior receipt is not eligible');
+  const required=['candidate-inventory','toolchain','bun-audit','frozen-install','dependency-diagnostics','node-regression','typescript','production-build','production-http','preservation'];
+  check(prior.stages?.length===required.length&&required.every((name,i)=>prior.stages[i]?.name===name&&prior.stages[i]?.status==='pass'),'Prior qualification stages incomplete');
+  check(prior.stages[9].checkout==='pass'&&prior.stages[9].trackedSnapshot===288,'Prior preservation missing');
+  check(prior.browser?.length===10&&prior.browser.every((row,i)=>row.fixture===fixtures[i]&&row.status==='pass'&&typeof row.output==='string'),'Prior fixture sequence incomplete');
+  return {revision:prior.revision,startedAt:prior.startedAt,finishedAt:prior.finishedAt,edge:prior.edge,
+    browser:prior.browser.map(row=>({fixture:row.fixture,status:'pass',provenance:'prior-revision',revision:prior.revision,...summariseFixture(row.fixture,row.output)}))};
+}
+
+export function validateContinuationChanges(paths) {
+  check(paths.length>0&&paths.every(path=>continuationPaths.has(path)),'Continuation refused: application, fixture or dependency changes');
+}
+
+export function summariseFixture(file, raw) {
+  if(!file.includes('scale.html?'))return {summary:raw.slice(0,2000)};
+  const data=JSON.parse(raw);
+  const summary={};
+  for(const key of ['size','status','stage','reason','cleanup','points','observations','equivalent','recalculated','calculatorCalls','guardRejections','checks','lookup','period','latencyTargets','queries','eventLoopLag','transitionMs']) {
+    if(Object.hasOwn(data,key))summary[key]=data[key];
+  }
+  for(const key of ['backfill','legacy','requalified','reopened','reopen','append']) {
+    if(data[key])summary[key]=Object.fromEntries(Object.entries(data[key]).filter(([name])=>
+      ['sourceReads','sourceReadRequests','calculations','curveCalculations','reuses','curveReuses','jobs','elapsedMs'].includes(name)));
+  }
+  return {summary};
+}
+
+function locatePriorReceipt() {
+  const candidates=[];
+  for(const entry of readdirSync(tmpdir(),{withFileTypes:true})) {
+    if(!entry.isDirectory()||!entry.name.startsWith('va-ath-027-qualification-'))continue;
+    const file=join(tmpdir(),entry.name,'evidence','receipt.json');
+    if(!existsSync(file)||!statSync(file).isFile()||statSync(file).size>16*1024*1024)continue;
+    const bytes=readFileSync(file);
+    if(hash(bytes)===predecessorDigest)candidates.push(bytes);
+  }
+  check(candidates.length===1,'Expected exactly one retained matching qualification receipt');
+  return candidates[0];
+}
 
 export function parseGitTree(raw) {
   const rows = raw.split('\0').filter(Boolean).map(item => {
@@ -217,8 +268,7 @@ async function fixture(cdp,base,file,timeout){
     const value=await cdp.evaluate('(()=>{const e=document.getElementById("result");return e?{status:e.dataset.status,text:e.textContent}:null})()');
     return value&&['pass','fail'].includes(value.status)?value:null;
   },timeout,file);
-  check(result.status==='pass',file+' failed: '+result.text.slice(0,600));
-  return result.text;
+  return result;
 }
 async function desktop(cdp,base){
   const fixtureUrl=base+'/tests/browser/single-reference-cp-desktop.html';
@@ -246,6 +296,8 @@ async function desktop(cdp,base){
 
 async function main(){
   const head=process.argv[2], override=process.argv.find(arg=>arg.startsWith('--edge='))?.slice(7);
+  const continuation=process.argv.includes('--continue');
+  check(process.argv.slice(3).every(arg=>arg==='--continue'||arg.startsWith('--edge=')),'Unknown qualification argument');
   check(process.platform==='win32','This operator entry point requires Windows');
   check(process.version==='v24.23.0','Approved Node 24.23.0 required');
   check(/^[0-9a-f]{40}$/.test(head||''),'Pass the pinned candidate commit');
@@ -262,11 +314,24 @@ async function main(){
     stage(name);
     const result=spawnSync(exe,args,{cwd,encoding:'utf8',shell:false,windowsHide:true,timeout,maxBuffer:32*1024*1024,env:safeEnvironment()});
     writeFileSync(join(logs,name+'.stdout.txt'),result.stdout||'');writeFileSync(join(logs,name+'.stderr.txt'),result.stderr||'');
+    if(result.error||result.status!==0){receipt.subprocessFailure={stage:name,status:result.status,signal:result.signal,errorCode:result.error?.code??null};record();}
     check(!result.error&&result.status===0,name+' failed or timed out; inspect local evidence');
     return result.stdout;
   }
   let viteServer,browser,rows,tracked;
   try{
+    let prior;
+    if(continuation){
+      stage('continuation-evidence');
+      git(['merge-base','--is-ancestor',predecessor,head],root);
+      const paths=git(['diff','--name-only','--no-renames','-z',predecessor,head],root).split('\0').filter(Boolean);
+      validateContinuationChanges(paths);
+      const bytes=locatePriorReceipt();
+      prior=continuationEvidence(bytes);
+      writeFileSync(join(logs,'prior-receipt.json'),bytes,{flag:'wx'});
+      receipt.continuation={revision:prior.revision,sha256:predecessorDigest,startedAt:prior.startedAt,finishedAt:prior.finishedAt,changedPaths:paths};
+      passed('continuation-evidence',{reusedFixtures:prior.browser.length});
+    }
     stage('candidate-inventory');
     rows=parseGitTree(git(['ls-tree','-r','-z','HEAD'],root));
     for(const [path,sha] of Object.entries(protectedBlobs))check(rows.find(row=>row.path===path)?.sha===sha,'Protected blob differs: '+path);
@@ -295,15 +360,35 @@ async function main(){
     passed('production-http',{entrySha256:hash(bytes)});await stop(viteServer.child);viteServer=null;
     stage('qualification-dev-server');viteServer=await server(vite,snapshot,logs,'dev',true);
     browser=await openBrowser(edge,runRoot,logs,'fixtures');receipt.edge=browser.version;record();
-    for(const file of ['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500','1500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])]){
+    if(prior){
+      check(receipt.edge===prior.edge,'Continuation browser version differs from prior qualification');
+      receipt.browser.push(...prior.browser);record();
+    }
+    let fixtureFailed=false;
+    for(let i=prior?.browser.length??0;i<fixtures.length;i++){
+      const file=fixtures[i];
       stage('browser '+file);
-      const output=await fixture(browser.cdp,viteServer.base,file,file.includes('scale')?1800000:180000);
-      receipt.browser.push({fixture:file,status:'pass',output});record();
+      if(continuation&&i>prior.browser.length){
+        browser=await openBrowser(edge,runRoot,logs,'fixture-'+i);
+        check(browser.version===prior.edge,'Continuation browser version changed');
+      }
+      const result=await fixture(browser.cdp,viteServer.base,file,file.includes('scale')?1800000:180000);
+      const evidenceFile='fixture-'+i+'.txt';
+      writeFileSync(join(logs,evidenceFile),result.text,{flag:'wx'});
+      const entry={fixture:file,status:result.status,provenance:'executed',revision:head,evidenceFile,sha256:hash(Buffer.from(result.text,'utf8'))};
+      receipt.browser.push(entry);record();
+      Object.assign(entry,summariseFixture(file,result.text));record();
+      if(result.status==='fail'){
+        fixtureFailed=true;
+        check(continuation,file+' failed; full fixture result retained');
+      }
+      if(continuation){await closeBrowser(browser);browser=null;}
     }
     await closeBrowser(browser);browser=null;
     stage('browser-desktop');browser=await openBrowser(edge,runRoot,logs,'desktop');
     receipt.desktop=await desktop(browser.cdp,viteServer.base);record();
     await closeBrowser(browser);browser=null;await stop(viteServer.child);viteServer=null;
+    check(!fixtureFailed,'One or more outstanding scale fixtures failed; inspect retained results');
     receipt.status='pass';receipt.scope='Automated synthetic web qualification only; visual acceptance, private migration, independent review and release excluded';
   }catch(error){receipt.status='fail';receipt.reason=String(error.message||error);process.exitCode=1;}
   finally{
