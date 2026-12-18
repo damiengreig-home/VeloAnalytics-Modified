@@ -1,3 +1,18 @@
+import { putProfileRecord } from '../../src/lib/athleteProfile.ts';
+import { applyProfileEdit, prepareProfileEdit } from '../../src/lib/athleteProfileVersion.ts';
+
+// Visible parameters are continuous SCD timelines. Seed both intervals
+// before deriving any receipts, so a later correction affects only June 30.
+export function seedRecoveryMassTimeline(profile) {
+  const first=putProfileRecord(profile,{id:'synthetic-recovery-body-mass',kind:'bodyMassKg',from:'2026-06-30',to:'2026-07-01',value:70,revision:1,provenance:'configured'});
+  return putProfileRecord(first,{id:'synthetic-recovery-body-mass-successor',kind:'bodyMassKg',from:'2026-07-01',to:null,value:70,revision:1,provenance:'configured'});
+}
+export function correctRecoveryMass(profile) {
+  const record=profile.records.find(r=>r.id==='synthetic-recovery-body-mass');
+  if(!record||record.value!==70||record.from!=='2026-06-30'||record.to!=='2026-07-01')throw Error('Unexpected synthetic mass interval');
+  return applyProfileEdit(profile,prepareProfileEdit('correct',record.from,record),{...record,value:90,revision:record.revision+1});
+}
+
 // Minimal deterministic FIT activity writer for qualification only.
 // No device serial, location, personal recording or external asset.
 export function fitCrc(bytes) {
