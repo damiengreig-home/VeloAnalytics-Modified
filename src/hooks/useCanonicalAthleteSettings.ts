@@ -12,16 +12,11 @@ export class AthleteProfileStartupError extends Error {
 }
 
 export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, weightUnit: 'kg' | 'lbs') {
-  // Synthetic, isolated browser qualification only. Ordinary builds remain schema 3.
-  const profilePolicy: AthleteProfilePolicy = import.meta.env.VITE_SINGLE_REFERENCE_CP_PROFILE === 'true'
-    ? 'single_reference_cp' : 'legacy_global_zones';
+  // Ordinary startup and restore share the single-reference policy. Legacy
+  // documents are migrated by the validated storage boundary, never by UI logic.
+  const profilePolicy: AthleteProfilePolicy = 'single_reference_cp';
   const [athleteProfile, setAthleteProfile] = useState(() => {
     try {
-      if (profilePolicy === 'single_reference_cp' &&
-          (location.protocol !== 'http:' || location.hostname !== '127.0.0.1' ||
-           localStorage.getItem('va-ath-027-synthetic-desktop') !== 'ready')) {
-        throw new Error('Schema-4 qualification requires the isolated synthetic fixture origin');
-      }
       return loadOrMigrateAthleteProfile(localStorage, defaults, profilePolicy);
     }
     catch { throw new AthleteProfileStartupError(); }
