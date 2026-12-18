@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <title>VA-ATH-027 isolated desktop qualification</title>
 <h1>Single Reference Critical Power: synthetic desktop qualification</h1>
-<p>Use a fresh isolated browser profile on HTTP 127.0.0.1 with the qualification-only VITE_SINGLE_REFERENCE_CP_PROFILE=true build. Never use the private application origin.</p>
+<p>Use a fresh isolated browser profile on HTTP 127.0.0.1 with the ordinary unflagged development build. Never use the private application origin.</p>
 <p>Seed two synthetic activities and their qualified historical curves. Open the application, inspect Athlete configuration and Parameter History, then use Activity Refresh All. Inspect again after the catalogue and historical generation are ready. Reload the application and inspect again.</p>
 <pre id="result" data-status="running">Preparing</pre>
 <a id="app" href="/" target="_blank" rel="noopener" hidden>Open qualification application</a>
@@ -71,7 +71,7 @@ async function inspectState(){
 inspect.onclick=()=>void inspectState().catch(error=>{result.dataset.status='failed';result.textContent=String(error);});
 try{
   check(location.protocol==='http:'&&location.hostname==='127.0.0.1','HTTP loopback origin required');
-  check(import.meta.env.VITE_SINGLE_REFERENCE_CP_PROFILE==='true','Qualification build required');
+  check(import.meta.env.DEV&&new URLSearchParams(location.search).get('synthetic')==='va-ath-027','Explicit synthetic development fixture required');
   if(localStorage.getItem(marker)!=='ready'){
     check(localStorage.length===0,'Refusing a nonempty localStorage origin');
     check(typeof indexedDB.databases==='function'&&(await indexedDB.databases()).length===0,'Refusing an existing or unverified database origin');
