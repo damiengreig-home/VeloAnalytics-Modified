@@ -22,6 +22,15 @@ function positive(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** Stored evidence must explicitly record both estimates, including null
+ * for an unavailable estimate. Do not normalise malformed stored evidence. */
+export function validStoredPowerEstimates(value: unknown): value is PowerModelEvidence['estimated'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const estimate = value as Record<string, unknown>;
+  return ['cp', 'wPrime'].every(key => Object.prototype.hasOwnProperty.call(estimate, key) &&
+    (estimate[key] === null || positive(estimate[key]) !== null));
+}
+
 /** Preserve the established per-path defaults without calling them estimates. */
 export function resolvePowerModel(
   mode: 'manual' | 'estimated', manualCP: number | null, manualWPrime: number | null,

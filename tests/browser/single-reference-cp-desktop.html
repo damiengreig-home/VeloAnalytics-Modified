@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-ATH-027 isolated desktop qualification</title>
+<h1>Single Reference Critical Power: synthetic desktop qualification</h1>
+<p>Use a fresh isolated browser profile on HTTP 127.0.0.1 with the ordinary unflagged development build. Never use the private application origin.</p>
+<p>Seed two synthetic activities and their qualified historical curves. Open the application, inspect Athlete configuration and Parameter History, then use Activity Refresh All. Inspect again after the catalogue and historical generation are ready. Reload the application and inspect again.</p>
+<pre id="result" data-status="running">Preparing</pre>
+<a id="app" href="/" target="_blank" rel="noopener" hidden>Open qualification application</a>
+<button id="inspect" disabled>Inspect transition</button>
+<pre id="diagnostics"></pre>
+<script type="module">
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { withGlobalZoneConfiguration } from '../../src/lib/globalZoneConfiguration.ts';
+import { putProfileRecord, validateAthleteProfile } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey, profileReceiptIntegrity } from '../../src/lib/athleteCalculationProfile.ts';
+import { processActivityData } from '../../src/services/activityProcessor.ts';
+import { calculatePowerCurve, calculateWPrimeBalance } from '../../src/services/metrics.ts';
+import { openHistoricalDatabase, HISTORICAL_DB_NAME, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+import { coordinateHistoricalHistory } from '../../src/services/historicalCoordinator.ts';
+
+const marker='va-ath-027-synthetic-desktop', baselineKey=marker+'-baseline';
+const result=document.getElementById('result'), diagnostics=document.getElementById('diagnostics'), inspect=document.getElementById('inspect');
+const check=(ok,message)=>{if(!ok)throw new Error(message);};
+const request=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+async function snapshot(){
+  const db=await openHistoricalDatabase();
+  try {
+    const tx=db.transaction([stores.activities,stores.activityCurves,stores.state],'readonly');
+    const [rows,curves,state]=await Promise.all([
+      request(tx.objectStore(stores.activities).getAll()),request(tx.objectStore(stores.activityCurves).getAll()),
+      request(tx.objectStore(stores.state).get(HISTORICAL_STATE_ID))]);
+    return {rows,curves,state};
+  } finally {db.close();}
+}
+async function inspectState(){
+  check(localStorage.getItem(marker)==='ready','Not a seeded synthetic origin');
+  const baseline=JSON.parse(localStorage.getItem(baselineKey));
+  const profile=validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY)));
+  const catalogue=JSON.parse(localStorage.getItem('veloanalytics_history'));
+  const {rows,curves,state}=await snapshot();
+  const report={schema:profile.schemaVersion,epoch:state.sourceEpoch,generation:state.published?.id,status:state.status,
+    sources:rows.map(({id,data})=>({id,receipt:data.fullSummary.profileSnapshot?.schemaVersion,
+      cp:data.fullSummary.powerModel?.applied.cp,transition:data.fullSummary.retiredReferenceCPReceipt?.method}))};
+  diagnostics.textContent=JSON.stringify(report,null,2);
+  if(profile.schemaVersion!==4 || state.status!=='ready' || rows.some(row=>row.data.fullSummary.profileSnapshot?.schemaVersion!==2)){
+    result.textContent='Awaiting schema-4 startup, Refresh All and historical publication';result.dataset.status='running';return;
+  }
+  check(rows.length===2&&curves.length===2&&catalogue.length===2,'Source, catalogue or curve membership changed');
+  check(profile.retiredCriticalPower.records.some(record=>record.kind==='manualCP'&&record.value===200),'Conflicting override archive lost');
+  check(!profile.records.some(record=>record.kind==='manualCP')&&!Object.hasOwn(profile.fallbacks,'manualCP'),'Active manual override retained');
+  for(const row of rows){
+    const before=baseline.rows.find(item=>item.id===row.id), curve=curves.find(item=>item.id===row.id);
+    const {fullSummary:s,fullData:p}=row.data, transition=s.retiredReferenceCPReceipt;
+    check(before&&curve,'Original source binding missing');
+    check(profileReceiptIntegrity(s.profileSnapshot)&&profileReceiptIntegrity(transition?.previous),'Invalid calculation receipt');
+    check(transition.previous.key===before.receipt&&transition.targetKey===s.profileSnapshot.key,'Original or target receipt changed');
+    check(transition.method===(row.id==='equivalent'?'equivalent_applied_inputs':'recalculated'),'Unexpected transition method');
+    check(s.powerModel.applied.cp===180&&s.powerModel.applied.wPrime===15000,'Incorrect applied reference or capacity');
+    check(catalogue.find(item=>item.id===row.id).profileInputIdentity===profileSemanticKey(s.profileSnapshot),'Catalogue identity not requalified');
+    check(curve.analyticalIdentity===before.curve.analyticalIdentity&&curve.calculatedAt===before.curve.calculatedAt&&curve.sourceRevision!==before.curve.sourceRevision,'Compact curve not safely rebound');
+    check(p.length===before.power.length&&p.every((point,i)=>point.power===before.power[i]),'Source power altered');
+    if(row.id==='equivalent')check(p.every((point,i)=>point.wPrimeBalance===before.balance[i]),'Equivalent W-prime values changed');
+    else check(p.some((point,i)=>point.wPrimeBalance!==before.balance[i]),'Conflicting W-prime values were not recalculated');
+  }
+  check(state.sourceEpoch>baseline.epoch&&state.published.id!==baseline.generation&&state.published.sourceEpoch===state.sourceEpoch,'Generation not requalified');
+  result.dataset.status='passed';result.textContent='PASS: synthetic source preservation, original receipts, equivalent/recalculated paths, numerical curve reuse and qualified generation. Verify editor/history and restore separately.';
+}
+inspect.onclick=()=>void inspectState().catch(error=>{result.dataset.status='failed';result.textContent=String(error);});
+try{
+  check(location.protocol==='http:'&&location.hostname==='127.0.0.1','HTTP loopback origin required');
+  check(import.meta.env.DEV&&new URLSearchParams(location.search).get('synthetic')==='va-ath-027','Explicit synthetic development fixture required');
+  if(localStorage.getItem(marker)!=='ready'){
+    check(localStorage.length===0,'Refusing a nonempty localStorage origin');
+    check(typeof indexedDB.databases==='function'&&(await indexedDB.databases()).length===0,'Refusing an existing or unverified database origin');
+    let profile=withGlobalZoneConfiguration(migrateLegacyAthleteProfile({cp:180,manualCP:180,cpMode:'manual',manualWPrime:15000},PROFILE_DEFAULTS),PROFILE_DEFAULTS,'2026-01-01');
+    profile=putProfileRecord(profile,{id:'synthetic-override',kind:'manualCP',from:'2026-07-01',to:null,value:200,revision:1,provenance:'configured'});
+    const catalogue=[], changes=[];
+    for(const [id,date] of [['equivalent','2026-06-30'],['conflicting','2026-07-01']]){
+      const evidence={basis:'fit_session',localDate:date}, receipt=snapshotForActivity(profile,evidence,PROFILE_DEFAULTS);
+      const points=Array.from({length:181},(_,i)=>({timestamp:new Date(Date.parse(date+'T06:00:00Z')+i*1000),
+        power:i%60<30?240:160,heartRate:145,speed:36,cadence:90,distance:i*10,altitude:100}));
+      const {summary}=await processActivityData(points,id+'.fit',{...calculationSettings(receipt,PROFILE_DEFAULTS),
+        profileStartEvidence:evidence,profileSnapshot:receipt,bikeWeight:8,enableVirtualPower:false,ridingPosition:'hoods',surfaceType:'road',
+        sportCategory:'cycling',source:'fit',workerCalculatePowerCurve:async p=>calculatePowerCurve(p),
+        workerEstimateCPWPrime:async()=>({cp:210,wPrime:14000}),workerCalculateWPrimeBalance:async(p,cp,w)=>calculateWPrimeBalance(p,cp,w)});
+      const {profileSnapshot,powerProcessing,powerModel,...rest}=summary;
+      catalogue.push({...rest,id,date,startTime:summary.startTime.toISOString(),profileInputIdentity:profileSemanticKey(receipt),bikeId:'default-bike',cp:180});
+      changes.push({kind:'put',row:{id,data:{fullSummary:summary,fullData:points}}});
+    }
+    const db=await openHistoricalDatabase();
+    try{await commitHistoricalSourceChanges(db,changes);}finally{db.close();}
+    let progress;
+    const entries=catalogue.map(row=>({id:row.id,date:row.date,profileIdentity:row.profileInputIdentity,exclusion:null}));
+    await coordinateHistoricalHistory(entries,()=>true,new AbortController().signal,value=>{progress=value;});
+    check(progress?.status==='ready','Legacy historical qualification failed');
+    const {rows,curves,state}=await snapshot();
+    check(rows.length===2&&curves.length===2&&state.status==='ready','Synthetic baseline incomplete');
+    localStorage.setItem(ATHLETE_PROFILE_STORAGE_KEY,JSON.stringify(profile));
+    localStorage.setItem('veloanalytics_history',JSON.stringify(catalogue));
+    localStorage.setItem(baselineKey,JSON.stringify({epoch:state.sourceEpoch,generation:state.published.id,rows:rows.map(({id,data})=>({
+      id,receipt:data.fullSummary.profileSnapshot.key,power:data.fullData.map(p=>p.power),balance:data.fullData.map(p=>p.wPrimeBalance),
+      curve:curves.find(curve=>curve.id===id)}))}));
+    localStorage.setItem(marker,'ready');
+  }
+  document.getElementById('app').hidden=false;inspect.disabled=false;
+  result.textContent='Synthetic schema-3 baseline ready. Open application and use Refresh All.';
+}catch(error){result.dataset.status='failed';result.textContent=String(error);}
+</script>

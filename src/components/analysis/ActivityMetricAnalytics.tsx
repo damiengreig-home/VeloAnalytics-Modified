@@ -1,3 +1,4 @@
+import { referenceCPProvenance } from '../../lib/referenceCriticalPowerPolicy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Zap, Image, Table, Mountain } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -26,11 +27,12 @@ const number = (value: number | null | undefined, decimals = 0) => typeof value 
 type MetricCurveProps = {
   summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalView; today: string;
   period?: PerformancePeriod; currentReference?: { cp: number; maxHR: number; date: string };
+  currentReferenceCPStatus?: string;
   powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
   selectedHistoryIds?: string[]; onClearComparisons?: () => void; panelAction?: React.ReactNode; chartHeight?: number;
 };
 
-export function MetricCurve({ summary, curves, historical, today, period = null, currentReference, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
+export function MetricCurve({ summary, curves, historical, today, period = null, currentReference, currentReferenceCPStatus, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
   const [metric, setMetric] = useState<CurveMetric>('power');
   const [showZones, setShowZones] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -42,6 +44,9 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
   const date = summary ? summary.profileSnapshot?.date.date : currentReference?.date;
   const definitions = metric === 'power' ? powerZoneDefinitions : hrZoneDefinitions;
   const referenceLabel = (summary ? 'Activity ' : 'Current ') + (metric === 'power' ? 'Reference CP' : 'Maximum HR');
+  const cpStatus = metric === 'power' ? (summary
+    ? summary.profileSnapshot?.schemaVersion === 2 ? referenceCPProvenance(summary.profileSnapshot.inputs.cp.provenance) : undefined
+    : currentReferenceCPStatus) : undefined;
   const validThreshold = hasZones && typeof reference === 'number' && Number.isFinite(reference) && reference > 0 && !!date;
   const validReference = validThreshold && definitions.length > 0;
   const historicalSeries = useMemo(() => {
@@ -98,7 +103,7 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
         <span>{selectedHistoryIds.length} selected · {historical.pending ? 'calculating' : scopedCurves(historical.rows, period).filter(row => selectedHistoryIds.includes(row.id) && row.curves[metric].some(point => point.value !== null)).length + ' available for this metric and period'}</span>
         <button type="button" onClick={onClearComparisons} className="text-orange-500 font-bold">Clear Comparison</button>
       </div>}
-      {cpLine && <p className="text-xs text-app-muted">{referenceLabel}: {number(reference)} W · {date}{summary ? '' : ' · Current comparison benchmark'}</p>}
+      {cpLine && <p className="text-xs text-app-muted">{referenceLabel}: {number(reference)} W · {date}{cpStatus ? ' · ' + cpStatus : ''}{summary ? '' : ' · Current comparison benchmark'}</p>}
       {historical.persistent ? <div className="space-y-1 text-xs text-app-muted">
         <p role="status">{historical.persistent.status === 'ready' && historical.persistent.result
           ? 'Historical coverage: ' + historical.persistent.result.coverage.ready + '/' + historical.persistent.result.coverage.total + ' cycling activities qualified; ' + historical.excluded + ' missing, manual or unusable, ' + historical.stale + ' stale, ' + historical.unknownDates + ' unresolved dates. Individual metrics and durations may have lower coverage.'
@@ -114,7 +119,7 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
       </div> : historical.pending ? <p role="status" className="text-xs text-app-muted">Calculating historical curves: {historical.completed}/{historical.total} activities.</p> :
         <p role="status" className="text-xs text-app-muted">Historical coverage: {historical.rows.length}/{historical.total + historical.stale + historical.unknownDates} cycling activities have at least one qualified curve; {historical.excluded} missing or unusable, {historical.stale} stale, {historical.unknownDates} unresolved dates. {!summary && period ? ' Period: ' + scopedCurves(historical.rows, period).length + ' with at least one qualified curve.' : ''} Individual metrics and durations may have lower coverage.{summary && date ? ' 90 Day Best uses the 90 calendar days ending on the activity date (' + date + ').' : ''}</p>}
       {showZones && validReference && <div className="space-y-2 text-xs text-app-muted">
-        <p>{referenceLabel}: {number(reference)} {config.unit} · Reference date {date}. Intensity bands, not time in zone.</p>
+        <p>{referenceLabel}: {number(reference)} {config.unit} · Reference date {date}{cpStatus ? ' · ' + cpStatus : ''}. Intensity bands, not time in zone.</p>
         <div className="flex flex-wrap gap-2">{zones.map(zone => <span key={zone.name} style={{ borderLeft: '4px solid ' + zone.color }} className="pl-2">{zone.name}: {number(zone.min, 1)}–{Number.isFinite(zone.max) ? number(zone.max, 1) + ' ' + config.unit : 'unbounded'}</span>)}</div>
       </div>}
       {!available ? <p role="status" className="text-sm text-app-muted">No fully covered duration for {config.label}.</p> : <div className="min-w-0 w-full" style={{height:chartHeight}}>

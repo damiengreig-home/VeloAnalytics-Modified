@@ -29,3 +29,12 @@ test('missing dates, stale load and unavailable context are withheld', () => {
   assert.equal(available.performance.cyclingLoad, undefined);
   assert.equal(selectedCoachContext(available, ['activity','pmc']), '');
 });
+
+test('schema-4 Coach context exposes one reference only and attributes applied manual CP to that reference', () => {
+  const migrated = { ...reference, schemaVersion: 2, inputs: { ...reference.inputs, manualCP: { value: 999, provenance: 'configured' } } };
+  const available = buildCoachContext(migrated, { ...activity, profileSnapshot: migrated }, scope, new Set());
+  assert.equal(Object.hasOwn(available.athlete,'manualCriticalPower'),false);
+  assert.equal(available.athlete.criticalPower.value,270);
+  assert.equal(available.activity.appliedCriticalPower.provenance,'effective_reference_cp');
+  assert.doesNotMatch(selectedCoachContext(available,['athlete','activity']),/999|manualCriticalPower/);
+});

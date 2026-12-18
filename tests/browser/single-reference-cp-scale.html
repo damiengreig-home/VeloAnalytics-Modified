@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-ATH-027 synthetic receipt-transition qualification</title>
+<h1>Single Reference CP: guarded historical transition qualification</h1>
+<pre id="progress">Preparing</pre>
+<pre id="result" data-status="running"></pre>
+<script type="module">
+import { PROFILE_DEFAULTS as defaults } from '../../src/hooks/useSharedSettings.ts';
+import { migrateLegacyAthleteProfile, prepareAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { withGlobalZoneConfiguration } from '../../src/lib/globalZoneConfiguration.ts';
+import { putProfileRecord } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey, profileInputsMatch, profileReceiptIntegrity } from '../../src/lib/athleteCalculationProfile.ts';
+import { resolvePowerModel } from '../../src/lib/powerModelEvidence.ts';
+import { calculateWPrimeBalance, calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from '../../src/services/metrics.ts';
+import { refreshProfileMetrics } from '../../src/services/profileRecalculation.ts';
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges, SourceConflictError } from '../../src/services/historicalSourceTransactions.ts';
+import { claimHistoricalJob, finishHistoricalJob, readHistoricalJobSource, reconcileHistoricalCatalogue } from '../../src/services/historicalJobStore.ts';
+import { queryHistoricalGeneration } from '../../src/services/historicalGenerationStore.ts';
+import { coordinateHistoricalHistory } from '../../src/services/historicalCoordinator.ts';
+
+const output=document.getElementById('result'), progress=document.getElementById('progress');
+const size=Number(new URL(location.href).searchParams.get('size'));
+const name='va-ath-027-scale-'+crypto.randomUUID(), durations=[1800,3600,7200];
+const receipt={size,status:'running',stage:'preflight',checks:[],observations:0,equivalent:0,recalculated:0,calculatorCalls:0,guardRejections:0};
+const check=(value,message)=>{if(!value)throw new Error(message);};
+const mark=stage=>{receipt.stage=stage;progress.textContent=JSON.stringify({size,stage});};
+const passed=label=>receipt.checks.push(label);
+const round=value=>Math.round(value*100)/100;
+const dateAt=i=>new Date(Date.UTC(2020,0,1+i*2)).toISOString().slice(0,10);
+const expectedId=i=>'synthetic-'+String(i).padStart(5,'0');
+const get=(db,store,key)=>new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readonly'), result=tx.objectStore(store).get(key);
+  tx.oncomplete=()=>resolve(result.result);tx.onabort=()=>reject(tx.error);
+});
+const getAll=(db,store)=>new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readonly'), result=tx.objectStore(store).getAll();
+  tx.oncomplete=()=>resolve(result.result);tx.onabort=()=>reject(tx.error);
+});
+const revision=meta=>({sourceEpoch:meta.sourceEpoch,catalogueIdentity:meta.catalogueIdentity});
+const metadata=db=>get(db,stores.state,HISTORICAL_STATE_ID);
+const entries=rows=>rows.map(row=>({id:row.id,date:row.date,profileIdentity:row.profileInputIdentity,exclusion:null}));
+const catalogue=[], initialCurves=new Map();
+let db, created=false;
+async function coordinate(rows){
+  const counts={sourceReads:0,calculations:0,reuses:0,jobs:0};
+  let last;
+  const start=performance.now();
+  await coordinateHistoricalHistory(entries(rows),()=>true,new AbortController().signal,value=>{
+    last=value;if(value.completed%50===0||value.status==='ready')progress.textContent=JSON.stringify({size,stage:receipt.stage,completed:value.completed});
+  },false,{databaseName:name,observe:event=>{
+    if(event.kind==='job'){counts.jobs++;counts.sourceReads+=event.sourceReadRequests;counts.calculations+=event.curveCalculations;counts.reuses+=event.curveReuses;}
+  }});
+  check(last?.status==='ready'&&last.revision&&last.generationId,'Historical coordinator did not publish');
+  return {...counts,elapsedMs:round(performance.now()-start),revision:last.revision,generation:last.generationId};
+}
+async function rejected(change){
+  try{await commitHistoricalSourceChanges(db,[change]);}catch(error){check(error instanceof SourceConflictError,'Unexpected guarded write failure');receipt.guardRejections++;return;}
+  throw new Error('Obsolete source or profile write was accepted');
+}
+function seed(i,profile){
+  const id=expectedId(i), date=dateAt(i), seconds=durations[i%3];
+  const start=Date.parse(date+'T06:00:00Z'), evidence={basis:'fit_session',localDate:date};
+  const snapshot=snapshotForActivity(profile,evidence,defaults), cfg=calculationSettings(snapshot,defaults);
+  const model=resolvePowerModel(cfg.cpMode,cfg.manualCP,cfg.manualWPrime,{cp:210,wPrime:14000},'initial_processing');
+  const data=Array.from({length:seconds+1},(_,s)=>({
+    timestamp:new Date(start+s*1000+(i%5===0&&s>=120?7000:0)),
+    power:s<120?0:((s%120)<60?240+i%31:160),heartRate:135+i%30,speed:28+i%12,cadence:80+i%20,distance:s*9,altitude:100
+  }));
+  const balance=calculateWPrimeBalance(data,model.applied.cp,model.applied.wPrime);
+  data.forEach((point,j)=>{point.wPrimeBalance=balance[j];});
+  const xPower=calculateXPower(data), relativeIntensity=calculateRI(xPower,cfg.cp);
+  const summary={name:'Synthetic '+id,startTime:new Date(start),profileStartEvidence:evidence,profileSnapshot:snapshot,
+    source:'fit',sportCategory:'cycling',powerProcessing:{origin:'source'},powerModel:model,duration:seconds,distance:seconds*9,
+    xPower,relativeIntensity,bikeScore:calculateBikeScore(seconds,xPower,relativeIntensity,cfg.cp),stressSource:'bikeScore',
+    powerZones:calculateZones(data.map(p=>p.power),getZonesFromDefinitions(cfg.powerZoneDefinitions,cfg.cp)),
+    hrZones:calculateZones(data.map(p=>p.heartRate),getZonesFromDefinitions(cfg.hrZoneDefinitions,cfg.maxHR))};
+  catalogue.push({id,date,name:summary.name,source:'fit',sportCategory:'cycling',bikeId:'default-bike',profileStartEvidence:evidence,profileInputIdentity:profileSemanticKey(snapshot)});
+  receipt.observations+=data.length;
+  return {id,data:{fullSummary:summary,fullData:data,originalFileBytes:new Uint8Array([17,i%251,43]).buffer}};
+}
+try{
+  check(location.protocol==='http:'&&location.hostname==='127.0.0.1','Loopback origin required');
+  check([120,500,1500].includes(size),'Select 120, 500 or 1500');
+  check(typeof indexedDB.databases==='function','Database inventory API required');
+  check(!(await indexedDB.databases()).some(item=>item.name===name),'Synthetic database name collision');
+  const split=Math.floor(size/2);
+  let old=withGlobalZoneConfiguration(migrateLegacyAthleteProfile({cp:180,manualCP:180,cpMode:'manual',manualWPrime:15000},defaults),defaults,dateAt(0));
+  old=putProfileRecord(old,{id:'synthetic-override',kind:'manualCP',from:dateAt(split),to:null,value:200,revision:1,provenance:'configured'});
+  const target=prepareAthleteProfile(old,defaults,'single_reference_cp');
+  check(target.schemaVersion===4&&target.retiredCriticalPower.records.some(record=>record.id==='synthetic-override'),'Archived conflict lost');
+  db=await openHistoricalDatabase(name);created=true;
+  mark('seed');
+  for(let i=0;i<size;i+=4)await commitHistoricalSourceChanges(db,Array.from({length:Math.min(4,size-i)},(_,j)=>({kind:'put',row:seed(i+j,old)})));
+  mark('legacy-publication');
+  receipt.legacy=await coordinate(catalogue);
+  check(receipt.legacy.calculations===size&&receipt.legacy.sourceReads===size,'Legacy source/curve counters mismatch');
+  for(const curve of await getAll(db,stores.activityCurves))initialCurves.set(curve.id,curve);
+  check(initialCurves.size===size,'Legacy curve count mismatch');passed('qualified legacy baseline');
+  mark('receipt-transition');
+  const changedCatalogue=[];const migrationStart=performance.now();
+  for(let i=0;i<size;i++){
+    const row=catalogue[i],source=await get(db,stores.activities,row.id),before=source.data.fullSummary,points=source.data.fullData;
+    const current=snapshotForActivity(target,row.profileStartEvidence,defaults);
+    const refreshed=await refreshProfileMetrics(before,points,current,defaults,async(p,cp,w)=>{
+      receipt.calculatorCalls++;return calculateWPrimeBalance(p,cp,w);
+    },row);
+    check(refreshed.status==='refreshed','Eligible cache unexpectedly blocked');
+    const transition=refreshed.summary.retiredReferenceCPReceipt, expected=i<split?'equivalent_applied_inputs':'recalculated';
+    check(profileReceiptIntegrity(transition?.previous)&&transition.previous.key===before.profileSnapshot.key&&transition.targetKey===current.key&&transition.method===expected,'Incorrect transition receipt');
+    check(profileInputsMatch(refreshed.summary.profileSnapshot,current)&&refreshed.summary.powerModel.applied.cp===180&&refreshed.summary.powerModel.applied.wPrime===15000,'Applied CP or W-prime capacity mismatch');
+    check(refreshed.data.every((point,j)=>point.power===points[j].power&&Number(point.timestamp)===Number(points[j].timestamp)),'Raw observations changed');
+    check(expected==='equivalent_applied_inputs'?refreshed.data.every((point,j)=>point.wPrimeBalance===points[j].wPrimeBalance):refreshed.data.some((point,j)=>point.wPrimeBalance!==points[j].wPrimeBalance),'Incorrect balance retention/recalculation');
+    const change={kind:'refresh',id:row.id,expected:{fullSummary:before,fullData:points},replacement:{fullSummary:refreshed.summary,fullData:refreshed.data},isCurrent:()=>true};
+    if(i===0){
+      const epoch=(await metadata(db)).sourceEpoch;
+      await rejected({...change,isCurrent:()=>false});
+      check((await metadata(db)).sourceEpoch===epoch,'Obsolete profile guard advanced epoch');
+      // Reconcile a pending new receipt before replacing the source, then claim a job on the old source.
+      const pending=entries(catalogue);pending[0].profileIdentity=profileSemanticKey(current);
+      check(await reconcileHistoricalCatalogue(db,pending,revision(await metadata(db)),()=>true),'Pending catalogue reconciliation failed');
+      const ticket=await claimHistoricalJob(db,row.id,revision(await metadata(db)),'synthetic-obsolete-job');
+      check(ticket&&await readHistoricalJobSource(db,ticket),'Obsolete lease not established');
+      await commitHistoricalSourceChanges(db,[change]);
+      check(!(await finishHistoricalJob(db,ticket,{kind:'ready',record:initialCurves.get(row.id)})),'Obsolete lease published');
+      const committedEpoch=(await metadata(db)).sourceEpoch;
+      await rejected(change);
+      check((await metadata(db)).sourceEpoch===committedEpoch,'Stale source advanced epoch');
+      const oldQuery=await queryHistoricalGeneration(db,receipt.legacy.revision,{kind:'activity',date:row.date},()=>true);
+      check(oldQuery.status!=='ready','Stale generation exposed');
+      passed('source CAS, profile guard, obsolete lease and generation withholding');
+    }else await commitHistoricalSourceChanges(db,[change]);
+    const stored=await get(db,stores.activities,row.id);
+    const curve=await get(db,stores.activityCurves,row.id),oldCurve=initialCurves.get(row.id);
+    check(stored.data.fullSummary.profileSnapshot.key===current.key&&String(new Uint8Array(stored.data.originalFileBytes))===String(new Uint8Array(source.data.originalFileBytes)),'Receipt/source bytes not preserved');
+    check(curve&&curve.analyticalIdentity===oldCurve.analyticalIdentity&&curve.calculatedAt===oldCurve.calculatedAt&&curve.sourceRevision!==oldCurve.sourceRevision,'Numerical curve not safely rebound');
+    changedCatalogue.push({...row,profileInputIdentity:profileSemanticKey(current)});
+    if(i<split)receipt.equivalent++;else receipt.recalculated++;
+    if(i%50===0)progress.textContent=JSON.stringify({size,stage:receipt.stage,completed:i+1});
+  }
+  receipt.transitionMs=round(performance.now()-migrationStart);
+  check(receipt.equivalent===split&&receipt.recalculated===size-split&&receipt.calculatorCalls===size-split,'Unexpected refresh counters');
+  passed('all receipt transitions and original source custody');passed('equivalence skips W-prime calculator, conflicts recalculate');
+  mark('new-publication');
+  receipt.requalified=await coordinate(changedCatalogue);
+  check(receipt.requalified.sourceReads===size&&receipt.requalified.reuses===size&&receipt.requalified.calculations===0,'Requalification rematerialised numerical curves or missed source proof');
+  check(receipt.requalified.generation!==receipt.legacy.generation,'Old generation retained');
+  passed('all numerical curves reused with new generation');
+  mark('warm-queries');
+  const activityMs=[],periodMs=[];
+  for(let i=0;i<30;i++){
+    const date=dateAt(Math.floor(i*(size-1)/29));
+    let t=performance.now();const activity=await queryHistoricalGeneration(db,receipt.requalified.revision,{kind:'activity',date},()=>true);activityMs.push(performance.now()-t);
+    check(activity.status==='ready'&&activity.generation.id===receipt.requalified.generation,'Activity query not current');
+    t=performance.now();const period=await queryHistoricalGeneration(db,receipt.requalified.revision,{kind:'performance',period:{start:dateAt(0),end:date},selectedIds:[]},()=>true);periodMs.push(performance.now()-t);
+    check(period.status==='ready'&&period.generation.id===receipt.requalified.generation,'Performance query not current');
+  }
+  const stats=values=>({n:values.length,p95Ms:round([...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]),maxMs:round(Math.max(...values))});
+  receipt.queries={activity:stats(activityMs),performance:stats(periodMs)};
+  check(Math.max(...activityMs)<=100&&Math.max(...periodMs)<=250,'Warm query threshold exceeded');
+  passed('30 warm queries per scope within 100/250 ms');
+  mark('reopen');
+  db.close();db=await openHistoricalDatabase(name);
+  receipt.reopened=await coordinate(changedCatalogue);
+  check(receipt.reopened.jobs===0&&receipt.reopened.sourceReads===0&&receipt.reopened.generation===receipt.requalified.generation,'Reopen repeated historical work');
+  passed('reopen preserves qualified generation without source reads');
+  receipt.status='pass';
+}catch(error){receipt.status='fail';receipt.error=String(error);}
+finally{
+  db?.close();
+  // Delete only the unique fixture database which this invocation created.
+  if(created)await new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(name);request.onsuccess=resolve;request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('Fixture database cleanup blocked'));}).catch(error=>{receipt.status='fail';receipt.cleanupError=String(error);});
+  output.textContent=JSON.stringify(receipt);output.dataset.status=receipt.status;
+}
+</script>

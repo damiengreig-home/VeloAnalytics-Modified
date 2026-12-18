@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../lib/athleteProfileStorage';
-import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage';
+import type { AthleteProfilePolicy, LegacyProfileDefaults } from '../lib/athleteProfileStorage';
 import { applyProfileSettingsDraft } from '../lib/globalZoneConfiguration';
 import type { ZoneDefinition } from '../types';
 import type { AthleteProfile } from '../lib/athleteProfile';
@@ -12,8 +12,13 @@ export class AthleteProfileStartupError extends Error {
 }
 
 export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, weightUnit: 'kg' | 'lbs') {
+  // Ordinary startup and restore share the single-reference policy. Legacy
+  // documents are migrated by the validated storage boundary, never by UI logic.
+  const profilePolicy: AthleteProfilePolicy = 'single_reference_cp';
   const [athleteProfile, setAthleteProfile] = useState(() => {
-    try { return loadOrMigrateAthleteProfile(localStorage, defaults); }
+    try {
+      return loadOrMigrateAthleteProfile(localStorage, defaults, profilePolicy);
+    }
     catch { throw new AthleteProfileStartupError(); }
   });
   const profileRef = useRef(athleteProfile);
@@ -51,7 +56,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     calculationSettings(referenceSnapshot, defaults, weightUnit),
     [referenceSnapshot, defaults, weightUnit]);
   return {
-    athleteProfile, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
+    athleteProfile, profilePolicy, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
     saveProfileSettingsDraft,
     referenceDate, referenceSnapshot, ...referenceSettings,
   };

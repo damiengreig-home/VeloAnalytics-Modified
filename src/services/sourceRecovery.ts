@@ -1,6 +1,7 @@
 import FitParser from 'fit-file-parser';
 import type { ActivitySummary } from '../types';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
+import { preserveReferenceCPReceipt } from '../lib/referenceCriticalPowerReceiptCompatibility';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile';
 import { normalizeFitData } from '../lib/fitParserUtils';
 import { processActivityData } from './activityProcessor';
@@ -41,7 +42,9 @@ export async function recoverOriginalFit(file: File, previous: ActivitySummary, 
     if (!summary.profileSnapshot?.date.date || !summary.powerProcessing || !Number.isFinite(summary.duration) || summary.duration <= 0) {
       return { status: 'blocked', reason: 'Original-source calculation did not produce a qualified summary.' };
     }
-    return { status: 'refreshed', summary: { ...summary, name: previous.name }, data: parsed.points };
+    const archive = preserveReferenceCPReceipt(previous, summary.profileSnapshot, 'recalculated');
+    return { status: 'refreshed', summary: { ...summary, name: previous.name,
+      ...(archive ? { retiredReferenceCPReceipt: archive } : {}) }, data: parsed.points };
   } catch {
     return { status: 'blocked', reason: 'Original FIT parsing or calculation failed; existing activity retained.' };
   }

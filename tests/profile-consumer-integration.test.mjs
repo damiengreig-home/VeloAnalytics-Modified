@@ -127,3 +127,79 @@ test('batch profile refresh is sequential, deduplicated and reports blocked and 
   assert.equal(result.total,4);
   assert.equal(progress[0].blocked.length,0);
 });
+
+test('schema-4 guarded refresh calls the W-prime calculator only for changed or unbound receipts', async () => {
+  const { migrateLegacyAthleteProfile } = await import('../src/lib/athleteProfileStorage.ts');
+  const { migrateSingleReferenceCPProfile } = await import('../src/lib/referenceCriticalPowerMigrationProjection.ts');
+  const { profileSemanticKey } = await import('../src/lib/athleteCalculationProfile.ts');
+  for (const override of [180, 200]) {
+    const prior = withGlobalZoneConfiguration(migrateLegacyAthleteProfile({ cp:180, manualCP:override, cpMode:'manual', manualWPrime:15000 },defaults),defaults,'2025-06-30');
+    const evidence={basis:'fit_session',localDate:'2025-06-30'};
+    const receipt=snapshotForActivity(prior,evidence,defaults);
+    const data=points(evidence.localDate);
+    const {summary}=await processActivityData(data,'synthetic.fit',{
+      ...calculationSettings(receipt,defaults),profileStartEvidence:evidence,profileSnapshot:receipt,
+      bikeWeight:8,enableVirtualPower:false,ridingPosition:'hoods',surfaceType:'road',sportCategory:'cycling',source:'fit',
+      workerCalculatePowerCurve:async()=>[],workerEstimateCPWPrime:async()=>({cp:230,wPrime:17000}),workerCalculateWPrimeBalance:balance,
+    });
+    const target=snapshotForActivity(migrateSingleReferenceCPProfile(prior,defaults),evidence,defaults);
+    const catalogue={id:'synthetic',name:summary.name,date:evidence.localDate,source:'fit',sportCategory:'cycling',profileStartEvidence:evidence,profileInputIdentity:profileSemanticKey(receipt)};
+    let calls=0;
+    const worker=async(p,cp,w)=>{calls++;assert.equal(cp,180);assert.equal(w,15000);return p.map(()=>w);};
+    const source=structuredClone(data);
+    const result=await refreshProfileMetrics(summary,data,target,defaults,worker,catalogue);
+    assert.equal(result.status,'refreshed');
+    assert.equal(calls,override===180?0:1);
+    assert.equal(result.summary.retiredReferenceCPReceipt.method,override===180?'equivalent_applied_inputs':'recalculated');
+    assert.deepEqual(result.summary.retiredReferenceCPReceipt.previous,receipt);
+    assert.deepEqual(data,source);
+    await refreshProfileMetrics(summary,data,target,defaults,worker);
+    assert.equal(calls,override===180?1:2,'unbound cache requires recalculation');
+  }
+});
+
+test('D8-F02 and F03: cached refresh cannot qualify unknown date or malformed estimation evidence', async () => {
+  const { migrateSingleReferenceCPProfile } = await import('../src/lib/referenceCriticalPowerMigrationProjection.ts');
+  const prior = await process('2025-06-30');
+  const migrated = migrateSingleReferenceCPProfile(profile, defaults);
+  const unresolved = snapshotForActivity(migrated,{basis:'unknown'},defaults);
+  const target = snapshotForActivity(migrated,prior.summary.profileStartEvidence,defaults);
+  let calls=0;
+  const worker=async(p,cp,w)=>{calls++;return p.map(()=>w);};
+  const original=structuredClone(prior.data);
+  assert.equal((await refreshProfileMetrics(prior.summary,prior.data,unresolved,defaults,worker)).status,'blocked');
+  for (const estimated of [undefined,null,{}, {cp:null}, {cp:NaN,wPrime:15000}]) {
+    const altered={...prior.summary,powerModel:{...prior.summary.powerModel,estimated}};
+    assert.equal((await refreshProfileMetrics(altered,prior.data,target,defaults,worker)).status,'blocked');
+  }
+  assert.equal(calls,0);
+  const valid={...prior.summary,powerModel:{...prior.summary.powerModel,estimated:{cp:null,wPrime:null}}};
+  const result=await refreshProfileMetrics(valid,prior.data,target,defaults,worker);
+  assert.equal(result.status,'refreshed');
+  assert.equal(result.summary.powerModel.applied.wPrimeSource,'default');
+  assert.equal(calls,1);
+  assert.deepEqual(prior.data,original);
+});
+
+test('D8-F04: source commit retained after catalogue failure; retry qualifies only after verified write', async () => {
+  const { persistProfileCatalogueRow } = await import('../src/lib/profileCataloguePersistence.ts');
+  const prior={id:'synthetic',date:'2025-06-30',name:'Synthetic',profileInputIdentity:'old'};
+  const next={...prior,profileInputIdentity:'new'};
+  let bytes=JSON.stringify([prior]), fail=true, sourceCommitted=false, sourceWrites=0;
+  const storage={getItem:()=>bytes,setItem:(_key,value)=>{if(fail) throw Error('injected quota');bytes=value;}};
+  const refresh=async()=>{
+    if(!sourceCommitted){sourceCommitted=true;sourceWrites++;}
+    return persistProfileCatalogueRow(storage,prior,next) ? null : 'Source committed; catalogue unverified';
+  };
+  const first=await refreshProfileBatch([prior.id],refresh,()=>{});
+  assert.equal(first.refreshed,0);
+  assert.equal(first.blocked.length,1);
+  assert.equal(sourceWrites,1);
+  assert.deepEqual(JSON.parse(bytes),[prior]);
+  fail=false;
+  const retry=await refreshProfileBatch([prior.id],refresh,()=>{});
+  assert.equal(retry.refreshed,1);
+  assert.equal(retry.blocked.length,0);
+  assert.equal(sourceWrites,1);
+  assert.deepEqual(JSON.parse(bytes),[next]);
+});

@@ -34,6 +34,18 @@ function zoneDistribution(zones: ActivitySummary['powerZones']) {
   return zones.map((zone, index) => ({ zone: index + 1, duration: zone.seconds, durationUnit: 's', proportion: zone.percentage, proportionUnit: '%' }));
 }
 
+function qualifiedAthleteMetrics(reference: ActivityProfileSnapshot) {
+  return {
+    criticalPower: profileValue(reference, 'cp', 'W'),
+    ...(reference.schemaVersion === 2 ? {} : { manualCriticalPower: profileValue(reference, 'manualCP', 'W') }),
+    manualWPrime: profileValue(reference, 'manualWPrime', 'J'),
+    maximumHeartRate: profileValue(reference, 'maxHR', 'BPM'),
+  };
+}
+export function hasQualifiedCoachAthleteContext(reference: ActivityProfileSnapshot): boolean {
+  return Boolean(reference.date.date && Object.values(qualifiedAthleteMetrics(reference)).some(Boolean));
+}
+
 /** Strict field projection: never serialise a summary, profile, history row, name or identifier. */
 export function buildCoachContext(
   reference: ActivityProfileSnapshot,
@@ -45,12 +57,9 @@ export function buildCoachContext(
   const athlete = {
     date: reference.date.date,
     qualification: 'effective reference profile; default and unknown values withheld',
-    criticalPower: profileValue(reference, 'cp', 'W'),
-    manualCriticalPower: profileValue(reference, 'manualCP', 'W'),
-    manualWPrime: profileValue(reference, 'manualWPrime', 'J'),
-    maximumHeartRate: profileValue(reference, 'maxHR', 'BPM'),
+    ...qualifiedAthleteMetrics(reference),
   };
-  if (athlete.date && [athlete.criticalPower, athlete.manualCriticalPower, athlete.manualWPrime, athlete.maximumHeartRate].some(Boolean)) result.athlete = athlete;
+  if (hasQualifiedCoachAthleteContext(reference)) result.athlete = athlete;
   const activity = selected && (selected.sportCategory ?? 'cycling') === 'cycling' && selected.profileSnapshot?.date.date ? selected : null;
   if (activity) {
     const snapshot = activity.profileSnapshot!;
@@ -74,7 +83,7 @@ export function buildCoachContext(
       averagePower: powerQualified ? positive(activity.avgPower, 'W', origin) : undefined,
       maximumPower: powerQualified ? positive(activity.maxPower, 'W', origin) : undefined,
       xPower: powerQualified ? positive(activity.xPower, 'W', origin) : undefined,
-      appliedCriticalPower: applied && cpQualified ? positive(applied.cp, 'W', applied.cpSource) : undefined,
+      appliedCriticalPower: applied && cpQualified ? positive(applied.cp, 'W', snapshot.schemaVersion === 2 && applied.cpSource === 'manual' ? 'effective_reference_cp' : applied.cpSource) : undefined,
       appliedWPrime: applied && wPrimeQualified ? positive(applied.wPrime, 'J', applied.wPrimeSource) : undefined,
       relativeIntensity: loadQualified ? positive(activity.relativeIntensity, 'ratio', 'application-derived') : undefined,
       bikeScore: loadQualified ? metric(activity.bikeScore, 'score', 'application-derived') : undefined,

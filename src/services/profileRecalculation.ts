@@ -1,10 +1,11 @@
-import type { ActivitySummary, CyclingDataPoint, StressSource } from '../types.ts';
+import type { ActivitySummary, CyclingDataPoint, HistoricalActivity, StressSource } from '../types.ts';
 import { calculateXPower, calculateRI, calculateBikeScore, calculateZones, getZonesFromDefinitions } from './metrics.ts';
 import { calculateHRSS, calculateImpliedRI, calculatePaceLoad, calculatePaceZones, calculateSRPE } from './sportUtils.ts';
-import { calculationSettings, profileInputsMatch } from '../lib/athleteCalculationProfile.ts';
+import { calculationSettings, profileInputsMatch, canQualifyActivityProfileDate } from '../lib/athleteCalculationProfile.ts';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
 import type { LegacyProfileDefaults } from '../lib/athleteProfileStorage.ts';
-import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
+import { prepareEquivalentReferenceCPRefresh, preserveReferenceCPReceipt } from '../lib/referenceCriticalPowerReceiptCompatibility.ts';
+import { resolvePowerModel, validStoredPowerEstimates } from '../lib/powerModelEvidence.ts';
 
 export type ProfileRefreshResult =
   | { status: 'refreshed'; summary: ActivitySummary; data: CyclingDataPoint[] }
@@ -20,6 +21,7 @@ export async function refreshProfileMetrics(
   previous: ActivitySummary, points: CyclingDataPoint[], current: ActivityProfileSnapshot,
   defaults: LegacyProfileDefaults,
   calculateWPrimeBalance: (points: CyclingDataPoint[], cp: number, wPrime: number) => Promise<number[]>,
+  equivalentCatalogue?: HistoricalActivity,
 ): Promise<ProfileRefreshResult> {
   if (!previous.profileSnapshot || !profileInputsMatch(previous.profileSnapshot, previous.profileSnapshot) || !previous.powerProcessing) {
     return { status: 'blocked', reason: 'Legacy calculation inputs or power origin are not attributable. Re-import the original source to qualify these results.' };
@@ -28,6 +30,9 @@ export async function refreshProfileMetrics(
   const cfg = calculationSettings(current, defaults);
   const isManual = previous.source === 'manual';
   const sport = previous.sportCategory || 'cycling';
+  if (!canQualifyActivityProfileDate(current, sport)) {
+    return { status: 'blocked', reason: 'Activity local date unresolved. Recover the original source or configure Local Timezone.' };
+  }
   const origin = previous.powerProcessing.origin;
   if (!['source', 'virtual', 'none'].includes(origin)) {
     return { status: 'blocked', reason: 'Stored power origin is unsupported.' };
@@ -40,6 +45,10 @@ export async function refreshProfileMetrics(
   }
   const duration = previous.duration;
   if (!Number.isFinite(duration) || duration <= 0) return { status: 'blocked', reason: 'Stored duration is not usable.' };
+
+  const equivalent = prepareEquivalentReferenceCPRefresh(previous, points, current, defaults, equivalentCatalogue);
+  if (equivalent) return { status: 'refreshed', ...equivalent };
+  const transition = preserveReferenceCPReceipt(previous, current, 'recalculated');
 
   // Copy before calculation. The source points remain untouched.
   const data = points.map(p => ({ ...p, timestamp: new Date(p.timestamp) }));
@@ -82,7 +91,8 @@ export async function refreshProfileMetrics(
 
   let powerModel = previous.powerModel;
   if (hasPower) {
-    if (!powerModel || !['initial_processing', 'legacy_recalculation'].includes(powerModel.fallbackPath)) {
+    if (!powerModel || !['initial_processing', 'legacy_recalculation'].includes(powerModel.fallbackPath) ||
+        !validStoredPowerEstimates(powerModel.estimated)) {
       return { status: 'blocked', reason: 'Stored W’ estimation evidence is unavailable.' };
     }
     powerModel = resolvePowerModel(cfg.cpMode, cfg.manualCP, cfg.manualWPrime, powerModel.estimated, powerModel.fallbackPath);
@@ -97,6 +107,7 @@ export async function refreshProfileMetrics(
     status: 'refreshed', data,
     summary: {
       ...previous, profileSnapshot: current, powerModel,
+      ...(transition ? { retiredReferenceCPReceipt: transition } : {}),
       xPower, relativeIntensity: ri, bikeScore: load, stressSource,
       powerZones: hasPower ? calculateZones(powers, getZonesFromDefinitions(cfg.powerZoneDefinitions, cfg.cp)) : undefined,
       hrZones: !isManual && heartRates.length > 0 ? calculateZones(heartRates, getZonesFromDefinitions(cfg.hrZoneDefinitions, cfg.maxHR)) : undefined,

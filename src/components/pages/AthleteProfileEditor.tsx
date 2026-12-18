@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { referenceCPProvenance } from '../../lib/referenceCriticalPowerPolicy';
 import { isProfileDate } from '../../lib/athleteProfile';
 import type { AthleteProfile, ProfileKind, ProfileRecord } from '../../lib/athleteProfile';
 import { snapshotAtDate, snapshotForReferenceDate } from '../../lib/athleteCalculationProfile';
 import type { LegacyProfileDefaults } from '../../lib/athleteProfileStorage';
-import { configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
+import { activeAthleteParameter, configurationHistoryRows, BASELINE_START, BASELINE_VERSION, baselineEnd, baselineEditKey, correctProfileBaseline } from '../../lib/athleteProfileHistory';
 import type { HistoryEditRequest } from '../../lib/athleteProfileHistory';
 import { prepareProfileEdit, applyProfileEdit, deleteProfileVersion } from '../../lib/athleteProfileVersion';
 import type { ProfileEditIntent, ProfileEditPlan } from '../../lib/athleteProfileVersion';
@@ -22,7 +23,8 @@ const fieldClass = 'w-full rounded-lg border border-app-border bg-app-bg p-2 tex
 const buttonClass = 'rounded-lg border border-app-border px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500';
 const editLinkClass = 'text-xs font-bold text-orange-500 underline focus-visible:outline focus-visible:outline-2';
 type EditableKind = keyof typeof labels;
-const isEditable = (kind: ProfileKind): kind is EditableKind => Object.prototype.hasOwnProperty.call(labels, kind);
+const isEditable = (profile: AthleteProfile, kind: ProfileKind): kind is EditableKind =>
+  activeAthleteParameter(profile, kind) && Object.prototype.hasOwnProperty.call(labels, kind);
 
 type Draft = (ProfileEditPlan |
   { id: null; revision: 0; operation: 'baseline'; from: string; to: string; expectedKey: string }) & {
@@ -51,9 +53,9 @@ export function AthleteConfigurationHistory({ profile, defaults, onEditRecord, o
   onSaveProfile: (candidate: AthleteProfile) => void;
 }) {
   const [deleteError, setDeleteError] = useState('');
-  const visibleRecords = profile.records.filter(record => isEditable(record.kind));
+  const visibleRecords = profile.records.filter(record => isEditable(profile, record.kind));
   const baseline = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs;
-  const { parameterRows } = configurationHistoryRows(visibleRecords, labels, baseline);
+  const { parameterRows } = configurationHistoryRows(visibleRecords, Object.fromEntries(parameterKinds.filter(kind => isEditable(profile, kind)).map(kind => [kind, labels[kind]])), baseline);
   function removeVersion(record: ProfileRecord) {
     setDeleteError('');
     const subject = labels[record.kind as EditableKind][0];
@@ -136,7 +138,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     if (!historyEditRequest) return;
     if ('baselineKind' in historyEditRequest) {
       const kind = historyEditRequest.baselineKind;
-      if (isEditable(kind)) {
+      if (isEditable(profile, kind)) {
         const input = snapshotAtDate(profile, { date: null, provenance: 'unknown' }, defaults).inputs[kind];
         setError('');
         setNotice('');
@@ -146,7 +148,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
       }
     } else {
       const record = profile.records.find(r => r.id === historyEditRequest.recordId);
-      if (record && isEditable(record.kind)) {
+      if (record && isEditable(profile, record.kind)) {
         setError('');
         setNotice('');
         setDraft(makeDraft(record.kind, record.from, record.value, 'correct', record));
@@ -170,6 +172,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
   }
 
   function begin(kind: EditableKind, record?: ProfileRecord) {
+    if (!isEditable(profile, kind)) return;
     setError('');
     setNotice('');
     const next = makeDraft(kind, referenceDate,
@@ -179,7 +182,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || !isEditable(profile, draft.kind)) return;
     setError('');
     try {
       if (!isProfileDate(draft.from)) throw new Error(draft.operation === 'version'
@@ -222,6 +225,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
     <div className="space-y-5 pt-3">
       {notice && <p role="status" className="text-sm text-app-muted">{notice}</p>}
       <h3 className="font-bold">Effective parameters</h3>
+      {profile.schemaVersion === 4 && <p className="text-xs text-app-muted">Manual W’ analysis uses the activity-effective Reference Critical Power when qualified. Retired overrides are preserved in configuration exports, not editable parameters.</p>}
       <div className="overflow-x-auto rounded-xl border border-app-border">
         <table aria-label="Effective parameters" className="w-full text-left text-sm">
           <thead className="bg-app-bg/50 text-xs text-app-muted">
@@ -233,7 +237,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
             </tr>
           </thead>
           <tbody>
-            {parameterKinds.map(kind => {
+            {parameterKinds.filter(kind => isEditable(profile, kind)).map(kind => {
               const input = effective.inputs[kind];
               const record = 'recordId' in input ? profile.records.find(r => r.id === input.recordId) : undefined;
               return (
@@ -241,6 +245,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
                   <th scope="row" className="px-3 py-2 font-medium">{labels[kind][0]}</th>
                   <td className="px-3 py-2">
                     <div>{displayValue(kind, input.value)}</div>
+                    {profile.schemaVersion === 4 && kind === 'cp' && <div className="text-xs text-app-muted">{referenceCPProvenance(input.provenance)}</div>}
                     {input.compatibility && <div className="text-xs text-app-muted">Original 125 W; inherited 250 W compatibility input</div>}
                   </td>
                   <td className="px-3 py-2">{'recordId' in input ? input.version ?? 'Not assigned' : BASELINE_VERSION}</td>
@@ -255,7 +260,7 @@ export function AthleteProfileEditor({ profile, defaults, referenceDate, onSave,
         </table>
       </div>
 
-      {draft && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
+      {draft && isEditable(profile, draft.kind) && <form ref={editorForm} noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-app-border p-4">
         <h3 className="font-bold">{draft.operation === 'baseline' ? 'Correct baseline: ' : draft.operation === 'correct' ? 'Correct existing version: ' : 'Create new dated configuration: '}{labels[draft.kind][0]}</h3>
         <p className="text-xs text-app-muted">
           {draft.operation === 'baseline'

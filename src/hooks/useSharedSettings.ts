@@ -536,7 +536,7 @@ export function useSharedSettings() {
       const entries = planCanonicalConfigRestore(
         JSON.parse(json), canonical.requireCurrentProfile(), PROFILE_DEFAULTS, weightUnit,
         { ...getGarminSettings() }, getGarminApiKey(),
-        normalizeAiSettings, DEFAULT_PMC_INCLUDED_SPORTS,
+        normalizeAiSettings, DEFAULT_PMC_INCLUDED_SPORTS, canonical.profilePolicy,
       );
       persistConfigRestore(localStorage, entries);
     } catch {

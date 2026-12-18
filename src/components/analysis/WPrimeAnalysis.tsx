@@ -13,6 +13,7 @@ interface WPrimeAnalysisProps {
   isWPrimeExpanded: boolean;
   setIsWPrimeExpanded: (expanded: boolean) => void;
   powerModel?: PowerModelEvidence;
+  singleReferenceCP?: boolean;
   smoothedData: CyclingDataPoint[];
   activePoint: number | null;
   setActivePoint: (index: number | null) => void;
@@ -26,6 +27,7 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
   isWPrimeExpanded,
   setIsWPrimeExpanded,
   powerModel,
+  singleReferenceCP,
   smoothedData,
   activePoint,
   setActivePoint,
@@ -171,7 +173,7 @@ export const WPrimeAnalysis: React.FC<WPrimeAnalysisProps> = ({
                       </span>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-app-muted">W</span>
                     </div>
-                    <span className="text-xs text-app-muted">{powerModel?.applied.cpSource.replaceAll("_", " ") ?? "Unavailable"}</span>
+                    <span className="text-xs text-app-muted">{singleReferenceCP && powerModel?.applied.cpSource === "manual" ? "Effective Reference CP" : powerModel?.applied.cpSource.replaceAll("_", " ") ?? "Unavailable"}</span>
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] tracking-widest text-app-muted/60 font-medium uppercase">

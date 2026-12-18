@@ -1,3 +1,4 @@
+import { referenceCPProvenance } from '../../lib/referenceCriticalPowerPolicy';
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Table, FileDown, Download, Info, Pencil, Check, XCircle } from 'lucide-react';
@@ -296,6 +297,7 @@ export const ActivityDetails: React.FC<ActivityDetailsProps> = ({
                 <MetadataGroup title="Athlete Configuration" entries={[
                   ['Effective Date', summary.profileSnapshot?.date.date ?? 'Unresolved'],
                   ['Reference CP', numeric(summary.profileSnapshot?.inputs.cp.value,'W')],
+                  ...(summary.profileSnapshot?.schemaVersion === 2 ? [['Reference CP provenance', referenceCPProvenance(summary.profileSnapshot.inputs.cp.provenance)]] as [string,string][] : []),
                   ['Estimate CP', numeric(estimatedCp,'W')],
                   ['Body Mass', numeric(bodyMass,weightUnit.toUpperCase(),1)],
                   ['Power Origin', powerOriginLabel],

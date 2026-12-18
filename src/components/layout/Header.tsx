@@ -20,6 +20,7 @@ import type { AppPage } from '../../lib/navigation';
 interface HeaderProps {
   estimatedCp: number | null;
   cp: number;
+  referenceCPStatus?: string;
   autoUpdateCP: boolean;
   showUploadView: boolean;
   setShowUploadView: (show: boolean) => void;
@@ -38,6 +39,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   estimatedCp,
   cp,
+  referenceCPStatus,
   autoUpdateCP,
   showUploadView,
   setShowUploadView,
@@ -72,7 +74,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-1 sm:gap-2 bg-app-card/50 border border-app-border p-1 rounded-full shadow-sm">
               <div 
                 className="flex items-center gap-1 sm:gap-2 px-2 py-1 rounded-full hover:bg-app-card transition-colors"
-                title="Current reference critical power (watts); edit on Athlete page"
+                title={'Current reference critical power (watts); edit on Athlete page' + (referenceCPStatus ? '; ' + referenceCPStatus : '')}
               >
                 <Zap className="w-3 h-3 sm:w-4 sm:h-4 text-orange-400" />
                 <input 

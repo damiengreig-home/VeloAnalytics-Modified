@@ -1,8 +1,8 @@
-import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, profileFromConfigBundle } from './athleteProfileStorage.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, profileFromConfigBundle, prepareAthleteProfile } from './athleteProfileStorage.ts';
 import { validateAthleteProfile } from './athleteProfile.ts';
-import { globalZoneRanges, withGlobalZoneConfiguration } from './globalZoneConfiguration.ts';
-import type { AthleteProfile, ProfileKind } from './athleteProfile.ts';
-import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
+import { globalZoneRanges } from './globalZoneConfiguration.ts';
+import type { AthleteProfile, ProfileKind, RetiredCPImport } from './athleteProfile.ts';
+import type { AthleteProfilePolicy, LegacyProfileDefaults } from './athleteProfileStorage.ts';
 
 export type RestoreStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type RestoreEntry = readonly [key: string, value: string | null];
@@ -231,19 +231,23 @@ export function planCanonicalConfigRestore(
   currentGarminSettings: Record<string, unknown>, currentGarminKey: string,
   normaliseAi: (value: Record<string, unknown>) => unknown,
   defaultPmcSports: Record<string, boolean>,
+  policy: AthleteProfilePolicy = 'legacy_global_zones',
 ): RestoreEntry[] {
   if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2)) {
     throw new Error('Invalid or unsupported configuration bundle');
   }
+  if (current.schemaVersion === 4 && policy !== 'single_reference_cp') {
+    throw new Error('Schema 4 requires the single reference CP policy');
+  }
   let profile: AthleteProfile;
   if (input.schemaVersion === 2) {
-    profile = profileFromConfigBundle(input, defaults);
+    profile = profileFromConfigBundle(input, defaults, policy);
   } else {
     if (input.athleteProfile !== undefined) throw new Error('Unsupported athlete profile bundle');
     const legacy = migrateLegacyAthleteProfile({
       ...input, weightUnit: input.weightUnit ?? currentWeightUnit,
     }, defaults);
-    const global = withGlobalZoneConfiguration(current, defaults);
+    const global = prepareAthleteProfile(current, defaults, policy);
     const fallbacks = { ...global.fallbacks };
     const update = (kind: ProfileKind, supplied: boolean) => {
       if (!supplied) return;
@@ -255,7 +259,7 @@ export function planCanonicalConfigRestore(
       } else Object.assign(fallbacks, { [kind]: value });
     };
     for (const kind of ['cp', 'maxHR', 'cpMode', 'manualCP', 'manualWPrime', 'powerZoneDefinitions', 'hrZoneDefinitions'] as const) {
-      update(kind, input[kind] !== undefined);
+      if (global.schemaVersion !== 4 || kind !== 'manualCP') update(kind, input[kind] !== undefined);
     }
     update('bodyMassKg', input.userWeight !== undefined);
     const thresholds = input.multisportThresholds;
@@ -264,7 +268,21 @@ export function planCanonicalConfigRestore(
         update(kind, thresholds[kind] !== undefined);
       }
     }
-    profile = validateAthleteProfile({ ...global, fallbacks });
+    let retiredCriticalPower = global.retiredCriticalPower;
+    // A legacy import may contain an override. In schema 4 it is evidence
+    // only (including an explicit null); retain distinct imported values
+    // without inventing dates or changing the original migration archive.
+    if (global.schemaVersion === 4 && retiredCriticalPower && input.manualCP !== undefined) {
+      const entry: RetiredCPImport = {
+        ...(input.cp !== undefined ? { cp: legacy.fallbacks.cp } : {}),
+        manualCP: legacy.fallbacks.manualCP ?? null,
+      };
+      const imports = retiredCriticalPower.legacyImports ?? [];
+      if (!imports.some(item => JSON.stringify(item) === JSON.stringify(entry))) {
+        retiredCriticalPower = { ...retiredCriticalPower, legacyImports: [...imports, entry] };
+      }
+    }
+    profile = validateAthleteProfile({ ...global, fallbacks, ...(retiredCriticalPower ? { retiredCriticalPower } : {}) });
   }
   const legacyInput: Record<string, unknown> = { ...input, schemaVersion: 1 };
   delete legacyInput.athleteProfile;
