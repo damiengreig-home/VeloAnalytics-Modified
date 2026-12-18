@@ -127,3 +127,18 @@ test('continuation requires pinned bytes and complete ordered predecessor eviden
   ]){const bytes=encode(variant);assert.throws(()=>continuationEvidence(bytes,digest(bytes)));}
   assert.throws(()=>continuationEvidence(encode({...receipt,stage:'other'}),digest(raw)));
 });
+
+test('D8-F04 desktop interruption requires both archived source receipts and a still-stale catalogue', async () => {
+  const { verifyInterruptedCatalogue } = await import('../scripts/qualify-va-ath-027.mjs');
+  const before=[{id:'equivalent',version:1,identity:'old-a'},{id:'conflicting',version:1,identity:'old-b'}];
+  const report={epoch:3,before,catalogue:structuredClone(before),
+    sources:[{id:'equivalent',version:2,previousVersion:1,targetKey:'target-a',method:'equivalent_applied_inputs'},
+      {id:'conflicting',version:2,previousVersion:1,targetKey:'target-b',method:'recalculated'}]};
+  assert.equal(verifyInterruptedCatalogue(report),3);
+  for (const altered of [
+    {...report,catalogue:[{...before[0],version:2},before[1]]},
+    {...report,catalogue:[{...before[0],identity:'changed'},before[1]]},
+    {...report,sources:[{...report.sources[0],previousVersion:2},report.sources[1]]},
+    {...report,sources:[report.sources[0]]}, {...report,epoch:0},
+  ]) assert.throws(()=>verifyInterruptedCatalogue(altered),/Interrupted catalogue/);
+});
