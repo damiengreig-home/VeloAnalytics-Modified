@@ -142,3 +142,31 @@ test('D8-F04 desktop interruption requires both archived source receipts and a s
     {...report,sources:[report.sources[0]]}, {...report,epoch:0},
   ]) assert.throws(()=>verifyInterruptedCatalogue(altered),/Interrupted catalogue/);
 });
+
+test('recovery-only guard refuses runtime, dependency, existing fixture and build changes', async()=>{
+  const {validateRecoveryChanges}=await import('../scripts/qualify-va-ath-027.mjs');
+  assert.doesNotThrow(()=>validateRecoveryChanges(['tests/browser/single-reference-cp-recovery.html','HANDOFF.md','scripts/qualify-va-ath-027.mjs']));
+  for(const path of ['src/services/sourceRecovery.ts','bun.lock','package.json','vite.config.ts','tests/browser/single-reference-cp-desktop.html']){
+    assert.throws(()=>validateRecoveryChanges(['HANDOFF.md',path]),/Recovery-only refused/);
+  }
+  assert.throws(()=>validateRecoveryChanges([]),/Recovery-only refused/);
+});
+
+test('recovery-only prior receipt requires full previously executed qualification and exact digest',async()=>{
+  const {recoveryEvidence}=await import('../scripts/qualify-va-ath-027.mjs');
+  const {createHash}=await import('node:crypto');
+  const revision='afc44ae3dc27656cb08500c8988facc3b7a2bf1a';
+  const stages=['candidate-inventory','toolchain','bun-audit','frozen-install','dependency-diagnostics','node-regression','typescript','production-build','production-http','preservation'].map(name=>({name,status:'pass'}));
+  Object.assign(stages[0],{tracked:290});
+  Object.assign(stages[5],{tests:275,pass:275,fail:0});
+  Object.assign(stages[9],{checkout:'pass',trackedSnapshot:290});
+  const fixtures=['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500','1500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])];
+  const prior={workPackage:'VA-ATH-027',revision,status:'pass',node:'v24.23.0',bun:'1.4.5',edge:'Edg/159.0.4402.55',stages,
+    browser:fixtures.map(fixture=>({fixture,status:'pass',revision,provenance:'executed'})),
+    desktop:{status:'pass',checks:['Reload and retry without duplicate source replacement']}};
+  const evidence=value=>{const bytes=Buffer.from(JSON.stringify(value));return [bytes,createHash('sha256').update(bytes).digest('hex')];};
+  assert.equal(recoveryEvidence(...evidence(prior)).priorBrowserFixtures,12);
+  assert.throws(()=>recoveryEvidence(evidence(prior)[0]),/digest mismatch/);
+  assert.throws(()=>recoveryEvidence(...evidence({...prior,browser:prior.browser.slice(0,-1)})),/incomplete or ineligible/);
+  assert.throws(()=>recoveryEvidence(...evidence({...prior,desktop:{status:'pass',checks:[]}})),/incomplete or ineligible/);
+});
