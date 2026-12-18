@@ -20,7 +20,8 @@ import { refreshProfileMetrics, refreshProfileBatch } from '../services/profileR
 import { recoverOriginalFit } from '../services/sourceRecovery';
 import type { ProfileRefreshProgress } from '../services/profileRecalculation';
 import { sameProfileRefreshCatalogueEntry, verifiedReceiptTransition } from '../lib/referenceCriticalPowerReceiptCompatibility';
-import { profileInputsMatch, profileSemanticKey } from '../lib/athleteCalculationProfile';
+import { profileInputsMatch, profileSemanticKey, canQualifyActivityProfileDate, catalogueProfileCurrent } from '../lib/athleteCalculationProfile';
+import { persistProfileCatalogueRow, stripProfileCatalogueRow, reconciledProfileCatalogueRow } from '../lib/profileCataloguePersistence';
 import { PROFILE_DEFAULTS } from './useSharedSettings';
 import { calculateAerobicDecoupling } from '../services/metrics';
 import { formatLocalDate, getActivitySignature } from '../lib/utils';
@@ -131,7 +132,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   }, [pmcSportFilter, settings.pmcIncludedSports]);
 
   const staleProfileActivityIds = useMemo(() => new Set(history.filter(h =>
-    h.profileInputIdentity !== profileSemanticKey(settings.resolveActivityProfile(h.profileStartEvidence))
+    !catalogueProfileCurrent(h.profileInputIdentity, settings.resolveActivityProfile(h.profileStartEvidence), h.sportCategory)
   ).map(h => h.id)), [history, settings.athleteProfile, settings.resolveActivityProfile]);
   const recoveryActivityIds = useMemo(() => new Set(history.filter(h => staleProfileActivityIds.has(h.id) || ((h.sportCategory ?? 'cycling') === 'cycling' && !settings.resolveActivityProfile(h.profileStartEvidence).date.date)).map(h => h.id)), [history, staleProfileActivityIds, settings.athleteProfile, settings.resolveActivityProfile]);
   const scopedLoadHistory = useMemo(() => history.filter(isActivityInLoadScope), [history, isActivityInLoadScope]);
@@ -151,8 +152,8 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   // Sync history to localStorage (stripped version)
   useEffect(() => {
     try {
-      const strippedHistory = history.map(({ fullSummary, fullData, originalFile, profileSnapshot, powerModel, powerProcessing, ...rest }) => rest);
-      localStorage.setItem('veloanalytics_history', JSON.stringify(strippedHistory));
+      const bytes = JSON.stringify(history.map(stripProfileCatalogueRow));
+      if (localStorage.getItem('veloanalytics_history') !== bytes) localStorage.setItem('veloanalytics_history', bytes);
     } catch (e) {
       console.error('Failed to save history to localStorage:', e);
     }
@@ -804,7 +805,9 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
         Boolean(catalogue && catalogue.profileInputIdentity !== profileSemanticKey(currentProfile)));
       const transitionCurrent = () => !crossVersion || profileTransitionCurrent(catalogue);
       let issue: string | null = null;
-      if (!profileInputsMatch(readySummary.profileSnapshot, currentProfile)) {
+      if (!canQualifyActivityProfileDate(currentProfile, readySummary.sportCategory)) {
+        issue = 'Activity local date unresolved. Use Refresh All to recover the original source or configure Local Timezone.';
+      } else if (!profileInputsMatch(readySummary.profileSnapshot, currentProfile)) {
         try {
           const refreshed = await refreshProfileMetrics(readySummary, restoredData, currentProfile, PROFILE_DEFAULTS, workers.calculateWPrimeBalance,
             stored?.fullSummary?.profileStartEvidence && transitionCurrent() ? catalogue : undefined);
@@ -830,18 +833,24 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
           issue = 'Profile-dependent recalculation or persistence failed. Existing activity data has been retained.';
         }
       }
-      const currentAtCompletion = transitionCurrent() && profileInputsMatch(readySummary.profileSnapshot, settings.resolveActivityProfile(readySummary.profileStartEvidence));
+      const currentAtCompletion = !issue && canQualifyActivityProfileDate(currentProfile, readySummary.sportCategory) && transitionCurrent() && profileInputsMatch(readySummary.profileSnapshot, settings.resolveActivityProfile(readySummary.profileStartEvidence));
       if (loadGenerationRef.current !== generation) return false;
       if (currentAtCompletion && readySummary.profileSnapshot) {
-        const identity = profileSemanticKey(readySummary.profileSnapshot);
         const calculated = readySummary;
-        setHistory(prev => prev.map(h => h.id === id && (!crossVersion || sameProfileRefreshCatalogueEntry(catalogue, h)) ? {
-          ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
-          cp: calculated.profileSnapshot?.inputs.cp.value ?? undefined,
-          bikeScore: calculated.bikeScore ?? 0, relativeIntensity: calculated.relativeIntensity,
-          stressSource: calculated.stressSource, xPower: calculated.xPower,
-          maxHeartRate: calculated.maxHeartRate, fullSummary: calculated,
-        } : h));
+        if (catalogue) {
+          const live = historyRef.current.find(h => h.id === id);
+          if (!live || !sameProfileRefreshCatalogueEntry(catalogue, live)) {
+            issue = 'Source receipt is current but catalogue changed. Reopen the activity before reconciliation.';
+          } else {
+            const replacement = reconciledProfileCatalogueRow(live, calculated);
+            if (!persistProfileCatalogueRow(localStorage, live, replacement)) {
+              issue = 'Source receipt is current but catalogue persistence could not be verified. Reopen the activity.';
+            } else {
+              setHistory(prev => prev.map(h => h.id === id && sameProfileRefreshCatalogueEntry(live, h)
+                ? reconciledProfileCatalogueRow(h, calculated) : h));
+            }
+          }
+        }
       } else if (!issue) {
         issue = 'The profile changed during selection. Reopen the activity to refresh affected results.';
       }
@@ -937,25 +946,20 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
           if (!committed) return 'Activity or profile changed during refresh; retry recalculation.';
           calculated = refreshed.summary;
         }
-        if (!transitionCurrent() || !calculated.profileSnapshot || !profileInputsMatch(calculated.profileSnapshot, settings.resolveActivityProfile(calculated.profileStartEvidence))) {
+        if (!transitionCurrent() || !calculated.profileSnapshot || !canQualifyActivityProfileDate(calculated.profileSnapshot, calculated.sportCategory) || !profileInputsMatch(calculated.profileSnapshot, settings.resolveActivityProfile(calculated.profileStartEvidence))) {
           return 'Profile changed during refresh; retry recalculation.';
         }
-        const identity = profileSemanticKey(calculated.profileSnapshot);
-        setHistory(prev => prev.map(h => h.id === id && (!crossVersion || sameProfileRefreshCatalogueEntry(activity, h)) ? {
-          ...h, profileStartEvidence: calculated.profileStartEvidence, profileInputIdentity: identity,
-          date: calculated.profileSnapshot?.date.date ?? h.date,
-          startTime: calculated.startTime.toISOString(),
-          cp: calculated.profileSnapshot?.inputs.cp.value ?? undefined,
-          bikeScore: calculated.bikeScore ?? 0, relativeIntensity: calculated.relativeIntensity,
-          stressSource: calculated.stressSource, xPower: calculated.xPower,
-          duration: calculated.duration, distance: calculated.distance, work: calculated.work,
-          avgPower: calculated.avgPower, maxPower: calculated.maxPower, powerCurve: calculated.powerCurve,
-          avgHeartRate: calculated.avgHeartRate, maxHeartRate: calculated.maxHeartRate,
-          avgCadence: calculated.avgCadence, maxCadence: calculated.maxCadence,
-          avgSpeed: calculated.avgSpeed, avgPaceSecPerKm: calculated.avgPaceSecPerKm,
-          totalAscent: calculated.totalAscent, aerobicDecoupling: calculated.aerobicDecoupling,
-          fullSummary: { ...calculated, name: h.name },
-        } : h));
+        const live = historyRef.current.find(h => h.id === id);
+        if (!live || !sameProfileRefreshCatalogueEntry(activity, live)) {
+          return 'Source receipt is current but catalogue changed; reopen before reconciliation.';
+        }
+        const replacement = reconciledProfileCatalogueRow(live, calculated);
+        if (!persistProfileCatalogueRow(localStorage, live, replacement)) {
+          return 'Source receipt is current but catalogue persistence could not be verified. Retry Refresh All or reopen the application.';
+        }
+        setHistory(prev => prev.map(h => h.id === id && sameProfileRefreshCatalogueEntry(live, h)
+          ? reconciledProfileCatalogueRow(h, calculated) : h));
+
         return null;
       }, setProfileBatchProgress);
     } finally {
