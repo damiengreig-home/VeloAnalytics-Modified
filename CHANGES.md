@@ -190,3 +190,10 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Owner-local desktop acceptance confirmed following technical, representative-scale and concurrent-context qualification of the preceding opt-in implementation.
 - Use the shared persistent historical database schema and coordinator in ordinary builds; remove the temporary qualification switch and legacy runtime scan/write fallback. Retain source rows and file custody through the previously qualified non-destructive schema upgrade.
 - Final exact-head regression and review remain required before integration. No private database migration or deployment performed.
+
+
+### VA-ATH-027 single Reference Critical Power preparation (2026-12-18)
+
+- Added validated schema-4 profile and retired CP archive, explicit idempotent migration and verified startup persistence, archive-preserving parameter/zone edits and configuration restore compatibility. Legacy override values remain inactive archive evidence; no private migration or default application activation.
+- Prepared version-2 calculation receipts and the manual CP processor adapter using qualified effective Reference CP. Added version-aware integrity and model compatibility checks; guarded historical catalogue and derivative reconciliation, editor/display integration and approved-toolchain qualification remain outstanding.
+- Added synthetic storage, failure and receipt tests. See WORK-PACKAGES for observed checks and limitations.

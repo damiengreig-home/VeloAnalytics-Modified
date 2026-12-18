@@ -4,6 +4,19 @@ import {
 import type { AthleteProfile, ProfileValues } from './athleteProfile.ts';
 import { normaliseProfileTimeline } from './athleteProfileVersion.ts';
 import { withGlobalZoneConfiguration } from './globalZoneConfiguration.ts';
+import { migrateSingleReferenceCPProfile, retireCriticalPowerEvidence } from './referenceCriticalPowerMigrationProjection.ts';
+
+export type AthleteProfilePolicy = 'legacy_global_zones' | 'single_reference_cp';
+
+/** Keep activation explicit until all calculation and receipt consumers are
+ * migrated. A legacy consumer must not silently open a schema-4 profile. */
+export function prepareAthleteProfile(input: unknown, defaults: LegacyProfileDefaults,
+  policy: AthleteProfilePolicy = 'legacy_global_zones'): AthleteProfile {
+  if (policy === 'single_reference_cp') return migrateSingleReferenceCPProfile(input, defaults);
+  const validated = normaliseProfileTimeline(input);
+  if (validated.schemaVersion === 4) throw new Error('Schema 4 requires the single reference CP policy');
+  return withGlobalZoneConfiguration(validated, defaults);
+}
 
 export const ATHLETE_PROFILE_STORAGE_KEY = 'veloanalytics_athlete_profile';
 export type ProfileStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -132,6 +145,18 @@ export function writeAthleteProfile(
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
     throw new Error('Athlete profile changed before persistence');
   }
+  if (expectedRaw !== null) {
+    const prior = validateAthleteProfile(JSON.parse(expectedRaw));
+    if (prior.schemaVersion === 4) {
+      if (profile.schemaVersion !== 4 ||
+          JSON.stringify(prior.retiredCriticalPower) !== JSON.stringify(profile.retiredCriticalPower)) {
+        throw new Error('Ordinary profile persistence cannot replace the retired critical power archive or downgrade schema 4');
+      }
+    } else if (profile.schemaVersion === 4 &&
+        JSON.stringify(retireCriticalPowerEvidence(prior)) !== JSON.stringify(profile.retiredCriticalPower)) {
+      throw new Error('Migration archive does not match the original critical power evidence');
+    }
+  }
   if (raw !== expectedRaw) storage.setItem(ATHLETE_PROFILE_STORAGE_KEY, raw);
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== raw) {
     throw new Error('Athlete profile persistence could not be verified');
@@ -141,18 +166,19 @@ export function writeAthleteProfile(
 
 export function loadOrMigrateAthleteProfile(
   storage: ProfileStorage, defaults: LegacyProfileDefaults,
+  policy: AthleteProfilePolicy = 'legacy_global_zones',
 ): AthleteProfile {
   const originalRaw = storage.getItem(ATHLETE_PROFILE_STORAGE_KEY);
   if (originalRaw !== null) {
-    const existing = normaliseProfileTimeline(JSON.parse(originalRaw));
-    if (existing.schemaVersion === 3) return existing;
-    // Select the global policy once and persist it atomically with the archived
-    // zone history. Otherwise a later launch could apply a scheduled legacy set.
-    const migrated = withGlobalZoneConfiguration(existing, defaults);
+    const original = validateAthleteProfile(JSON.parse(originalRaw));
+    if (policy === 'single_reference_cp' && original.schemaVersion === 4) return normaliseProfileTimeline(original);
+    const migrated = prepareAthleteProfile(original, defaults, policy);
+    if (original.schemaVersion === migrated.schemaVersion) return migrated;
+    // Persist profile and archive as one verified storage write.
     return writeAthleteProfile(storage, migrated, originalRaw, defaults);
   }
   const candidate = migrateLegacyAthleteProfile(readLegacyAthleteConfig(storage), defaults);
-  return writeAthleteProfile(storage, candidate, null, defaults);
+  return writeAthleteProfile(storage, prepareAthleteProfile(candidate, defaults, policy), null, defaults);
 }
 
 /**
@@ -162,9 +188,10 @@ export function loadOrMigrateAthleteProfile(
  */
 export function profileFromConfigBundle(
   input: unknown, defaults: LegacyProfileDefaults,
+  policy: AthleteProfilePolicy = 'legacy_global_zones',
 ): AthleteProfile {
   if (!object(input)) throw new Error('Invalid configuration bundle');
-  if (input.schemaVersion === 1) return withGlobalZoneConfiguration(migrateLegacyAthleteProfile(input, defaults), defaults);
-  if (input.schemaVersion === 2) return withGlobalZoneConfiguration(normaliseProfileTimeline(input.athleteProfile), defaults);
+  if (input.schemaVersion === 1) return prepareAthleteProfile(migrateLegacyAthleteProfile(input, defaults), defaults, policy);
+  if (input.schemaVersion === 2) return prepareAthleteProfile(input.athleteProfile, defaults, policy);
   throw new Error('Unsupported configuration bundle schema');
 }

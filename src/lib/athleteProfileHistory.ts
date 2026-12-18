@@ -25,6 +25,9 @@ export function correctProfileBaseline(
   profile: AthleteProfile, kind: ProfileKind, value: unknown,
   expectedKey: string, defaults: LegacyProfileDefaults,
 ): AthleteProfile {
+  if (profile.schemaVersion === 4 && kind === 'manualCP') {
+    throw new Error('Manual CP is retired; edit Reference Critical Power instead.');
+  }
   if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
     throw new Error('Edit global zones through Training Zone Configuration.');
   }

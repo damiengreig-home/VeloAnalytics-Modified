@@ -27,7 +27,7 @@ export function zoneConfigurationKey(profile: AthleteProfile, kind: GlobalZoneKi
  * persistence path. Future-dated zones do not become the current policy. */
 export function withGlobalZoneConfiguration(input: AthleteProfile, defaults: LegacyProfileDefaults, date?: string): AthleteProfile {
   const profile = validateAthleteProfile(input);
-  if (profile.schemaVersion === 3) return profile;
+  if (profile.schemaVersion === 3 || profile.schemaVersion === 4) return profile;
   const referenceDate = date ?? resolveActivityProfileDate(new Date(), {
     fallbackTimeZone: profile.fallbackTimeZone ?? 'UTC',
   }).date;
@@ -57,7 +57,7 @@ export function withGlobalZoneConfiguration(input: AthleteProfile, defaults: Leg
 /** Replace one complete global zone policy atomically, with stale-edit protection. */
 export function saveGlobalZoneConfiguration(profile: AthleteProfile, kind: GlobalZoneKind,
   zones: readonly ZoneDefinition[], expectedKey: string): AthleteProfile {
-  if (profile.schemaVersion !== 3) throw new Error('Global zone configuration migration is required.');
+  if (profile.schemaVersion !== 3 && profile.schemaVersion !== 4) throw new Error('Global zone configuration migration is required.');
   if (zoneConfigurationKey(profile, kind) !== expectedKey) throw new Error('Zone configuration changed. Reopen the editor.');
   const value = globalZoneRanges(kind, zones);
   if (JSON.stringify(value) === JSON.stringify(profile.fallbacks[kind]?.value)) return profile;

@@ -1,8 +1,9 @@
-import { resolveProfileValue, isProfileDate } from './athleteProfile.ts';
+import { resolveProfileValue, isProfileDate, isProfileTimeZone, zoneDefinitionError } from './athleteProfile.ts';
 import type { AthleteProfile, ActivityProfileDate, ProfileKind, ProfileValues, ResolvedValue } from './athleteProfile.ts';
 import { resolveEvidenceDate } from './activityStartEvidence.ts';
 import type { ActivityStartEvidence } from './activityStartEvidence.ts';
 import type { LegacyProfileDefaults } from './athleteProfileStorage.ts';
+import { assessReferenceCP } from './referenceCriticalPowerPolicy.ts';
 
 export const PROFILE_KINDS = [
   'cp', 'manualCP', 'manualWPrime', 'bodyMassKg', 'maxHR', 'restingHR',
@@ -17,7 +18,7 @@ type AppliedValue<K extends ProfileKind> = ResolvedValue<K> & {
 };
 export type AppliedProfileInputs = { [K in ProfileKind]: AppliedValue<K> };
 export interface ActivityProfileSnapshot {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   date: ActivityProfileDate;
   inputs: AppliedProfileInputs;
   key: string;
@@ -52,7 +53,10 @@ export function snapshotAtDate(
     [kind, applyValue(profile, kind, date.date, defaults)])) as AppliedProfileInputs;
   // Include date provenance and actual input values/record revisions, not the
   // global document version. Future changes outside the interval do not affect the key.
-  return { schemaVersion: 1, date, inputs, key: JSON.stringify([date, inputs]) };
+  const schemaVersion = profile.schemaVersion === 4 ? 2 : 1;
+  // The legacy field remains a null/unknown compatibility slot in v2, not
+  // an applied input or a second configured value.
+  return { schemaVersion, date, inputs, key: receiptKey(schemaVersion, date, inputs) };
 }
 
 export function snapshotForActivity(
@@ -91,7 +95,9 @@ export function calculationSettings(
   return {
     cp: v.cp.value ?? defaults.cp,
     maxHR: v.maxHR.value ?? defaults.maxHR,
-    manualCP: v.manualCP.value,
+    // The existing processor adapter still calls this manualCP. In v2 it is
+    // derived exclusively from qualified Reference CP, never the archive.
+    manualCP: snapshot.schemaVersion === 2 ? assessReferenceCP(v.cp).referenceWatts : v.manualCP.value,
     manualWPrime: v.manualWPrime.value,
     cpMode: v.cpMode.value ?? defaults.cpMode,
     userWeight: kg === null ? null : weightUnit === 'lbs' ? kg / 0.45359237 : kg,
@@ -104,13 +110,14 @@ export function calculationSettings(
 }
 
 
-/** Compact exact semantic identity for the lightweight catalogue. Full
- * calculation inputs and record revisions remain in the IndexedDB summary.
- */
-export function profileSemanticKey(snapshot: ActivityProfileSnapshot): string {
-  return JSON.stringify([
+function receiptKey(schemaVersion: ActivityProfileSnapshot['schemaVersion'], date: ActivityProfileDate, inputs: AppliedProfileInputs): string {
+  return JSON.stringify(schemaVersion === 1 ? [date, inputs] : [2, date, inputs]);
+}
+
+function semanticInputs(snapshot: ActivityProfileSnapshot, kinds: readonly ProfileKind[]) {
+  return [
     snapshot.date.date, snapshot.date.provenance, 'timeZone' in snapshot.date ? snapshot.date.timeZone : null,
-    ...PROFILE_KINDS.map(kind => {
+    ...kinds.map(kind => {
       const input = snapshot.inputs[kind];
       const value = Array.isArray(input.value)
         ? input.value.map(zone => [zone.name, zone.percentMin, zone.percentMax, zone.color])
@@ -120,20 +127,70 @@ export function profileSemanticKey(snapshot: ActivityProfileSnapshot): string {
         'sourceActivityId' in input ? input.sourceActivityId : null,
         input.compatibility ?? null, input.sourceValue ?? null];
     }),
-  ]);
+  ];
 }
 
-/** Revision-only changes, including closing an interval at a future date,
- * do not change an older activity's effective values. Retain its original receipt.
- */
-export function profileInputsMatch(
-  stored: ActivityProfileSnapshot | undefined, current: ActivityProfileSnapshot,
-): boolean {
-  if (!stored || stored.schemaVersion !== 1 || !stored.inputs || !stored.date) return false;
+const referenceInputKinds = PROFILE_KINDS.filter(kind => kind !== 'manualCP');
+
+/** Compact exact semantic identity for the lightweight catalogue. Preserve
+ * the original v1 encoding; qualify v2 separately until guarded receipt
+ * and catalogue reconciliation can prove cross-version equivalence. */
+export function profileSemanticKey(snapshot: ActivityProfileSnapshot): string {
+  return JSON.stringify(snapshot.schemaVersion === 2
+    ? [2, ...semanticInputs(snapshot, referenceInputKinds)]
+    : semanticInputs(snapshot, PROFILE_KINDS));
+}
+
+/** Compare the unchanged inputs other than the retired override. This does
+ * not establish applied power-model equivalence by itself. */
+export function sameReferenceProfileInputs(a: ActivityProfileSnapshot, b: ActivityProfileSnapshot): boolean {
+  return JSON.stringify(semanticInputs(a, referenceInputKinds)) === JSON.stringify(semanticInputs(b, referenceInputKinds));
+}
+
+function validAppliedValue(kind: ProfileKind, input: AppliedValue<ProfileKind>): boolean {
+  if (!input || typeof input !== 'object') return false;
+  const {value, provenance} = input;
+  if (provenance === 'unknown') return value === null && Object.keys(input).length === 2;
+  if (!['legacy', 'configured_baseline', 'default', 'configured', 'estimated'].includes(provenance)) return false;
+  if ((provenance === 'configured' || provenance === 'estimated') &&
+      (!('recordId' in input) || typeof input.recordId !== 'string' || !input.recordId.trim() ||
+       !Number.isSafeInteger(input.revision) || input.revision < 1)) return false;
+  if (input.compatibility !== undefined || input.sourceValue !== undefined) {
+    if (kind !== 'cp' || provenance !== 'legacy' || input.compatibility !== 'legacy_cp_125_to_250' ||
+        input.sourceValue !== 125 || value !== 250) return false;
+  }
+  if (kind === 'cpMode') return value === 'manual' || value === 'estimated';
+  if (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions') {
+    return zoneDefinitionError(kind, value, provenance === 'legacy' || provenance === 'default') === null;
+  }
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/** Verify the version-specific self-consistency key and minimum input shape.
+ * The key detects mismatched receipt contents, not cryptographic authenticity. */
+export function profileReceiptIntegrity(snapshot: ActivityProfileSnapshot | undefined): snapshot is ActivityProfileSnapshot {
+  if (!snapshot || (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2) || !snapshot.inputs || !snapshot.date) return false;
   try {
-    return stored.key === JSON.stringify([stored.date, stored.inputs]) &&
-      profileSemanticKey(stored) === profileSemanticKey(current);
+    const date = snapshot.date;
+    if (date.provenance === 'unknown' ? date.date !== null
+      : !isProfileDate(date.date) || !['source_date', 'source_timezone', 'fallback_timezone'].includes(date.provenance) ||
+        (date.provenance !== 'source_date' && !isProfileTimeZone(date.timeZone))) return false;
+    if (Object.keys(snapshot.inputs).length !== PROFILE_KINDS.length ||
+        !PROFILE_KINDS.every(kind => validAppliedValue(kind, snapshot.inputs[kind]))) return false;
+    if (snapshot.schemaVersion === 2 && (snapshot.inputs.manualCP.value !== null ||
+        snapshot.inputs.manualCP.provenance !== 'unknown' || Object.keys(snapshot.inputs.manualCP).length !== 2)) return false;
+    return snapshot.key === receiptKey(snapshot.schemaVersion, date, snapshot.inputs);
   } catch {
     return false;
   }
+}
+
+/** Same-version qualification. Cross-version matching additionally requires
+ * the stored model evidence and a guarded catalogue/derivative transition. */
+export function profileInputsMatch(
+  stored: ActivityProfileSnapshot | undefined, current: ActivityProfileSnapshot,
+): boolean {
+  return profileReceiptIntegrity(stored) && profileReceiptIntegrity(current) &&
+    stored.schemaVersion === current.schemaVersion &&
+    profileSemanticKey(stored) === profileSemanticKey(current);
 }

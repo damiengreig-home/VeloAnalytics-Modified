@@ -37,8 +37,23 @@ export type ProfileRecord<K extends ProfileKind = ProfileKind> = {
 export type ProfileFallbacks = {
   [P in ProfileKind]?: { value: ProfileValues[P]; provenance: 'legacy' | 'default' | 'configured_baseline' };
 };
+export type LegacyCPKind = 'cp' | 'manualCP';
+export type RetiredCPImport = {
+  cp?: NonNullable<ProfileFallbacks['cp']>;
+  manualCP: NonNullable<ProfileFallbacks['manualCP']> | null;
+};
+export type RetiredCriticalPower = {
+  sourceSchemaVersion: 1 | 2 | 3;
+  records: ProfileRecord<LegacyCPKind>[];
+  fallbacks: Pick<ProfileFallbacks, LegacyCPKind>;
+  versionHighWater?: Partial<Record<LegacyCPKind, number>>;
+  /** Explicit legacy bundle imports, not active settings or dated history. */
+  legacyImports?: RetiredCPImport[];
+};
 export interface AthleteProfile {
-  schemaVersion: 1 | 2 | 3;
+  schemaVersion: 1 | 2 | 3 | 4;
+  /** Required migration evidence in schema 4; never used for resolution. */
+  retiredCriticalPower?: RetiredCriticalPower;
   records: ProfileRecord[];
   /** Schema 2: authoritative independent zone-number histories. */
   zoneVersions?: ZoneVersion[];
@@ -113,10 +128,19 @@ export function withFallbackActivityTimeZone(
 
 /** Validate the whole document before accepting it; do not silently repair corrupt history. */
 export function validateAthleteProfile(input: unknown): AthleteProfile {
-  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2 && input.schemaVersion !== 3) || !Array.isArray(input.records) ||
+  if (!object(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2 && input.schemaVersion !== 3 && input.schemaVersion !== 4) || !Array.isArray(input.records) ||
     !object(input.fallbacks) ||
     (input.fallbackTimeZone !== null && !isProfileTimeZone(input.fallbackTimeZone))) {
     throw new Error('Invalid or unsupported athlete profile schema');
+  }
+  const singleReference = input.schemaVersion === 4;
+  if (!singleReference && input.retiredCriticalPower !== undefined) {
+    throw new Error('Retired critical power requires profile schema 4');
+  }
+  if (singleReference && (input.records.some(r => object(r) && r.kind === 'manualCP') ||
+      Object.prototype.hasOwnProperty.call(input.fallbacks, 'manualCP') ||
+      (object(input.versionHighWater) && Object.prototype.hasOwnProperty.call(input.versionHighWater, 'manualCP')))) {
+    throw new Error('Schema 4 cannot contain active manual CP settings');
   }
   const ids = new Set<string>();
   const records: ProfileRecord[] = [];
@@ -209,7 +233,7 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     throw new Error('Independent zone history requires profile schema 2.');
   }
   let retiredZoneConfiguration: AthleteProfile['retiredZoneConfiguration'];
-  if (input.schemaVersion === 3) {
+  if (input.schemaVersion === 3 || singleReference) {
     if (records.some(r => r.kind === 'powerZoneDefinitions' || r.kind === 'hrZoneDefinitions')) throw new Error('Global zone configuration cannot contain dated zone records.');
     for (const kind of ['powerZoneDefinitions', 'hrZoneDefinitions'] as const) {
       const zones = fallbacks[kind]?.value;
@@ -221,9 +245,11 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
         (archive.source.schemaVersion !== 1 && archive.source.schemaVersion !== 2) || archive.source.retiredZoneConfiguration !== undefined) throw new Error('Invalid retired zone configuration archive');
       retiredZoneConfiguration = { referenceDate: archive.referenceDate, source: validateAthleteProfile(archive.source) };
     }
-  } else if (input.retiredZoneConfiguration !== undefined) throw new Error('Retired zone configuration requires profile schema 3.');
+  } else if (input.retiredZoneConfiguration !== undefined) throw new Error('Retired zone configuration requires profile schema 3 or 4.');
+  const retiredCriticalPower = singleReference ? validateRetiredCriticalPower(input.retiredCriticalPower) : undefined;
   return {
     schemaVersion: input.schemaVersion,
+    ...(retiredCriticalPower ? { retiredCriticalPower } : {}),
     ...(retiredZoneConfiguration ? { retiredZoneConfiguration } : {}),
     records,
     ...(zoneVersions ? { zoneVersions } : {}),
@@ -231,6 +257,52 @@ export function validateAthleteProfile(input: unknown): AthleteProfile {
     fallbacks,
     fallbackTimeZone: input.fallbackTimeZone as string | null,
     ...(Object.keys(versionHighWater).length ? { versionHighWater } : {}),
+  };
+}
+
+/** Validate the archived CP subset using the existing legacy record and interval
+ * rules without applying timeline chaining, resequencing or global-zone migration.
+ * Validated migration records already have allocated business versions. */
+function validateRetiredCriticalPower(input: unknown): RetiredCriticalPower {
+  const isCP = (kind: unknown): kind is LegacyCPKind => kind === 'cp' || kind === 'manualCP';
+  if (!object(input) || ![1, 2, 3].includes(input.sourceSchemaVersion as number) ||
+      Object.keys(input).some(key => !['sourceSchemaVersion', 'records', 'fallbacks', 'versionHighWater', 'legacyImports'].includes(key)) ||
+      !Array.isArray(input.records) || input.records.some(r => !object(r) || !isCP(r.kind) || r.version === undefined) ||
+      !object(input.fallbacks) || Object.keys(input.fallbacks).some(kind => !isCP(kind)) ||
+      (input.versionHighWater !== undefined && (!object(input.versionHighWater) ||
+        Object.keys(input.versionHighWater).some(kind => !isCP(kind))))) {
+    throw new Error('Invalid retired critical power archive');
+  }
+  const validated = validateAthleteProfile({
+    schemaVersion: 1, records: input.records, fallbacks: input.fallbacks,
+    fallbackTimeZone: null, versionHighWater: input.versionHighWater,
+  });
+  let legacyImports: RetiredCPImport[] | undefined;
+  if (input.legacyImports !== undefined) {
+    if (!Array.isArray(input.legacyImports)) throw new Error('Invalid retired critical power imports');
+    const seen = new Set<string>();
+    legacyImports = input.legacyImports.map(entry => {
+      const importedFallback = (value: unknown) => object(value) &&
+        Object.keys(value).every(key => key === 'value' || key === 'provenance') &&
+        value.provenance === 'legacy' && validValue('cp', value.value);
+      if (!object(entry) || Object.keys(entry).some(key => !isCP(key)) ||
+          (entry.manualCP !== null && !importedFallback(entry.manualCP)) ||
+          (entry.cp !== undefined && !importedFallback(entry.cp))) {
+        throw new Error('Invalid retired critical power import');
+      }
+      const canonical = { ...(entry.cp !== undefined ? { cp: entry.cp } : {}), manualCP: entry.manualCP } as RetiredCPImport;
+      const key = JSON.stringify(canonical);
+      if (seen.has(key)) throw new Error('Duplicate retired critical power import');
+      seen.add(key);
+      return structuredClone(canonical);
+    });
+  }
+  return {
+    sourceSchemaVersion: input.sourceSchemaVersion as RetiredCriticalPower['sourceSchemaVersion'],
+    records: validated.records.filter((record): record is ProfileRecord<LegacyCPKind> => isCP(record.kind)),
+    fallbacks: validated.fallbacks,
+    ...(input.versionHighWater !== undefined ? { versionHighWater: validated.versionHighWater ?? {} } : {}),
+    ...(legacyImports !== undefined ? { legacyImports } : {}),
   };
 }
 
@@ -272,7 +344,8 @@ export function resolveActivityProfileDate(
 export function resolveProfileValue<K extends ProfileKind>(
   profile: AthleteProfile, kind: K, date: string | null,
 ): ResolvedValue<K> {
-  if (profile.schemaVersion === 3 && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
+  if (profile.schemaVersion === 4 && kind === 'manualCP') return { value: null, provenance: 'unknown' };
+  if ((profile.schemaVersion === 3 || profile.schemaVersion === 4) && (kind === 'powerZoneDefinitions' || kind === 'hrZoneDefinitions')) {
     const fallback = profile.fallbacks[kind];
     return fallback ? structuredClone(fallback) as ResolvedValue<K> : { value: null, provenance: 'unknown' };
   }
