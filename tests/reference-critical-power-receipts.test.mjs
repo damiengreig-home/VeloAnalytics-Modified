@@ -152,3 +152,58 @@ test('schema-4 editor projection excludes the retired override and qualifies ben
   assert.match(referenceCPProvenance('estimated'),/not configured/);
   assert.match(referenceCPProvenance('legacy'),/Legacy/);
 });
+
+test('D8-F01 recovery preserves the first retired receipt across later corrections', async () => {
+  const { preserveReferenceCPReceipt } = await import('../src/lib/referenceCriticalPowerReceiptCompatibility.ts');
+  const {summary,points,current,catalogue} = boundCache();
+  const migrated = prepareEquivalentReferenceCPRefresh(summary,points,current,defaults,catalogue).summary;
+  const [, corrected] = snapshots({cp:195,manualCP:200,cpMode:'manual'});
+  const archive = migrated.retiredReferenceCPReceipt;
+  const recovered = preserveReferenceCPReceipt(migrated, corrected, 'recalculated');
+  assert.deepEqual(recovered, archive);
+  assert.notEqual(recovered, archive);
+  assert.notEqual(recovered.targetKey, corrected.key);
+  assert.deepEqual(preserveReferenceCPReceipt(summary,current,'recalculated'),
+    verifiedReceiptTransition(summary,current,'recalculated'));
+});
+
+test('D8-F02 unknown cycling date remains unqualified even when receipt identity matches', async () => {
+  const { canQualifyActivityProfileDate, catalogueProfileCurrent } = await import('../src/lib/athleteCalculationProfile.ts');
+  const legacy = withGlobalZoneConfiguration(migrateLegacyAthleteProfile({cp:180},defaults),defaults,date.localDate);
+  const migrated = migrateSingleReferenceCPProfile(legacy,defaults);
+  const undated = snapshotForActivity(migrated, {basis:'unknown'}, defaults);
+  const dated = snapshotForActivity(migrated,date,defaults);
+  assert.equal(profileInputsMatch(undated,undated),true);
+  assert.equal(canQualifyActivityProfileDate(undated,'cycling'),false);
+  assert.equal(catalogueProfileCurrent(profileSemanticKey(undated),undated,undefined),false);
+  assert.equal(catalogueProfileCurrent(profileSemanticKey(dated),dated,'cycling'),true);
+  assert.equal(catalogueProfileCurrent(profileSemanticKey(undated),dated,'cycling'),false);
+  assert.equal(canQualifyActivityProfileDate(undated,'strength'),true);
+});
+
+test('D8-F03 explicit absent estimates are distinct from missing or malformed evidence', async () => {
+  const { validStoredPowerEstimates } = await import('../src/lib/powerModelEvidence.ts');
+  for (const invalid of [null,undefined,{}, {cp:null}, {cp:null,wPrime:undefined}, {cp:0,wPrime:15000},
+    {cp:NaN,wPrime:null}, {cp:'180',wPrime:null}, {cp:180,wPrime:Infinity}, []]) {
+    assert.equal(validStoredPowerEstimates(invalid),false);
+  }
+  for (const valid of [{cp:null,wPrime:null},{cp:180,wPrime:null},{cp:null,wPrime:15000},{cp:180,wPrime:15000}]) {
+    assert.equal(validStoredPowerEstimates(valid),true);
+  }
+});
+
+test('D8-F04 recovered date reconciles complete catalogue projection for selection and batch', async () => {
+  const { reconciledProfileCatalogueRow } = await import('../src/lib/profileCataloguePersistence.ts');
+  const {summary,current,catalogue} = boundCache();
+  const stale={...catalogue,date:'2024-12-31',profileStartEvidence:{basis:'unknown'},bikeScore:999,originalFileName:'original.fit'};
+  const recovered={...summary,profileSnapshot:current,bikeScore:12,distance:321};
+  const result=reconciledProfileCatalogueRow(stale,recovered);
+  assert.equal(result.date,current.date.date);
+  assert.equal(result.profileInputIdentity,profileSemanticKey(current));
+  assert.deepEqual(result.profileStartEvidence,summary.profileStartEvidence);
+  assert.equal(result.bikeScore,12);
+  assert.equal(result.distance,321);
+  assert.equal(result.originalFileName,stale.originalFileName);
+  assert.equal(result.bikeId,stale.bikeId);
+  assert.equal(stale.bikeScore,999);
+});
