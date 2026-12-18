@@ -201,3 +201,4 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Added synthetic desktop qualification fixture and expanded tests. The actual browser migration, full approved-toolchain regression and production activation remain outstanding.
 - Prepared an exact-head owner-local synthetic qualification runner and a migration-specific 120/500/1500-activity scale fixture. Runner parser tests and syntax gates passed; actual approved Windows, browser and scale execution remain outstanding.
 - Corrected the owner qualification snapshot extractor after an early tracked-byte mismatch. Raw Git object extraction and per-object integrity verification replace checkout-converted archive content; protected identities and fail-closed checks remain unchanged.
+- Retain complete local fixture failure evidence with compact qualification receipts and add a digest-bound, provenance-labelled continuation for outstanding synthetic scale and desktop checks.
