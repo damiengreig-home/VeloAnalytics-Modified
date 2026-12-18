@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-ATH-027 isolated original FIT recovery qualification</title>
+<h1>VA-ATH-027 synthetic FIT recovery</h1>
+<pre id="result" data-status="running">Preparing synthetic origin</pre>
+<script type="module">
+import FitParser from 'fit-file-parser';
+import { syntheticRecoveryFit } from './synthetic-recovery-fit.mjs';
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { withGlobalZoneConfiguration } from '../../src/lib/globalZoneConfiguration.ts';
+import { putProfileRecord, validateAthleteProfile, withFallbackActivityTimeZone } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey, profileReceiptIntegrity } from '../../src/lib/athleteCalculationProfile.ts';
+import { normalizeFitData } from '../../src/lib/fitParserUtils.ts';
+import { processActivityData } from '../../src/services/activityProcessor.ts';
+import { calculatePowerCurve, calculateWPrimeBalance } from '../../src/services/metrics.ts';
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+
+const marker='va-ath-027-synthetic-desktop', own='va-ath-027-synthetic-recovery';
+const baselineKey=own+'-baseline', migratedKey=own+'-migrated';
+const result=document.getElementById('result');
+const check=(condition,message)=>{if(!condition)throw Error(message);};
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const bytesHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+const request=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+const rowNames=['recovery-virtual','recovery-undated'];
+async function readState(){
+  check(localStorage.getItem(own)==='ready' && localStorage.getItem(marker)==='ready','Unqualified origin');
+  const profile=validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY)));
+  const catalogue=JSON.parse(localStorage.getItem('veloanalytics_history'));
+  const db=await openHistoricalDatabase();
+  try{
+    const tx=db.transaction([stores.activities,stores.activityCurves,stores.state],'readonly');
+    const [rows,curves,state]=await Promise.all([request(tx.objectStore(stores.activities).getAll()),request(tx.objectStore(stores.activityCurves).getAll()),request(tx.objectStore(stores.state).get(HISTORICAL_STATE_ID))]);
+    check(rows.length===2 && catalogue.length===2 && rowNames.every(id=>rows.some(r=>r.id===id)&&catalogue.some(r=>r.id===id)),'Synthetic source/catalogue membership differs');
+    const sources={};
+    for(const {id,data} of rows){
+      const s=data.fullSummary,c=catalogue.find(r=>r.id===id);
+      check(data.originalFileBytes instanceof ArrayBuffer,'Original FIT bytes unavailable');
+      check(profileReceiptIntegrity(s.profileSnapshot),'Invalid source receipt');
+      sources[id]={key:s.profileSnapshot.key,version:s.profileSnapshot.schemaVersion,date:s.profileSnapshot.date.date,
+        provenance:s.profileSnapshot.date.provenance,evidence:s.profileStartEvidence,archive:s.retiredReferenceCPReceipt??null,
+        identity:c.profileInputIdentity,catalogueDate:c.date,catalogueEvidence:c.profileStartEvidence,
+        profileIdentity:profileSemanticKey(s.profileSnapshot),original:await bytesHash(data.originalFileBytes),
+        mass:s.powerProcessing?.virtualRiderMassKg??null,origin:s.powerProcessing?.origin,
+        power:data.fullData.map(p=>p.power??null),timestamps:data.fullData.map(p=>new Date(p.timestamp).toISOString()),
+        curve:curves.find(r=>r.id===id)?.analyticalIdentity??null};
+    }
+    return {schema:profile.schemaVersion,epoch:state.sourceEpoch,generation:state.published?.id??null,
+      ready:state.status==='ready'&&state.published?.sourceEpoch===state.sourceEpoch&&state.coverage?.ready===2&&state.coverage?.total===2,
+      sources};
+  }finally{db.close();}
+}
+function verifyBytes(before,after){
+  for(const id of rowNames){
+    check(before.sources[id].original===after.sources[id].original,'Original FIT bytes altered: '+id);
+    check(equal(before.sources[id].timestamps,after.sources[id].timestamps),'Source timestamp sequence altered: '+id);
+  }
+}
+async function inspectBlocked(){
+  const before=JSON.parse(localStorage.getItem(baselineKey)),after=await readState();
+  check(after.schema===4,'Schema-4 application startup not observed');
+  verifyBytes(before,after);
+  check(after.epoch===before.epoch&&!after.ready,'Blocked selection changed source or published a complete current generation');
+  for(const id of rowNames){
+    const a=after.sources[id],b=before.sources[id];
+    check(a.version===1&&a.key===b.key&&a.identity===b.identity&&a.archive===null&&a.catalogueDate===b.catalogueDate&&equal(a.catalogueEvidence,b.catalogueEvidence)&&equal(a.evidence,b.evidence)&&equal(a.power,b.power),'Blocked selection qualified or changed a receipt');
+  }
+  check(after.sources['recovery-undated'].date===null&&after.sources['recovery-undated'].evidence.basis==='unknown','Undated source changed');
+  return {epoch:after.epoch,unchanged:true};
+}
+async function inspectMigrated(){
+  const before=JSON.parse(localStorage.getItem(baselineKey)),after=await readState();
+  verifyBytes(before,after);
+  check(after.schema===4&&after.ready&&after.epoch>before.epoch,'Migration generation not ready');
+  for(const id of rowNames){
+    const a=after.sources[id],b=before.sources[id];
+    check(a.version===2&&profileReceiptIntegrity(a.archive?.previous)&&a.archive.previous.key===b.key&&a.archive.targetKey===a.key&&a.identity===a.profileIdentity&&a.curve,'Receipt transition or publication invalid: '+id);
+  }
+  const u=after.sources['recovery-undated'],v=after.sources['recovery-virtual'];
+  check(u.date==='2026-07-01'&&u.catalogueDate===u.date&&u.evidence.basis==='fit_session'&&u.evidence.instant==='2026-07-01T06:00:00.000Z'&&equal(u.catalogueEvidence,u.evidence)&&u.provenance==='fallback_timezone'&&u.archive.method==='recalculated','Original FIT date not recovered');
+  check(u.origin==='source'&&equal(u.power,before.sources['recovery-undated'].power),'Native measured power changed');
+  check(v.date==='2026-06-30'&&v.origin==='virtual'&&v.mass===70&&equal(v.power,before.sources['recovery-virtual'].power),'Virtual migration baseline changed');
+  localStorage.setItem(migratedKey,JSON.stringify(after));
+  return {epoch:after.epoch,generation:after.generation,date:u.date,virtualMass:v.mass};
+}
+async function correctMass(){
+  check(localStorage.getItem(migratedKey)!==null,'Migration inspection required');
+  const before=JSON.parse(localStorage.getItem(migratedKey)),current=await readState();
+  check(equal(current,before),'Source changed before synthetic correction');
+  const profile=validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY)));
+  const corrected=putProfileRecord(profile,{id:'synthetic-recovery-body-mass',kind:'bodyMassKg',from:'2026-06-30',to:'2026-07-01',value:90,revision:1,provenance:'configured'});
+  localStorage.setItem(ATHLETE_PROFILE_STORAGE_KEY,JSON.stringify(corrected));
+  check(equal(validateAthleteProfile(JSON.parse(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY))),corrected),'Synthetic profile correction readback failed');
+  return true;
+}
+async function inspectRecovered(){
+  const before=JSON.parse(localStorage.getItem(migratedKey)),after=await readState();
+  verifyBytes(before,after);
+  check(after.ready&&after.epoch===before.epoch+1&&after.generation!==before.generation,'Later recovery did not commit exactly one source and publish');
+  const v=after.sources['recovery-virtual'],old=before.sources['recovery-virtual'];
+  check(v.version===2&&v.key!==old.key&&v.identity===v.profileIdentity&&v.date===old.date&&v.mass===90&&v.origin==='virtual','Corrected virtual recovery receipt not applied');
+  check(equal(v.archive,old.archive)&&v.archive.targetKey===old.key,'Original migration receipt/target lost or replaced');
+  check(v.power.some((p,i)=>Number.isFinite(p)&&p!==old.power[i])&&v.curve!==old.curve,'Virtual power and numerical curve were not rematerialised');
+  check(equal(after.sources['recovery-undated'],before.sources['recovery-undated']),'Unaffected recovered activity changed');
+  return {epoch:after.epoch,generation:after.generation,virtualMass:v.mass,archivePreserved:true,originalBytesPreserved:true,unaffectedSourcePreserved:true};
+}
+async function seed(){
+  check(localStorage.length===0,'Refusing a nonempty localStorage origin');
+  check(typeof indexedDB.databases==='function'&&(await indexedDB.databases()).length===0,'Refusing existing or unverified database origin');
+  let profile=withGlobalZoneConfiguration(migrateLegacyAthleteProfile({cp:180,manualCP:180,cpMode:'manual',manualWPrime:15000,userWeight:70,weightUnit:'kg'},PROFILE_DEFAULTS),PROFILE_DEFAULTS,'2026-01-01');
+  profile=withFallbackActivityTimeZone(profile,'UTC',null);
+  const catalogue=[],changes=[];
+  for(const [id,date,native] of [['recovery-virtual','2026-06-30',false],['recovery-undated','2026-07-01',true]]){
+    const bytes=syntheticRecoveryFit(date,native).buffer;
+    const parsed=await new Promise((resolve,reject)=>{
+      new FitParser({force:true,speedUnit:'km/h',lengthUnit:'m',temperatureUnit:'celsius'}).parse(bytes,(err,raw)=>{
+        if(err)reject(err);else{try{resolve(normalizeFitData(raw,bytes));}catch(e){reject(e);}}
+      });
+    });
+    check(parsed.points.length===181&&parsed.sportMeta.profileStartEvidence?.basis==='fit_session'&&parsed.sportMeta.profileStartEvidence.instant===date+'T06:00:00.000Z','Synthetic FIT native session parsing failed');
+    check(parsed.points.every(p=>Number.isFinite(p.speed)&&p.speed>0)&&parsed.points.some(p=>p.power>0)===native,'Synthetic FIT telemetry parsing failed');
+    const evidence=native?{basis:'unknown'}:parsed.sportMeta.profileStartEvidence;
+    const receipt=snapshotForActivity(profile,evidence,PROFILE_DEFAULTS);
+    const {summary}=await processActivityData(parsed.points,id+'.fit',{...calculationSettings(receipt,PROFILE_DEFAULTS),profileStartEvidence:evidence,profileSnapshot:receipt,bikeWeight:9,enableVirtualPower:true,ridingPosition:'hoods',surfaceType:'road',sportCategory:'cycling',source:'fit',
+      workerCalculatePowerCurve:async p=>calculatePowerCurve(p),workerEstimateCPWPrime:async()=>({cp:210,wPrime:14000}),workerCalculateWPrimeBalance:async(p,cp,w)=>calculateWPrimeBalance(p,cp,w)},parsed.laps);
+    check(summary.powerProcessing.origin===(native?'source':'virtual')&&parsed.points.some(p=>p.power>0),'Synthetic legacy processing failed');
+    const {profileSnapshot,powerProcessing,powerModel,...rest}=summary;
+    catalogue.push({...rest,id,date:native?'2026-07-02':date,startTime:summary.startTime.toISOString(),profileInputIdentity:profileSemanticKey(receipt),bikeId:'default-bike',cp:180,originalFileName:id+'.fit'});
+    changes.push({kind:'put',row:{id,data:{fullSummary:summary,fullData:parsed.points,originalFileBytes:bytes,originalFileName:id+'.fit',originalFileType:'application/octet-stream'}}});
+  }
+  const db=await openHistoricalDatabase();
+  try{await commitHistoricalSourceChanges(db,changes);}finally{db.close();}
+  localStorage.setItem(ATHLETE_PROFILE_STORAGE_KEY,JSON.stringify(profile));
+  localStorage.setItem('veloanalytics_history',JSON.stringify(catalogue));
+  localStorage.setItem('veloanalytics_virtual_power','true');
+  localStorage.setItem(marker,'ready');localStorage.setItem(own,'ready');
+  localStorage.setItem(baselineKey,JSON.stringify(await readState()));
+}
+try{
+  check(location.protocol==='http:'&&location.hostname==='127.0.0.1'&&import.meta.env.VITE_SINGLE_REFERENCE_CP_PROFILE==='true','Isolated qualification origin/build required');
+  if(localStorage.getItem(own)!=='ready')await seed();
+  check(localStorage.getItem(baselineKey)!==null,'Synthetic baseline missing');
+  window.vaRecovery={inspectBlocked,inspectMigrated,correctMass,inspectRecovered};
+  result.dataset.status='ready';result.textContent='Synthetic recovery fixture ready';
+}catch(error){result.dataset.status='failed';result.textContent=String(error);}
+</script>
