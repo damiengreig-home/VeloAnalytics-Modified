@@ -34,3 +34,48 @@ test('regression receipt requires one complete TAP summary and no skipped cases'
     assert.throws(() => parseTapSummary(value));
   }
 });
+
+test('raw blob materialisation preserves LF and binary bytes despite checkout conversion settings', async () => {
+  const { materialiseGitBlobs } = await import('../scripts/qualify-va-ath-027.mjs');
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(),'va-ath-027-raw-blob-test-'));
+  try {
+    const objects=join(root,'objects'), output=join(root,'output');
+    mkdirSync(objects);mkdirSync(output);
+    const git=(args,input)=> {
+      const ret=spawnSync('git',args,{cwd:objects,input,shell:false});
+      assert.equal(ret.status,0,ret.stderr?.toString());
+      return ret.stdout;
+    };
+    git(['init','--bare']);
+    git(['config','core.autocrlf','true']);
+    const text=Buffer.from('first\nsecond\n');
+    const binary=Buffer.from([0,13,10,255,10,128,0]);
+    const empty=Buffer.alloc(0);
+    const data=[['.env.example',text],['icons/test.bin',binary],['empty',empty]];
+    const rows=data.map(([path,bytes])=>({path,sha:git(['hash-object','-w','--stdin'],bytes).toString().trim()}));
+    assert.equal(materialiseGitBlobs(rows,objects,output),3);
+    for(const [path,bytes] of data)assert.deepEqual(readFileSync(join(output,path)),bytes);
+    assert.throws(()=>materialiseGitBlobs(rows,objects,output),'existing output must not be overwritten');
+    for(const [path,bytes] of data)assert.deepEqual(readFileSync(join(output,path)),bytes);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test('raw blob batch parser rejects truncation, non-blob and incorrect content', async () => {
+  const { parseGitBlobBatch } = await import('../scripts/qualify-va-ath-027.mjs');
+  const { createHash } = await import('node:crypto');
+  const bytes=Buffer.from('line\n');
+  const sha=createHash('sha1').update(Buffer.from('blob 5\0')).update(bytes).digest('hex');
+  const rows=[{path:'.env.example',sha}];
+  const valid=Buffer.concat([Buffer.from(sha+' blob 5\n'),bytes,Buffer.from('\n')]);
+  assert.deepEqual(parseGitBlobBatch(rows,valid),[bytes]);
+  for(const raw of [
+    valid.subarray(0,-1),Buffer.concat([valid,Buffer.from('x')]),
+    Buffer.concat([Buffer.from(sha+' tree 5\n'),bytes,Buffer.from('\n')]),
+    Buffer.concat([Buffer.from(sha+' blob 5\n'),Buffer.from('evil\n\n')]),
+    Buffer.from(sha+' missing\n')
+  ])assert.throws(()=>parseGitBlobBatch(rows,raw));
+});

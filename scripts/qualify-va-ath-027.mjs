@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,47 @@ export function parseGitTree(raw) {
   });
   check(rows.length > 0 && new Set(rows.map(row => row.path.toLowerCase())).size === rows.length, 'Empty or ambiguous tree');
   return rows;
+}
+
+/** Decode raw git cat-file --batch output without text or newline conversion.
+ * Verify the complete response before any candidate files are materialised. */
+export function parseGitBlobBatch(rows, raw) {
+  check(Buffer.isBuffer(raw), 'Expected binary Git blob response');
+  let offset=0;
+  const payloads=rows.map(row=>{
+    const end=raw.indexOf(10,offset);
+    check(end!==-1 && end-offset<=128,'Missing Git blob header: '+row.path);
+    const match=/^([0-9a-f]{40}) blob ([0-9]+)$/.exec(raw.subarray(offset,end).toString('ascii'));
+    check(match&&match[1]===row.sha,'Unexpected Git blob identity/type: '+row.path);
+    const length=Number(match[2]), start=end+1, stop=start+length;
+    check(Number.isSafeInteger(length)&&length>=0&&stop<raw.length&&raw[stop]===10,'Truncated Git blob payload: '+row.path);
+    const bytes=raw.subarray(start,stop);
+    check(blobIdentity(bytes)===row.sha,'Git blob content mismatch: '+row.path);
+    offset=stop+1;
+    return bytes;
+  });
+  check(offset===raw.length,'Unexpected trailing Git blob response');
+  return payloads;
+}
+
+/** Read committed object bytes, never working-tree or git archive bytes. Git
+ * archive may apply checkout conversion (including core.autocrlf). */
+export function materialiseGitBlobs(rows, sourceRoot, snapshotRoot) {
+  check(readdirSync(snapshotRoot).length===0,'Candidate snapshot must be empty');
+  // Revalidate externally supplied inventory before constructing filesystem paths.
+  parseGitTree(rows.map(row=>'100644 blob '+row.sha+'\t'+row.path+'\0').join(''));
+  const result=spawnSync('git',['cat-file','--batch'],{
+    cwd:sourceRoot,input:rows.map(row=>row.sha+'\n').join(''),shell:false,
+    timeout:120000,maxBuffer:32*1024*1024,env:safeEnvironment()
+  });
+  check(!result.error&&result.status===0,'Raw committed blob extraction failed');
+  const bytes=parseGitBlobBatch(rows,result.stdout);
+  for(let i=0;i<rows.length;i++){
+    const file=join(snapshotRoot,rows[i].path);
+    mkdirSync(dirname(file),{recursive:true});
+    writeFileSync(file,bytes[i],{flag:'wx'});
+  }
+  return verifySnapshot(rows,snapshotRoot);
 }
 
 export function auditIsEmpty(raw) {
@@ -229,10 +270,9 @@ async function main(){
     stage('candidate-inventory');
     rows=parseGitTree(git(['ls-tree','-r','-z','HEAD'],root));
     for(const [path,sha] of Object.entries(protectedBlobs))check(rows.find(row=>row.path===path)?.sha===sha,'Protected blob differs: '+path);
-    const archive=join(runRoot,'candidate.tar');
-    run('archive','git',['archive','--format=tar','--output='+archive,'HEAD'],root);
-    run('extract','tar.exe',['-xf',archive,'-C',snapshot],root);
-    tracked=verifySnapshot(rows,snapshot);passed('candidate-inventory',{tracked});
+    stage('materialise-committed-blobs');
+    tracked=materialiseGitBlobs(rows,root,snapshot);
+    passed('candidate-inventory',{tracked,representation:'raw Git blob bytes'});
     receipt.node=process.version;receipt.bun=run('bun-version','bun.exe',['--version']).trim();check(receipt.bun==='1.4.5','Approved Bun 1.4.5 required');
     passed('toolchain',{node:receipt.node,bun:receipt.bun});
     const audit=run('bun-audit','bun.exe',['audit','--json']);check(auditIsEmpty(audit),'Nonempty or unrecognised audit report; separate disposition required');passed('bun-audit',{advisories:0});
