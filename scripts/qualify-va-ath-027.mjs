@@ -354,7 +354,7 @@ async function desktop(cdp,base){
   return {status:'pass',checks:['Reference-only Athlete tables','Activity Refresh All','Injected catalogue write failure with blocked progress','Reload and retry without duplicate source replacement','Original receipt and curve preservation','Reopen generation and epoch unchanged at bounded observation']};
 }
 
-async function recoveryDesktop(cdp,base){
+async function recoveryDesktop(cdp,base,checkpoint){
   const fixtureUrl=base+'/tests/browser/single-reference-cp-recovery.html',appUrl=base+'/?page=activity';
   const openFixture=async()=>{
     await navigate(cdp,fixtureUrl);
@@ -370,7 +370,12 @@ async function recoveryDesktop(cdp,base){
   const blocked=async()=>until(()=>cdp.evaluate(`[...document.querySelectorAll('[role="alert"]')].some(e=>e.textContent.includes('Activity local date unresolved'))&&!Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes('Applied athlete profile:'))`),60000,'Unresolved selection withheld');
   const selectedDate=async date=>until(()=>cdp.evaluate(`Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes(${JSON.stringify('Applied athlete profile: '+date)}))`),60000,'Qualified selected date '+date);
   const refresh=async count=>{
-    await until(()=>cdp.evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==='+JSON.stringify('Refresh All ('+count+')')+'&&!b.disabled);if(!b)return false;b.click();return true})()'),60000,'Expected affected activity count '+count);
+    try{
+      await until(()=>cdp.evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==='+JSON.stringify('Refresh All ('+count+')')+'&&!b.disabled);if(!b)return false;b.click();return true})()'),60000,'Expected affected activity count '+count);
+    }catch(error){
+      const controls=await cdp.evaluate('Array.from(document.querySelectorAll("button")).filter(b=>b.textContent.trim().startsWith("Refresh All (")).map(b=>({label:b.textContent.trim(),disabled:b.disabled}))').catch(()=>null);
+      checkpoint('refresh-count-failure',{expected:count,controls});throw error;
+    }
     await until(()=>cdp.evaluate(`Array.from(document.querySelectorAll('[role="status"]')).some(e=>e.textContent.includes(${JSON.stringify(count+'/'+count+' processed · '+count+' qualified · 0 blocked')}))`),180000,'Recovery qualified progress');
   };
   const ready=()=>cdp.evaluate(`(async()=>{const raw=JSON.parse(localStorage.getItem('veloanalytics_history')||'[]');if(raw.length!==2||raw.some(r=>!r.profileInputIdentity||JSON.parse(r.profileInputIdentity)[0]!==2))return null;if(!(await indexedDB.databases()).some(d=>d.name==='VeloAnalyticsDB'))return null;return await new Promise(resolve=>{const open=indexedDB.open('VeloAnalyticsDB');open.onerror=()=>resolve(null);open.onsuccess=()=>{const db=open.result;const tx=db.transaction('historicalMetricState','readonly'),r=tx.objectStore('historicalMetricState').get('historical-curves');tx.oncomplete=()=>{db.close();const s=r.result;resolve(s?.status==='ready'&&s.published?.sourceEpoch===s.sourceEpoch&&s.coverage?.ready===2&&s.coverage?.total===2?{epoch:s.sourceEpoch,generation:s.published.id}:null);};tx.onabort=()=>{db.close();resolve(null);};};});})()`);
@@ -380,13 +385,18 @@ async function recoveryDesktop(cdp,base){
   await openApp();await select('recovery-undated');await blocked();
   await openFixture();const reopened=await invoke('inspectBlocked');
   check(first.unchanged&&reopened.unchanged&&first.epoch===reopened.epoch,'Unresolved selection/reopen changed source');
+  checkpoint('blocked-selection-and-reopen',{first,reopened});
   await openApp();await refresh(2);await until(ready,180000,'Initial recovery generation');
   await select('recovery-undated');await selectedDate('2026-07-01');
   await openFixture();const migrated=await invoke('inspectMigrated');
-  check(await invoke('correctMass'),'Synthetic dated mass correction failed');
+  checkpoint('initial-recovery-inspected',migrated);
+  const correction=await invoke('correctMass');
+  check(JSON.stringify(correction?.affected)===JSON.stringify(['recovery-virtual']),'Synthetic dated mass correction failed');
+  checkpoint('canonical-mass-correction',correction);
   await openApp();await refresh(1);const later=await until(ready,180000,'Later FIT recovery generation');
   await select('recovery-virtual');await selectedDate('2026-06-30');
   await openFixture();const recovered=await invoke('inspectRecovered');
+  checkpoint('later-recovery-inspected',recovered);
   await openApp();await select('recovery-virtual');await selectedDate('2026-06-30');await sleep(2000);
   const final=await until(ready,60000,'Recovered generation reopen');
   check(final.epoch===later.epoch&&final.generation===later.generation&&recovered.epoch===final.epoch,'Reopen replaced recovered source or generation');
@@ -461,7 +471,8 @@ async function main(){
       stage('recovery-dev-server');viteServer=await server(vite,snapshot,logs,'dev',true);
       stage('browser-recovery');browser=await openBrowser(edge,runRoot,logs,'recovery');receipt.edge=browser.version;record();
       check(receipt.edge===receipt.recoveryPredecessor.edge,'Recovery browser differs from qualified predecessor');
-      receipt.recovery=await recoveryDesktop(browser.cdp,viteServer.base);record();
+      receipt.recoveryProgress=[];record();
+      receipt.recovery=await recoveryDesktop(browser.cdp,viteServer.base,(name,details)=>{receipt.recoveryProgress.push({name,details});record();});record();
       await closeBrowser(browser);browser=null;await stop(viteServer.child);viteServer=null;
       receipt.status='pass';receipt.scope='Targeted synthetic original-FIT recovery and unresolved-date browser qualification only; unaffected gates retained at pinned predecessor; private migration and release excluded';
       return;
