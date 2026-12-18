@@ -199,3 +199,13 @@ test('schema 4 coordinated restore rolls back the canonical archive on failure',
   assert.equal(s.getItem(ATHLETE_PROFILE_STORAGE_KEY), raw);
   assert.equal(s.getItem('veloanalytics_theme'), 'light');
 });
+
+test('ordinary application startup and restore explicitly select the same schema-4 policy without an origin gate', async () => {
+  const {readFileSync}=await import('node:fs');
+  const startup=readFileSync(new URL('../src/hooks/useCanonicalAthleteSettings.ts',import.meta.url),'utf8');
+  const shared=readFileSync(new URL('../src/hooks/useSharedSettings.ts',import.meta.url),'utf8');
+  assert.match(startup,/const profilePolicy: AthleteProfilePolicy = 'single_reference_cp';/);
+  assert.match(startup,/loadOrMigrateAthleteProfile\(localStorage, defaults, profilePolicy\)/);
+  assert.doesNotMatch(startup,/VITE_SINGLE_REFERENCE_CP_PROFILE|va-ath-027-synthetic-desktop|location\.(?:hostname|protocol)/);
+  assert.match(shared,/normalizeAiSettings, DEFAULT_PMC_INCLUDED_SPORTS, canonical\.profilePolicy/);
+});
