@@ -79,3 +79,51 @@ test('raw blob batch parser rejects truncation, non-blob and incorrect content',
     Buffer.from(sha+' missing\n')
   ])assert.throws(()=>parseGitBlobBatch(rows,raw));
 });
+
+test('compact scale evidence retains failure diagnostics without catalogue identities', async () => {
+  const { summariseFixture } = await import('../scripts/qualify-va-ath-027.mjs');
+  const result=summariseFixture('historical-scale.html?size=1500',JSON.stringify({
+    size:1500,status:'fail',reason:'Latency target missed',cleanup:'PASS',
+    lookup:{p95Ms:20,maxMs:30},period:{p95Ms:220,maxMs:280},
+    latencyTargets:{periodEverySampleAtMost250:false},
+    legacy:{sourceReads:1500,revision:{catalogueIdentity:'large'}},unused:'large'
+  })).summary;
+  assert.equal(result.period.maxMs,280);
+  assert.equal(result.latencyTargets.periodEverySampleAtMost250,false);
+  assert.equal(result.cleanup,'PASS');
+  assert.deepEqual(result.legacy,{sourceReads:1500});
+  assert.ok(!Object.hasOwn(result,'unused'));
+});
+
+test('continuation rejects changed runtime, fixture and dependency paths', async () => {
+  const { validateContinuationChanges } = await import('../scripts/qualify-va-ath-027.mjs');
+  assert.doesNotThrow(()=>validateContinuationChanges(['scripts/qualify-va-ath-027.mjs','HANDOFF.md']));
+  for(const paths of [[],['src/App.tsx'],['tests/browser/historical-scale.html'],['bun.lock'],['.env.example']])
+    assert.throws(()=>validateContinuationChanges(paths));
+});
+
+test('continuation requires pinned bytes and complete ordered predecessor evidence', async () => {
+  const { continuationEvidence } = await import('../scripts/qualify-va-ath-027.mjs');
+  const { createHash } = await import('node:crypto');
+  const browser=['historical-schema.html','historical-source-transactions.html','historical-original-cache.html','historical-jobs.html','historical-generations.html','historical-concurrency.html',...['120','500'].flatMap(size=>['historical-scale.html?size='+size,'single-reference-cp-scale.html?size='+size])]
+    .map(fixture=>({fixture,status:'pass',output:fixture.includes('scale.html?')?'{"status":"pass"}':'PASS'}));
+  const stages=['candidate-inventory','toolchain','bun-audit','frozen-install','dependency-diagnostics','node-regression','typescript','production-build','production-http','preservation'].map(name=>({name,status:'pass'}));
+  Object.assign(stages[9],{checkout:'pass',trackedSnapshot:288});
+  const receipt={workPackage:'VA-ATH-027',revision:'3ca482ecfa91409e4004eff63fcce12d07f677d3',status:'fail',stage:'browser historical-scale.html?size=1500',desktop:null,node:'v24.23.0',bun:'1.4.5',edge:'Edg/159.0.4402.55',stages,browser};
+  const encode=value=>Buffer.from(JSON.stringify(value));
+  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const raw=encode(receipt);
+  assert.throws(()=>continuationEvidence(raw),'production digest must refuse synthetic receipt');
+  const prior=continuationEvidence(raw,digest(raw));
+  assert.equal(prior.browser.length,10);
+  assert.ok(prior.browser.every(row=>row.provenance==='prior-revision'&&row.revision===receipt.revision));
+  for(const variant of [
+    {...receipt,browser:browser.slice(1)},
+    {...receipt,browser:[...browser.slice(0,9),{...browser[9],status:'fail'}]},
+    {...receipt,stages:stages.slice(0,9)},
+    {...receipt,cleanupFailures:[{}]},
+    {...receipt,edge:'different'},
+    {...receipt,revision:'a'.repeat(40)}
+  ]){const bytes=encode(variant);assert.throws(()=>continuationEvidence(bytes,digest(bytes)));}
+  assert.throws(()=>continuationEvidence(encode({...receipt,stage:'other'}),digest(raw)));
+});
