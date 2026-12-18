@@ -108,6 +108,8 @@ VA-ATH-004 is owner accepted and integrated (PR #6). VA-UI-024 owner accepted an
 
 - D8 corrective Option A approved and implemented; independent static re-review closed D8-F01–F04 at `0a948bbf22080108de1eba38050c66ba5bedee0b` with no new blocking findings. Focused Node 24.24.0 15/15, runner 9/9, broader 267 pass and one missing-dependency module, supplementary fail-closed unused styling-import integration 8/8. Runtime/test blob identities verified. Desktop runner extension at `637b095ff21563be44c4740fcef2e194df141d4f` injects catalogue-only write failure, verifies committed source and stale catalogue, then reloads/retries with unchanged epoch. Browser execution pending; actual original-FIT later recovery and unknown-date selected/reload integration are not end-to-end qualified. See WORK-PACKAGES for limits and source evidence.
 
+- Narrow independent runner re-review at `a6b08686d7c81fcf5e893d53939c95ef07243c4b`: no static execution blocker found in fault injection, blocked progress, reload/retry and unchanged source epoch checks. No browser execution; intermediate generation withholding and physical quota exhaustion remain unqualified.
+
 ## Next authorised action
 
 Run fresh isolated Windows exact-head VA-ATH-027 qualification using approved Node 24.23.0 and Bun 1.4.5; do not use the prior continuation receipt since application runtime changed. Reconcile the resulting receipt and outstanding end-to-end risk evidence. Keep qualification-only switch and ordinary schema-3 production policy intact pending separate owner activation authority. No private migration, dependency change, CI dispatch, owner merge, release, worktree or native build. Roadmap remains in progress.
