@@ -23,3 +23,9 @@ Both file CRCs passed. Neither contained native record PCO fields 67/68, power p
 | Position timeline | `CyclingDynamicsCharts.tsx:607–615` | Non-standing points can appear seated |
 
 Line numbers are from the baseline revision and may have drifted. Missing values stay unavailable, never zero or seated; an explicitly recorded `0 MM` is valid. Time-weight position by timestamps and timer state, not row counts. Verify decoder aliases and event payloads against fixtures before changing algorithms. Retain TE, PS and balance independently of PCO and position availability.
+
+## VA-DYN-007 synthetic decoder verification
+
+- Garmin FIT C++ profile 21.223.0 and the FIT protocol define native record PCO fields 67 and 68 as signed millimetres with invalid sentinel 127. The installed `fit-file-parser` 2.3.3 returned `left_pco: 0` and `right_pco: -8` from native synthetic bytes and omitted the sentinel.
+- The same fixture returned event 44 as `rider_position_change` with numeric payloads 2, 3, 1 and 9. The application handles 2 and 3 as transitions and treats 9 as unknown. Timer start and stop-all decoded as `start` and `stop_all`.
+- A developer field can overwrite a native name in the pinned decoder. A matching field description therefore withholds the affected native claim for that file. Synthetic checks establish decoder and application behaviour within the tested encodings.

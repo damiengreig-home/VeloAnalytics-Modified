@@ -1,3 +1,5 @@
+import { qualifiedDynamicsPoint } from './lib/cyclingDynamicsEvidence';
+import { showDynamicsMetric } from './lib/cyclingDynamicsPreferences';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LayoutList, Loader2, RefreshCw, Upload, CheckCircle2, Play, Pause, AlertCircle } from 'lucide-react';
@@ -73,7 +75,7 @@ export default function App() {
   
   const {
     history,
-    data, setData,
+    data: activityData, setData,
     summary, setSummary,
     estimatedCp, setEstimatedCp,
     cpWPrime, setCpWPrime,
@@ -98,6 +100,7 @@ export default function App() {
     updateActivityBike,
     updateActivitySummary
   } = useActivityHistory({ workers, settings });
+  const data = React.useMemo(() => activityData.map(qualifiedDynamicsPoint), [activityData]);
   const performance = usePerformanceScope(history, settings.athleteProfile.fallbackTimeZone, staleProfileActivityIds, trainingLoadRange, volumeTrendsRange, workers.calculatePMC);
   const trainingLoadData = performance.load;
 
@@ -898,20 +901,22 @@ export default function App() {
 
 
 
+  const hasPco = data.some(p => p.leftPco !== undefined || p.rightPco !== undefined);
+  const hasPosition = data.some(p => p.riderPosition !== undefined || p.riderPositionIntervals?.some(interval => interval.position !== "unknown" && interval.position !== "unqualified"));
+  const showPco = showDynamicsMetric(settings.pcoVisibility, hasPco);
+  const showPosition = showDynamicsMetric(settings.riderPositionVisibility, hasPosition);
   const dynamicsMetricsConfig = React.useMemo(() => {
     const base: Record<string, { label: string, color: string, unit: string }> = {};
     const hasDynamics = summary?.cyclingDynamics?.hasDynamics;
     const hasBalance = Boolean((data && data.some(p => typeof p.leftRightBalance === 'number')) || (hasDynamics && typeof summary?.cyclingDynamics?.avgLeftBalance === 'number'));
-    const hasPco = Boolean((data && data.some(p => typeof p.leftPco === 'number' || typeof p.rightPco === 'number')) || (hasDynamics && summary?.cyclingDynamics?.hasPco));
     const hasPPStart = Boolean((data && data.some(p => typeof p.leftPowerPhaseStart === 'number' || typeof p.rightPowerPhaseStart === 'number')) || (hasDynamics && summary?.cyclingDynamics?.hasPowerPhase));
     const hasPPEnd = Boolean((data && data.some(p => typeof p.leftPowerPhaseEnd === 'number' || typeof p.rightPowerPhaseEnd === 'number')) || (hasDynamics && summary?.cyclingDynamics?.hasPowerPhase));
-    const hasPosition = Boolean((data && data.some(p => p.riderPosition !== undefined)) || (hasDynamics && summary?.cyclingDynamics?.seatedSeconds !== undefined));
 
     // 1. L/R Balance MUST be FIRST
     if (hasBalance) {
       base.leftRightBalance = { label: 'L/R BALANCE', color: METRIC_COLORS.leftRightBalance.hex, unit: '%' };
     }
-    if (hasPco) {
+    if (showPco && hasPco) {
       base.leftPco = { label: 'LEFT PCO', color: METRIC_COLORS.pcoLeft.hex, unit: 'MM' };
       base.rightPco = { label: 'RIGHT PCO', color: METRIC_COLORS.pcoRight.hex, unit: 'MM' };
     }
@@ -921,7 +926,7 @@ export default function App() {
     if (hasPPEnd) {
       base.powerPhaseEnd = { label: 'POWER PHASE: END', color: METRIC_COLORS.powerPhaseEnd.hex, unit: '°' };
     }
-    if (hasPosition) {
+    if (showPosition && hasPosition) {
       base.riderPosition = { label: 'RIDER POSITION', color: METRIC_COLORS.riderPosition.hex, unit: '' };
     }
     if (data && data.some(p => typeof p.leftTorqueEffectiveness === 'number' || typeof p.rightTorqueEffectiveness === 'number')) {
@@ -932,7 +937,7 @@ export default function App() {
     }
 
     return base;
-  }, [data, summary]);
+  }, [data, summary, hasPco, hasPosition, showPco, showPosition]);
 
   const currentLaps = React.useMemo(() => {
     if (!summary || !data || data.length === 0) return [];
@@ -990,7 +995,7 @@ export default function App() {
 
 
   const showMetrics = data.length > 2 && Object.keys(metricsConfig).length > 0;
-  const showDynamics = Boolean(isCyclingActivity && summary?.cyclingDynamics?.hasDynamics);
+  const showDynamics = isCyclingActivity && (Object.keys(dynamicsMetricsConfig).length > 0 || showPco || showPosition);
   const showMap = gpsPoints.length > 0;
   const showPower = Boolean(summary && (isCyclingActivity || (summary.avgPower || 0) > 0));
   const showLaps = currentLaps.length > 0 && summary?.sportCategory !== 'strength';
@@ -1118,8 +1123,8 @@ export default function App() {
               strength={{ isExpanded: isStrengthExpanded, setIsExpanded: setIsStrengthExpanded, summary, weightUnit, currentActivityId, onUpdateSummary: updateActivitySummary }}
               swim={{ isExpanded: isSwimExpanded, setIsExpanded: setIsSwimExpanded, summary }}
               metrics={{ isChartExpanded, setIsChartExpanded, metricsConfig, activeMetrics: validActiveMetrics, setActiveMetrics, smoothingWindow: metricSmoothingWindow, setSmoothingWindow: setMetricSmoothingWindow, smoothedData: metricSmoothedData, rawData: data, summary, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, estimatedCp: summary.powerModel?.estimated.cp ?? null, cp: activitySettings.cp, manualCP: activitySettings.manualCP, powerZoneDefinitions: activitySettings.powerZoneDefinitions, hrZoneDefinitions: activitySettings.hrZoneDefinitions, maxHR: activitySettings.maxHR, cpMode: activitySettings.cpMode, sportCategory: summary.sportCategory }}
-              dynamicsTimeline={{ summary, data, dynamicsMetricsConfig, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, isExpanded: isCyclingDynamicsChartsExpanded, setIsExpanded: setIsCyclingDynamicsChartsExpanded }}
-              dynamics={{ summary, data, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
+              dynamicsTimeline={{ summary, data, showPco, showPosition, dynamicsMetricsConfig, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, isExpanded: isCyclingDynamicsChartsExpanded, setIsExpanded: setIsCyclingDynamicsChartsExpanded }}
+              dynamics={{ summary, data, showPco, showPosition, hasPco, hasPosition, activePoint, setActivePoint: throttledSetActivePoint, isExpanded: isCyclingDynamicsExpanded, setIsExpanded: setIsCyclingDynamicsExpanded }}
               map={{ isMapExpanded, setIsMapExpanded, mapContainerRef, isMapMaximized, setIsMapMaximized, isFullscreen, toggleFullScreen, setActivePoint: throttledSetActivePoint, setIsPointLocked, mapProvider, setMapProvider, weather, isWeatherLoading, gpsPoints, activePoint, isPointLocked, mapType, setMapType, theme, data, showTraffic, setShowTraffic, showBicycling, setShowBicycling, showTransit, setShowTransit, googleMapRef, aiSettings: settings.aiSettings }}
               details={{ points: data, localTimeZone: settings.athleteProfile.fallbackTimeZone, equipmentName: settings.equipment.find(bike => bike.id === history.find(h => h.id === currentActivityId)?.bikeId)?.name, isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp: summary.powerModel?.estimated.cp ?? null, userWeight: activitySettings.userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
               wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, powerModel: summary.powerModel, singleReferenceCP: summary.profileSnapshot?.schemaVersion === 2, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cpMode: activitySettings.cpMode, onEditProfile: () => selectPage('athlete') }}
@@ -1194,6 +1199,10 @@ export default function App() {
         setEnableVirtualPower={settings.setEnableVirtualPower}
         smoothingWindow={smoothingWindow}
         setSmoothingWindow={settings.setSmoothingWindow}
+        pcoVisibility={settings.pcoVisibility}
+        setPcoVisibility={settings.setPcoVisibility}
+        riderPositionVisibility={settings.riderPositionVisibility}
+        setRiderPositionVisibility={settings.setRiderPositionVisibility}
         history={history}
         sleepHistory={settings.sleepHistory}
         setSleepHistory={settings.setSleepHistory}

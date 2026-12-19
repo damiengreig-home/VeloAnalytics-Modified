@@ -67,6 +67,8 @@ export function activityAverage(metric: string, summary: ActivitySummary, data: 
 }
 
 export function pointValue(point: CyclingDataPoint, key: string, start: number): number | null {
+  if (key === 'leftPco' && point.leftPcoEvidence !== 'measured') return null;
+  if (key === 'rightPco' && point.rightPcoEvidence !== 'measured') return null;
   if (key === 'elapsedTime') {
     const time = new Date(point.timestamp).getTime();
     return Number.isFinite(time) && Number.isFinite(start) ? (time - start) / 1000 : null;

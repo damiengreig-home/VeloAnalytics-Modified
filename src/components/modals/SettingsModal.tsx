@@ -1,3 +1,4 @@
+import { dynamicsVisibilityOptions, type DynamicsVisibility } from '../../lib/cyclingDynamicsPreferences';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -54,6 +55,10 @@ interface SettingsModalProps {
   enableVirtualPower: boolean;
   setEnableVirtualPower: (e: boolean) => void;
   smoothingWindow: number;
+  pcoVisibility: DynamicsVisibility;
+  setPcoVisibility: (value: DynamicsVisibility) => void;
+  riderPositionVisibility: DynamicsVisibility;
+  setRiderPositionVisibility: (value: DynamicsVisibility) => void;
   setSmoothingWindow: (n: number) => void;
   history: HistoricalActivity[];
   sleepHistory: SleepMetric[];
@@ -101,6 +106,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   enableVirtualPower,
   setEnableVirtualPower,
   smoothingWindow,
+  pcoVisibility, setPcoVisibility,
+  riderPositionVisibility, setRiderPositionVisibility,
   setSmoothingWindow,
   history,
   sleepHistory,
@@ -372,6 +379,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <p className="text-xs text-app-muted">General chart smoothing. Metric Analysis has its own independent smoothing controls.</p>
                   </div>
 
+                </div>
+                <div className="space-y-3 pt-4 border-t border-app-border/30">
+                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-app-text">Cycling Dynamics</h3>
+                  {([
+                    ['Platform Centre Offset (PCO)', pcoVisibility, setPcoVisibility],
+                    ['Rider Position', riderPositionVisibility, setRiderPositionVisibility],
+                  ] as const).map(([label, value, setValue]) => (
+                    <fieldset key={label} className="flex flex-wrap items-center justify-between gap-2">
+                      <legend className="text-sm text-app-text">{label}</legend>
+                      <div className="inline-flex bg-app-bg/50 p-1 rounded-full border border-app-border">
+                        {dynamicsVisibilityOptions.map(option => (
+                          <button key={option} type="button" aria-pressed={value === option}
+                            onClick={() => setValue(option)}
+                            className={cn("capitalize rounded-full px-4 py-2.5 text-xs font-semibold",
+                              value === option ? "bg-orange-500 text-black shadow-lg shadow-orange-500/20" : "text-app-muted hover:text-app-text")}>
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
                 </div>
                 {/* External API Keys 
                     Implementation Note: These keys follow a priority waterfall.

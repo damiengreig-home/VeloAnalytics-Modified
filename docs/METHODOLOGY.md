@@ -195,7 +195,7 @@ VeloAnalytics implements an automated multi-range ingestion pipeline that accept
 
 #### 12.3 Instantaneous Live Stroke vs. Habitual Baseline Overlay
 
-- **Live Stroke Mode**: Renders the exact propulsive Power Phase and Peak Power Phase sectors executed during that specific crank revolution along with instantaneous power, cadence, and rider position.
+- **Cursor mode** renders phase sectors from the selected sample where available, alongside current power, cadence and qualified rider position. Missing sectors and balance remain unavailable.
 - **Habitual Baseline Overlay**: Simultaneously projects the whole-ride mean propulsive arc (mean θ_start to mean θ_end) as a dashed circular baseline along the dial track, enabling immediate visual comparison between transient bursts and habitual baseline pedaling.
 
 #### 12.4 Platform Center Offset (PCO) & Anatomical Coordinate System
@@ -221,7 +221,11 @@ VeloAnalytics implements an automated multi-range ingestion pipeline that accept
 
 #### 12.7 Conditional Visibility & Graceful Fallback
 
-- Cycling Dynamics requires dual-sided pedal telemetry. When a ride is recorded using single-sided meters or indoor smart trainers, the parser sets `hasDynamics = false`, preserving an uncluttered interface by leaving dynamics charts and lanes unrendered.
+- Availability is independent for left and right PCO, rider position, balance, TE, PS and phase. The two optional metrics each default to Auto, which displays them when supported. Show explains why a metric is unavailable. Hide suppresses it in Cycling Dynamics and its exports.
+- Native FIT record PCO is signed millimetres. A recorded zero is a measurement. The pinned decoder omits the invalid sentinel, so an omitted field can receive a labelled display estimate during active pedalling. Each side carries only from its own latest sample for up to 2.5 seconds. Coast, timer stop, gaps and discontinuous timestamps clear carry. Base averages and 30-second trends use measured PCO only.
+- Native rider-position event codes 0 and 1 indicate seated and standing. Codes 2 and 3 indicate transitions. Unsupported or conflicting evidence leaves position unknown. Valid events take effect at their timestamps within qualified intervals.
+- Rider-position duration uses adjacent genuine timestamps at most 2.5 seconds apart and confirmed running-timer segments. Stopped portions are excluded. Unknown position in a qualified segment and unqualified clock or timer coverage are reported separately. Position power means weight valid source power by interval seconds and retain measured zero. There is no terminal extrapolation.
+- Newly imported CSV rows can supply explicit point readings. Time in position requires the FIT timing evidence above. Earlier cached PCO and position remain withheld until the owner separately authorises any required original-source reprocessing.
 
 #### 12.8 Cycling Dynamics Data Export Architecture
 

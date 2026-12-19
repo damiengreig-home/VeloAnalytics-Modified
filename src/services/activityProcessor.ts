@@ -1,3 +1,4 @@
+import { meanMeasuredPco, positionCoverage } from '../lib/cyclingDynamicsEvidence.ts';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence.ts';
 import type { ActivityProfileSnapshot } from '../lib/athleteCalculationProfile.ts';
 import { resolvePowerModel } from '../lib/powerModelEvidence.ts';
@@ -443,10 +444,6 @@ export async function processActivityData(
 
     let sumLeftBalance = 0;
     let countBalance = 0;
-    let sumLeftPco = 0;
-    let countLeftPco = 0;
-    let sumRightPco = 0;
-    let countRightPco = 0;
     let sumLeftTE = 0;
     let countLeftTE = 0;
     let sumRightTE = 0;
@@ -474,41 +471,16 @@ export async function processActivityData(
       }
     };
 
-    let seatedCount = 0;
-    let standingCount = 0;
-    let seatedPowerSum = 0;
-    let standingPowerSum = 0;
-    let hasPosition = false;
+    const position = positionCoverage(points, Infinity, powerProcessing.origin === 'source');
+    const hasPosition = points.some(point => point.riderPositionEvidence !== undefined);
 
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-
-      if (p.riderPosition !== undefined) {
-        hasPosition = true;
-        if (p.riderPosition === 'seated') {
-          seatedCount++;
-          seatedPowerSum += (p.power || 0);
-        } else if (p.riderPosition === 'standing') {
-          standingCount++;
-          standingPowerSum += (p.power || 0);
-        }
-      }
-
+    for (const p of points) {
       const isActive = !hasPedaling || (p.cadence !== undefined && p.cadence > 0) || (p.power !== undefined && p.power > 0);
       if (!isActive) continue;
 
       if (typeof p.leftRightBalance === 'number' && Number.isFinite(p.leftRightBalance) && p.leftRightBalance >= 0 && p.leftRightBalance <= 100) {
         sumLeftBalance += p.leftRightBalance;
         countBalance++;
-      }
-
-      if (typeof p.leftPco === 'number' && Number.isFinite(p.leftPco)) {
-        sumLeftPco += p.leftPco;
-        countLeftPco++;
-      }
-      if (typeof p.rightPco === 'number' && Number.isFinite(p.rightPco)) {
-        sumRightPco += p.rightPco;
-        countRightPco++;
       }
 
       accumulateAnglePair(p.leftPowerPhaseStart, p.leftPowerPhaseEnd, leftPPAcc);
@@ -535,19 +507,18 @@ export async function processActivityData(
       }
     }
 
-    const hasPco = countLeftPco > 0 || countRightPco > 0;
-    const hasPowerPhase = leftPPAcc.count > 0 || rightPPAcc.count > 0;
-    const hasDynamics = countBalance > 0 || hasPco || hasPowerPhase || countLeftTE > 0 || countRightTE > 0 || hasPosition;
+    const avgLeftPco = meanMeasuredPco(points, "left");
+    const avgRightPco = meanMeasuredPco(points, "right");
+    const hasPco = avgLeftPco !== undefined || avgRightPco !== undefined;
+    const hasPowerPhase = leftPPAcc.count > 0 || rightPPAcc.count > 0 || leftPPPAcc.count > 0 || rightPPPAcc.count > 0;
+    const hasDynamics = countBalance > 0 || hasPco || hasPowerPhase || countLeftTE > 0 || countRightTE > 0 || countLeftPS > 0 || countRightPS > 0 || hasPosition;
 
     if (hasDynamics) {
       const avgLeftBal = countBalance > 0 ? sumLeftBalance / countBalance : undefined;
       const avgRightBal = avgLeftBal !== undefined ? 100 - avgLeftBal : undefined;
 
-      const avgLeftPco = countLeftPco > 0 ? sumLeftPco / countLeftPco : undefined;
-      const avgRightPco = countRightPco > 0 ? sumRightPco / countRightPco : undefined;
-
       const finalizePair = (acc: AnglePairAcc) => {
-        if (acc.count === 0) return { start: 0, end: 0 };
+        if (acc.count === 0) return undefined;
         const avgS = (acc.sinStart === 0 && acc.cosStart === 0) ? 0 : Math.round(normalizeAngle((Math.atan2(acc.sinStart, acc.cosStart) * 180.0) / Math.PI) * 10) / 10;
         const avgE = (acc.sinEnd === 0 && acc.cosEnd === 0) ? 0 : Math.round(normalizeAngle((Math.atan2(acc.sinEnd, acc.cosEnd) * 180.0) / Math.PI) * 10) / 10;
         return { start: Math.round(avgS * 10) / 10, end: Math.round(avgE * 10) / 10 };
@@ -566,16 +537,13 @@ export async function processActivityData(
         avgRightBalance: avgRightBal !== undefined ? Math.round(avgRightBal * 10) / 10 : undefined,
         avgLeftPco: avgLeftPco !== undefined ? Math.round(avgLeftPco * 10) / 10 : undefined,
         avgRightPco: avgRightPco !== undefined ? Math.round(avgRightPco * 10) / 10 : undefined,
-        avgLeftPowerPhase: hasPowerPhase ? { start: leftPP.start, end: leftPP.end, peakStart: leftPPP.start, peakEnd: leftPPP.end } : undefined,
-        avgRightPowerPhase: hasPowerPhase ? { start: rightPP.start, end: rightPP.end, peakStart: rightPPP.start, peakEnd: rightPPP.end } : undefined,
+        avgLeftPowerPhase: leftPP ? { ...leftPP, peakStart: leftPPP?.start, peakEnd: leftPPP?.end } : undefined,
+        avgRightPowerPhase: rightPP ? { ...rightPP, peakStart: rightPPP?.start, peakEnd: rightPPP?.end } : undefined,
         avgLeftTorqueEffectiveness: countLeftTE > 0 ? Math.round(sumLeftTE / countLeftTE) : undefined,
         avgRightTorqueEffectiveness: countRightTE > 0 ? Math.round(sumRightTE / countRightTE) : undefined,
         avgLeftPedalSmoothness: countLeftPS > 0 ? Math.round(sumLeftPS / countLeftPS) : undefined,
         avgRightPedalSmoothness: countRightPS > 0 ? Math.round(sumRightPS / countRightPS) : undefined,
-        seatedSeconds: seatedCount > 0 ? seatedCount : undefined,
-        standingSeconds: standingCount > 0 ? standingCount : undefined,
-        seatedAvgPower: seatedCount > 0 ? Math.round(seatedPowerSum / seatedCount) : undefined,
-        standingAvgPower: standingCount > 0 ? Math.round(standingPowerSum / standingCount) : undefined,
+        ...position,
       };
     }
   }

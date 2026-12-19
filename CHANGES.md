@@ -221,3 +221,11 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Retain valid zero-valued coordinates in routes, map focus and track exports. Show unavailable lap readings separately from measured zero, with empty values in the corresponding CSV fields.
 - Added regression checks and an isolated synthetic catalogue for desktop Activity qualification.
 - Clarified map-provider failures and improved notice legibility, corrected the indoor cycling fixture subtype, and removed the combined PMC control. Training-load views use cycling activities.
+
+### VA-DYN-007 Cycling dynamics provenance and visibility
+
+Contributor identifier: Codex (on behalf of fork owner).
+
+- Added independent application and backup preferences for PCO and rider position, with Auto as both defaults.
+- Preserved signed measured PCO, qualified short per-pedal carry, and based rider-position duration and power on timestamp and timer evidence. Withheld legacy PCO and position that lacked provenance.
+- Updated Cycling Dynamics cards, timeline, exports and angular dial labels. Added synthetic FIT, timing, availability and restore regressions.

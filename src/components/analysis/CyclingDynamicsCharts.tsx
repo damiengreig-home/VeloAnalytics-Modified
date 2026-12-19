@@ -1,3 +1,4 @@
+import { dynamicsTrendBounds, meanMeasuredPco } from '../../lib/cyclingDynamicsEvidence';
 import React, { useRef, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -27,11 +28,29 @@ import { exportToCSV } from '../../lib/csvExport';
 import { cn } from '../../lib/utils';
 import { METRIC_COLORS } from '../../constants/metricColors';
 
+function pcoDot(props: { cx?: number; cy?: number; payload?: CyclingDataPoint & { strokePowerColor?: string } }, side: "left" | "right", heatmap: boolean) {
+  const { cx, cy, payload } = props;
+  if (typeof cx !== "number" || typeof cy !== "number" || !payload) return null;
+  const evidence = side === "left" ? payload.leftPcoEvidence : payload.rightPcoEvidence;
+  if (!evidence) return null;
+  const color = (heatmap && payload.strokePowerColor) || (side === "left" ? METRIC_COLORS.pcoLeft.hex : METRIC_COLORS.pcoRight.hex);
+  const carried = evidence === "carried-forward";
+  return <circle cx={cx} cy={cy} r={2.5} fill={carried ? "none" : color} stroke={carried ? color : "none"} />;
+}
+
+function positionStyle(position: string): React.CSSProperties {
+  if (position === "standing") return { backgroundColor: METRIC_COLORS.riderStanding.hex };
+  if (position === "seated") return { backgroundColor: METRIC_COLORS.riderPosition.hex };
+  return { backgroundImage: "repeating-linear-gradient(135deg, transparent 0 3px, var(--app-muted) 3px 5px)" };
+}
+
 const ReferenceLineAny = ReferenceLine as any;
 
 interface CyclingDynamicsChartsProps {
   summary: ActivitySummary;
   data: CyclingDataPoint[];
+  showPco: boolean;
+  showPosition: boolean;
   dynamicsMetricsConfig: Record<string, { label: string; color: string; unit: string }>;
   activePoint: number | null;
   setActivePoint: (index: number | null) => void;
@@ -44,6 +63,8 @@ interface CyclingDynamicsChartsProps {
 export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
   summary,
   data,
+  showPco,
+  showPosition,
   dynamicsMetricsConfig,
   activePoint,
   setActivePoint,
@@ -78,18 +99,10 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
     });
   }, [dynamicsMetricsConfig]);
 
-  // Active dynamics lanes state
-  const [activeDynamicsMetrics, setActiveDynamicsMetrics] = useState<string[]>(() => {
-    const defaults = ['leftRightBalance', 'leftPco', 'rightPco', 'powerPhaseStart', 'powerPhaseEnd'];
-    const filtered = defaults.filter(k => availableKeys.includes(k));
-    const initial = filtered.length > 0 ? filtered : availableKeys;
-    return [...initial].sort((a, b) => {
-      const idxA = CANONICAL_DYNAMICS_ORDER.indexOf(a);
-      const idxB = CANONICAL_DYNAMICS_ORDER.indexOf(b);
-      return (idxA !== -1 ? idxA : 999) - (idxB !== -1 ? idxB : 999);
-    });
-  });
-
+  const [hiddenLanes, setHiddenLanes] = useState<string[]>([]);
+  const activeDynamicsMetrics = availableKeys.filter(key => !hiddenLanes.includes(key));
+  // Always leave a visible lane when the recording or preference changes.
+  if (!activeDynamicsMetrics.length && availableKeys.length) activeDynamicsMetrics.push(availableKeys[0]);
 // Mode: Time (hh:mm:ss) vs Distance (km)
   const [xAxisMode, setXAxisMode] = useState<'time' | 'distance'>('time');
 
@@ -103,41 +116,11 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
   const [ppStartMode, setPpStartMode] = useState<'start' | 'peakStart'>('start');
   const [ppEndMode, setPpEndMode] = useState<'end' | 'peakEnd'>('end');
 
-  // Keep active list synced when availableKeys changes (e.g. file switched)
-  React.useEffect(() => {
-    setActiveDynamicsMetrics(prev => {
-      const valid = prev.filter(k => availableKeys.includes(k));
-      if (valid.length > 0) {
-        return [...valid].sort((a, b) => {
-          const idxA = CANONICAL_DYNAMICS_ORDER.indexOf(a);
-          const idxB = CANONICAL_DYNAMICS_ORDER.indexOf(b);
-          return (idxA !== -1 ? idxA : 999) - (idxB !== -1 ? idxB : 999);
-        });
-      }
-      const defaults = ['leftRightBalance', 'leftPco', 'rightPco', 'powerPhaseStart', 'powerPhaseEnd'];
-      const filtered = defaults.filter(k => availableKeys.includes(k));
-      const res = filtered.length > 0 ? filtered : availableKeys;
-      return [...res].sort((a, b) => {
-        const idxA = CANONICAL_DYNAMICS_ORDER.indexOf(a);
-        const idxB = CANONICAL_DYNAMICS_ORDER.indexOf(b);
-        return (idxA !== -1 ? idxA : 999) - (idxB !== -1 ? idxB : 999);
-      });
-    });
-  }, [availableKeys]);
-
   const toggleMetric = (key: string) => {
-    setActiveDynamicsMetrics(prev => {
-      const next = prev.includes(key)
-        ? (prev.length > 1 ? prev.filter(m => m !== key) : prev)
-        : [...prev, key];
-      return [...next].sort((a, b) => {
-        const idxA = CANONICAL_DYNAMICS_ORDER.indexOf(a);
-        const idxB = CANONICAL_DYNAMICS_ORDER.indexOf(b);
-        return (idxA !== -1 ? idxA : 999) - (idxB !== -1 ? idxB : 999);
-      });
-    });
+    if (activeDynamicsMetrics.includes(key) && activeDynamicsMetrics.length === 1) return;
+    setHiddenLanes(previous => previous.includes(key) ? previous.filter(lane => lane !== key) : [...previous, key]);
   };
-
+  const trendBounds = useMemo(() => dynamicsTrendBounds(data), [data]);
   const exportActions: ExportAction[] = [
     {
       label: 'Full Dynamics Panel (PNG)',
@@ -177,13 +160,12 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
 
           return {
             'Timestamp': p.timestamp || '',
-            'Elapsed (s)': idx,
+            'Elapsed (s)': (new Date(p.timestamp).getTime() - new Date(data[0].timestamp).getTime()) / 1000,
             'Distance (km)': typeof p.distance === 'number' ? (p.distance / 1000).toFixed(2) : '',
             'Power (W)': p.power ?? '',
             'Cadence (rpm)': p.cadence ?? '',
             'L/R Balance (% Left)': p.leftRightBalance ?? '',
-            'Left PCO (mm)': p.leftPco ?? '',
-            'Right PCO (mm)': p.rightPco ?? '',
+            ...(showPco ? { 'Left PCO (mm)': p.leftPco ?? '', 'Left PCO Evidence': p.leftPcoEvidence ?? '', 'Right PCO (mm)': p.rightPco ?? '', 'Right PCO Evidence': p.rightPcoEvidence ?? '' } : {}),
             'Left PP Start (°)': p.leftPowerPhaseStart ?? '',
             'Left PP End (°)': p.leftPowerPhaseEnd ?? '',
             'Left PP Arc (°)': lArc,
@@ -196,7 +178,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
             'Right Peak PP Start (°)': p.rightPowerPhasePeakStart ?? '',
             'Right Peak PP End (°)': p.rightPowerPhasePeakEnd ?? '',
             'Right Peak PP Arc (°)': rPeakArc,
-            'Rider Position': p.riderPosition === 'standing' ? 'Standing' : (p.riderPosition === 'seated' ? 'Seated' : '')
+            ...(showPosition ? { 'Rider Position': p.riderPosition ?? '', 'Rider Position Evidence': p.riderPositionEvidence ?? '' } : {}),
           };
         });
         await exportToCSV(rows, `Velo_CyclingDynamics_Telemetry_${Date.now()}.csv`);
@@ -206,10 +188,8 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
       label: 'Dynamics Rolling Trends (CSV)',
       icon: FileSpreadsheet,
       onClick: async () => {
-        const TREND_WINDOW = 30;
         const rows = data.map((p, idx) => {
-          const wStart = Math.max(0, idx - Math.floor(TREND_WINDOW / 2));
-          const wEnd = Math.min(data.length - 1, idx + Math.floor(TREND_WINDOW / 2));
+          const { first: wStart, last: wEnd } = trendBounds[idx];
           let balSum = 0, balCnt = 0;
           let lpSum = 0, lpCnt = 0;
           let rpSum = 0, rpCnt = 0;
@@ -218,11 +198,11 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
           let lpeSum = 0, lpeCnt = 0;
           let rpeSum = 0, rpeCnt = 0;
 
-          for (let i = wStart; i <= wEnd; i++) {
+          for (let i = wStart; i < wEnd; i++) {
             const pt = data[i];
             if (typeof pt.leftRightBalance === 'number') { balSum += pt.leftRightBalance; balCnt++; }
-            if (typeof pt.leftPco === 'number') { lpSum += pt.leftPco; lpCnt++; }
-            if (typeof pt.rightPco === 'number') { rpSum += pt.rightPco; rpCnt++; }
+            if (pt.leftPcoEvidence === 'measured' && typeof pt.leftPco === 'number') { lpSum += pt.leftPco; lpCnt++; }
+            if (pt.rightPcoEvidence === 'measured' && typeof pt.rightPco === 'number') { rpSum += pt.rightPco; rpCnt++; }
             if (typeof pt.leftPowerPhaseStart === 'number') { lpsSum += pt.leftPowerPhaseStart; lpsCnt++; }
             if (typeof pt.rightPowerPhaseStart === 'number') { rpsSum += pt.rightPowerPhaseStart; rpsCnt++; }
             if (typeof pt.leftPowerPhaseEnd === 'number') { lpeSum += pt.leftPowerPhaseEnd; lpeCnt++; }
@@ -231,15 +211,17 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
 
           return {
             'Timestamp': p.timestamp || '',
-            'Elapsed (s)': idx,
+            'Elapsed (s)': (new Date(p.timestamp).getTime() - new Date(data[0].timestamp).getTime()) / 1000,
             'Distance (km)': typeof p.distance === 'number' ? (p.distance / 1000).toFixed(2) : '',
             'Power (W)': p.power ?? '',
             'Instantaneous Balance (% Left)': p.leftRightBalance ?? '',
             '30s Rolling Balance (% Left)': balCnt >= 3 ? (balSum / balCnt).toFixed(1) : '',
-            'Instantaneous Left PCO (mm)': p.leftPco ?? '',
-            '30s Rolling Left PCO (mm)': lpCnt >= 3 ? (lpSum / lpCnt).toFixed(1) : '',
-            'Instantaneous Right PCO (mm)': p.rightPco ?? '',
-            '30s Rolling Right PCO (mm)': rpCnt >= 3 ? (rpSum / rpCnt).toFixed(1) : '',
+            ...(showPco ? {
+              'Instantaneous Left PCO (mm)': p.leftPco ?? '', 'Left PCO Evidence': p.leftPcoEvidence ?? '',
+              '30s Rolling Left PCO (mm)': lpCnt >= 3 ? (lpSum / lpCnt).toFixed(1) : '',
+              'Instantaneous Right PCO (mm)': p.rightPco ?? '', 'Right PCO Evidence': p.rightPcoEvidence ?? '',
+              '30s Rolling Right PCO (mm)': rpCnt >= 3 ? (rpSum / rpCnt).toFixed(1) : '',
+            } : {}),
             '30s Rolling Left PP Start (°)': lpsCnt >= 3 ? (lpsSum / lpsCnt).toFixed(1) : '',
             '30s Rolling Left PP End (°)': lpeCnt >= 3 ? (lpeSum / lpeCnt).toFixed(1) : '',
             '30s Rolling Right PP Start (°)': rpsCnt >= 3 ? (rpsSum / rpsCnt).toFixed(1) : '',
@@ -279,7 +261,6 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
 
   // Normalized chart data with power heatmap colors & rolling distribution baselines
   const chartData = useMemo(() => {
-    const TREND_WINDOW = 30; // 30-second rolling distribution baseline
 
     return data.map((p, idx) => {
       let lStart = ppStartMode === 'peakStart' ? p.leftPowerPhasePeakStart : p.leftPowerPhaseStart;
@@ -303,8 +284,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
       let trendRightPPEnd: number | undefined = undefined;
 
       if (showTrendBaseline) {
-        const wStart = Math.max(0, idx - Math.floor(TREND_WINDOW / 2));
-        const wEnd = Math.min(data.length - 1, idx + Math.floor(TREND_WINDOW / 2));
+        const { first: wStart, last: wEnd } = trendBounds[idx];
         let balSum = 0, balCnt = 0;
         let lpSum = 0, lpCnt = 0;
         let rpSum = 0, rpCnt = 0;
@@ -313,11 +293,11 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
         let lpeSum = 0, lpeCnt = 0;
         let rpeSum = 0, rpeCnt = 0;
 
-        for (let i = wStart; i <= wEnd; i++) {
+        for (let i = wStart; i < wEnd; i++) {
           const pt = data[i];
           if (typeof pt.leftRightBalance === 'number') { balSum += pt.leftRightBalance; balCnt++; }
-          if (typeof pt.leftPco === 'number') { lpSum += pt.leftPco; lpCnt++; }
-          if (typeof pt.rightPco === 'number') { rpSum += pt.rightPco; rpCnt++; }
+          if (pt.leftPcoEvidence === 'measured' && typeof pt.leftPco === 'number') { lpSum += pt.leftPco; lpCnt++; }
+          if (pt.rightPcoEvidence === 'measured' && typeof pt.rightPco === 'number') { rpSum += pt.rightPco; rpCnt++; }
 
           let curLPS = ppStartMode === 'peakStart' ? pt.leftPowerPhasePeakStart : pt.leftPowerPhaseStart;
           if (typeof curLPS === 'number') {
@@ -362,21 +342,19 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
         trendRightPPEnd,
       };
     });
-  }, [data, ppStartMode, ppEndMode, showTrendBaseline, cpValue]);
+  }, [data, ppStartMode, ppEndMode, showTrendBaseline, cpValue, trendBounds]);
 
   // Precomputed averages for badges (matching Garmin "Avg: X mm")
   const averages = useMemo(() => {
-    const leftPcoVals = data.map(p => p.leftPco).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-    const rightPcoVals = data.map(p => p.rightPco).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
     const balVals = data.map(p => p.leftRightBalance).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
 
-    const avgLeftPco = leftPcoVals.length > 0 ? (leftPcoVals.reduce((a, b) => a + b, 0) / leftPcoVals.length) : null;
-    const avgRightPco = rightPcoVals.length > 0 ? (rightPcoVals.reduce((a, b) => a + b, 0) / rightPcoVals.length) : null;
+    const avgLeftPco = meanMeasuredPco(data, "left");
+    const avgRightPco = meanMeasuredPco(data, "right");
     const avgBal = balVals.length > 0 ? (balVals.reduce((a, b) => a + b, 0) / balVals.length) : null;
 
     return {
-      leftPco: avgLeftPco !== null ? `${avgLeftPco >= 0 ? '+' : '−'}${Math.abs(Math.round(avgLeftPco))} MM` : null,
-      rightPco: avgRightPco !== null ? `${avgRightPco >= 0 ? '+' : '−'}${Math.abs(Math.round(avgRightPco))} MM` : null,
+      leftPco: avgLeftPco !== undefined ? `${avgLeftPco >= 0 ? '+' : '−'}${Math.abs(Math.round(avgLeftPco))} MM` : null,
+      rightPco: avgRightPco !== undefined ? `${avgRightPco >= 0 ? '+' : '−'}${Math.abs(Math.round(avgRightPco))} MM` : null,
       balance: avgBal !== null ? `${Math.round(avgBal)}/${100 - Math.round(avgBal)}%` : null
     };
   }, [data]);
@@ -573,7 +551,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-app-muted">
                             RIDER POSITION
                           </span>
-                          {currentPos && (
+                          {currentPt && (
                             <span
                               className="text-xs font-mono font-bold px-2 py-0.5 rounded-full uppercase ml-2"
                               style={{
@@ -585,7 +563,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                                   : METRIC_COLORS.riderPosition.hex
                               }}
                             >
-                              {currentPos}
+                              {currentPos ?? "Unavailable"}{currentPt?.riderPositionEvidence === "carried-forward" && " · carried forward"}
                             </span>
                           )}
                         </div>
@@ -603,25 +581,30 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                         onMouseLeave={() => !isPointLocked && setActivePoint(null)}
                         onClick={() => setIsPointLocked(!isPointLocked)}
                       >
-                        {data.map((p, pIdx) => {
-                          const isStanding = p.riderPosition === 'standing' || p.riderPosition === (1 as any);
-                          return (
-                            <div 
-                              key={pIdx} 
-                              className="flex-1 h-full transition-colors hover:opacity-100"
-                              style={{
-                                backgroundColor: isStanding ? METRIC_COLORS.riderStanding.hex : METRIC_COLORS.riderPosition.hex,
-                                opacity: isStanding ? 0.95 : 0.75
-                              }}
-                            />
-                          );
+                        {data.map((point, i) => {
+                          const start = new Date(point.timestamp).getTime();
+                          const end = i + 1 < data.length ? new Date(data[i + 1].timestamp).getTime() : start;
+                          const span = end - start;
+                          const slices = (point.riderPositionIntervals ?? []).filter(interval =>
+                            interval.position !== "unknown" && interval.position !== "unqualified" && span > 0);
+                          return <div key={i} className="relative flex-1 h-full">
+                            {slices.map(interval => <div key={interval.start} className="absolute inset-y-0"
+                              title={interval.position} style={{
+                                ...positionStyle(interval.position),
+                                left: Math.max(0, (interval.start - start) / span) * 100 + "%",
+                                width: Math.max(0, (Math.min(interval.end, end) - interval.start) / span) * 100 + "%",
+                              }} />)}
+                            {point.riderPosition && point.riderPositionEvidence === "measured" && <div
+                              title={point.riderPosition + " measurement"} className="absolute inset-y-0 left-0 w-0.5"
+                              style={positionStyle(point.riderPosition)} />}
+                          </div>;
                         })}
 
                         {/* Scrub needle on Rider Position */}
                         {activePoint !== null && data.length > 0 && (
                           <div 
                             className="absolute top-0 bottom-0 w-0.5 bg-white pointer-events-none z-20 shadow-md"
-                            style={{ left: `${(activePoint / (data.length - 1)) * 100}%` }}
+                            style={{ left: `${(activePoint / Math.max(1, data.length - 1)) * 100}%` }}
                           />
                         )}
                       </div>
@@ -633,6 +616,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                         <span className="flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: METRIC_COLORS.riderStanding.hex }} /> Standing
                         </span>
+                        <span>Striped: transition · blank: unavailable</span>
                       </div>
                     </div>
                   );
@@ -676,6 +660,12 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                   }
                 }
 
+                if (currentPt && (isLeftPco || isRightPco)) {
+                  const evidence = isLeftPco ? currentPt.leftPcoEvidence : currentPt.rightPcoEvidence;
+                  if (headerValue === null) headerValue = "Unavailable";
+                  else if (evidence === "carried-forward") headerValue += " · carried forward";
+                }
+
                 // Domain & Ticks
                 let yDomain: any = ['auto', 'auto'];
                 let yTicks: number[] | undefined = undefined;
@@ -684,7 +674,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                   yDomain = [0, 100];
                   yTicks = [0, 50, 100];
                 } else if (isLeftPco || isRightPco) {
-                  yDomain = [-30, 30];
+                  yDomain = [(min: number) => Math.min(-30, min), (max: number) => Math.max(30, max)];
                   yTicks = [-30, -15, 0, 15, 30];
                 } else if (isPPStart) {
                   // Centered on TDC 0
@@ -814,7 +804,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                           margin={{ 
                             top: 40, 
                             right: window.innerWidth < 768 ? 8 : 30, 
-                            left: window.innerWidth < 768 ? -20 : 10, 
+                            left: isPPStart || isPPEnd ? 8 : window.innerWidth < 768 ? -20 : 10,
                             bottom: isLast ? 32 : 5 
                           }}
                           onMouseMove={(e: any) => {
@@ -860,7 +850,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                             domain={yDomain}
                             ticks={yTicks}
                             orientation="right"
-                            width={window.innerWidth < 768 ? 40 : 60}
+                            width={isPPStart || isPPEnd ? 66 : window.innerWidth < 768 ? 40 : 60}
                             tickFormatter={(val) => {
                               if (isLRBalance) {
                                 if (val === 100) return '100% L';
@@ -964,7 +954,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                                   <div className="bg-app-card/95 backdrop-blur-md border border-app-border p-2.5 rounded-xl shadow-2xl flex flex-col gap-1 min-w-[175px]">
                                     <div className="flex items-center justify-between text-[10px] text-app-muted border-b border-app-border/40 pb-1 font-mono">
                                       <span>{xAxisMode === 'distance' ? distStr : timeStr}</span>
-                                      {p.riderPosition && (
+                                      {showPosition && p.riderPosition && (
                                         <span
                                           className="px-1.5 py-0.2 rounded uppercase font-bold text-[9px]"
                                           style={{
@@ -976,7 +966,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                                               : METRIC_COLORS.riderPosition.hex
                                           }}
                                         >
-                                          {p.riderPosition}
+                                          {p.riderPosition}{p.riderPositionEvidence === "carried-forward" && " · carried forward"}
                                         </span>
                                       )}
                                     </div>
@@ -1134,14 +1124,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                               dataKey="leftPco"
                               stroke={METRIC_COLORS.pcoLeft.hex}
                               strokeWidth={0}
-                              dot={colorMode === 'power' 
-                                ? (props: any) => {
-                                    const { cx, cy, payload } = props;
-                                    if (typeof cx !== 'number' || typeof cy !== 'number' || !payload) return null;
-                                    return <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={2.5} fill={payload.strokePowerColor || METRIC_COLORS.pcoLeft.hex} fillOpacity={0.85} stroke="none" />;
-                                  }
-                                : { r: 2.5, fill: METRIC_COLORS.pcoLeft.hex, fillOpacity: 0.75, strokeWidth: 0 }
-                              }
+                              dot={props => pcoDot(props, "left", colorMode === "power")}
                               activeDot={{ r: 5, fill: METRIC_COLORS.pcoLeft.hex, fillOpacity: 1 }}
                               isAnimationActive={false}
                               connectNulls={false}
@@ -1153,14 +1136,7 @@ export const CyclingDynamicsCharts: React.FC<CyclingDynamicsChartsProps> = ({
                               dataKey="rightPco"
                               stroke={METRIC_COLORS.pcoRight.hex}
                               strokeWidth={0}
-                              dot={colorMode === 'power' 
-                                ? (props: any) => {
-                                    const { cx, cy, payload } = props;
-                                    if (typeof cx !== 'number' || typeof cy !== 'number' || !payload) return null;
-                                    return <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={2.5} fill={payload.strokePowerColor || METRIC_COLORS.pcoRight.hex} fillOpacity={0.85} stroke="none" />;
-                                  }
-                                : { r: 2.5, fill: METRIC_COLORS.pcoRight.hex, fillOpacity: 0.75, strokeWidth: 0 }
-                              }
+                              dot={props => pcoDot(props, "right", colorMode === "power")}
                               activeDot={{ r: 5, fill: METRIC_COLORS.pcoRight.hex, fillOpacity: 1 }}
                               isAnimationActive={false}
                               connectNulls={false}

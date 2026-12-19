@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-DYN-007 isolated Cycling Dynamics qualification</title>
+<h1>Synthetic Cycling Dynamics catalogue</h1>
+<pre id="result" data-status="running">Preparing synthetic recordings</pre>
+<a id="app" href="/?page=activity" hidden>Open Activity</a>
+<script type="module">
+import FitParser from 'fit-file-parser';
+import { syntheticDynamicsFit } from './synthetic-dynamics-fit.mjs';
+import { normalizeFitData } from '../../src/lib/fitParserUtils.ts';
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { loadOrMigrateAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+import { calculatePowerCurve, calculateWPrimeBalance } from '../../src/services/metrics.ts';
+import { processActivityData } from '../../src/services/activityProcessor.ts';
+import { openHistoricalDatabase } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+
+const marker = 'va-dyn-007-synthetic';
+const result = document.getElementById('result');
+
+async function seed() {
+  const profile = loadOrMigrateAthleteProfile(localStorage, PROFILE_DEFAULTS, "single_reference_cp");
+  const catalogue = [];
+  const sources = [];
+  for (const [dayOffset, recording] of [
+    { id: 'both', name: 'Synthetic both', pco: true, position: true },
+    { id: 'pco', name: 'Synthetic PCO only', pco: true, position: false },
+    { id: 'position', name: 'Synthetic position only', pco: false, position: true },
+    { id: 'neither', name: 'Synthetic neither', pco: false, position: false },
+    { id: 'legacy', name: 'Synthetic legacy cache', pco: true, position: true },
+  ].entries()) {
+    const raw = syntheticDynamicsFit({ ...recording, dayOffset });
+    const decoded = await new FitParser({ force: true, speedUnit: 'km/h', lengthUnit: 'm', temperatureUnit: 'celsius' }).parseAsync(raw);
+    const { points } = normalizeFitData(decoded, raw);
+    const instant = points[0].timestamp.toISOString();
+    const date = instant.slice(0, 10);
+    const evidence = { basis: 'fit_session', localDate: date, instant };
+    const receipt = snapshotForActivity(profile, evidence, PROFILE_DEFAULTS);
+    points.forEach((point, index) => {
+      point.power = 100 + index * 10;
+      point.distance = index * 8;
+      point.leftRightBalance = 49;
+      point.leftTorqueEffectiveness = 81;
+      point.rightPedalSmoothness = 25;
+      if (index === 1) {
+        point.leftPowerPhaseStart = 0;
+        point.leftPowerPhaseEnd = 210;
+      }
+    });
+    const { summary } = await processActivityData(points, recording.name + '.fit', {
+      ...calculationSettings(receipt, PROFILE_DEFAULTS),
+      profileStartEvidence: evidence, profileSnapshot: receipt, bikeWeight: 8,
+      enableVirtualPower: false, ridingPosition: 'hoods', surfaceType: 'road',
+      sportCategory: 'cycling', source: 'fit',
+      workerCalculatePowerCurve: async data => calculatePowerCurve(data),
+      workerEstimateCPWPrime: async () => ({ cp: 210, wPrime: 14000 }),
+      workerCalculateWPrimeBalance: async (data, cp, work) => calculateWPrimeBalance(data, cp, work),
+    });
+    summary.name = recording.name;
+    if (recording.id === 'legacy') {
+      for (const point of points) {
+        delete point.leftPcoEvidence;
+        delete point.rightPcoEvidence;
+        delete point.riderPositionEvidence;
+        delete point.riderPositionIntervals;
+      }
+    }
+    const { profileSnapshot, powerProcessing, powerModel, ...catalogueSummary } = summary;
+    catalogue.push({ ...catalogueSummary, id: recording.id, date, startTime: instant,
+      profileInputIdentity: profileSemanticKey(receipt), bikeId: 'default-bike', cp: receipt.inputs.cp.value });
+    sources.push({ kind: 'put', row: { id: recording.id, data: { fullSummary: summary, fullData: points } } });
+  }
+  const db = await openHistoricalDatabase();
+  try {
+    await commitHistoricalSourceChanges(db, sources);
+  } finally {
+    db.close();
+  }
+  localStorage.setItem('veloanalytics_history', JSON.stringify(catalogue));
+  localStorage.setItem(marker, 'ready');
+}
+
+try {
+  if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1' ||
+      !import.meta.env.DEV || new URLSearchParams(location.search).get('synthetic') !== marker) {
+    throw new Error('Explicit synthetic development fixture on HTTP loopback required');
+  }
+  if (localStorage.getItem(marker) !== 'ready') {
+    if (localStorage.length !== 0 || typeof indexedDB.databases !== 'function' ||
+        (await indexedDB.databases()).length !== 0) {
+      throw new Error('Refusing to seed a nonempty or unverified browser origin');
+    }
+    await seed();
+  }
+  document.getElementById('app').hidden = false;
+  result.dataset.status = 'pass';
+  result.textContent = 'Ready: both metrics, PCO only, position only, neither, and unqualified legacy cache.';
+} catch (error) {
+  result.dataset.status = 'fail';
+  result.textContent = String(error);
+}
+</script>
+</html>
