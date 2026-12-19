@@ -16,15 +16,8 @@ import { ScrollableCapsules } from '../ui/ScrollableCapsules';
 import { ScrollableBody } from '../ui/ScrollableBody';
 import { 
   RidingPosition, SurfaceType, Equipment, ZoneDefinition, 
-  HistoricalActivity, AISettings, SleepMetric, HRVMetric,
-  PmcIncludedSports, MultisportThresholds, SportCategory
+  HistoricalActivity, AISettings, SleepMetric, HRVMetric
 } from '../../types';
-import {
-  ALL_SPORTS_ORDER,
-  SPORT_CONFIG,
-  DEFAULT_PMC_INCLUDED_SPORTS,
-  DEFAULT_MULTISPORT_THRESHOLDS
-} from '../../services/sportUtils';
 import { parseSleepCSV, parseHRVCSV, exportSleepToCSV, exportHRVToCSV } from '../../services/wellnessService';
 import { exportToCSV } from '../../lib/csvExport';
 import { 
@@ -82,8 +75,6 @@ interface SettingsModalProps {
   initialTab?: Tab;
 
   // Multisport & PMC Inclusion Props
-  pmcIncludedSports?: PmcIncludedSports;
-  setPmcIncludedSports?: React.Dispatch<React.SetStateAction<PmcIncludedSports>>;
 }
 
 type Tab = 'general' | 'zones' | 'equipment' | 'garmin' | 'intelligence' | 'maintenance';
@@ -125,8 +116,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   exportFitArchiveZip,
   importSettings,
   initialTab,
-  pmcIncludedSports = DEFAULT_PMC_INCLUDED_SPORTS,
-  setPmcIncludedSports,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab || 'general');
   const [activityTimeZoneDraft, setActivityTimeZoneDraft] = useState(fallbackActivityTimeZone ?? '');
@@ -383,70 +372,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <p className="text-xs text-app-muted">General chart smoothing. Metric Analysis has its own independent smoothing controls.</p>
                   </div>
 
-                  {/* Per-Sport PMC Inclusion */}
-                  {setPmcIncludedSports && (
-                    <div className="space-y-3 sm:col-span-2 pt-2 border-t border-app-border">
-                      <div>
-                        <label className="text-[10px] text-app-muted uppercase tracking-widest font-bold ml-1">Include in Combined PMC (LTS / STS / SB)</label>
-                        <p className="text-[10px] text-app-muted ml-1 mt-0.5">
-                          Choose which sports contribute training stress to combined Fitness, Fatigue &amp; Form. Excluded sports remain visible in History and per-sport filters.
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {ALL_SPORTS_ORDER.map((sport: SportCategory) => {
-                          const meta = SPORT_CONFIG[sport];
-                          const isIncluded = pmcIncludedSports[sport] !== false;
-                          return (
-                            <div
-                              key={sport}
-                              onClick={() =>
-                                setPmcIncludedSports((prev) => ({
-                                  ...prev,
-                                  [sport]: !(prev[sport] !== false),
-                                }))
-                              }
-                              className={cn(
-                                "flex items-center justify-between px-4 py-3 rounded-2xl border cursor-pointer transition-all",
-                                isIncluded
-                                  ? "bg-app-bg/50 border-app-border hover:border-orange-500/40"
-                                  : "bg-app-bg/20 border-app-border/50 opacity-65 hover:opacity-90"
-                              )}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: meta.color }}
-                                />
-                                <span className="text-xs font-bold text-app-text">{meta.label}</span>
-                              </div>
-                              <button
-                                type="button"
-                                aria-label={`Toggle ${meta.label} in PMC`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPmcIncludedSports((prev) => ({
-                                    ...prev,
-                                    [sport]: !(prev[sport] !== false),
-                                  }));
-                                }}
-                                className={cn(
-                                  "w-9 h-5 rounded-full transition-all relative shrink-0",
-                                  isIncluded ? "bg-orange-500" : "bg-app-border"
-                                )}
-                              >
-                                <div
-                                  className={cn(
-                                    "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all",
-                                    isIncluded ? "left-4.5" : "left-0.5"
-                                  )}
-                                />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </div>
                 {/* External API Keys 
                     Implementation Note: These keys follow a priority waterfall.

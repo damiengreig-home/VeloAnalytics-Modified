@@ -1,3 +1,4 @@
+import { isCyclingRecord } from '../lib/catalogueFilter';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { subDays, startOfWeek, endOfWeek, startOfMonth, startOfYear, format } from 'date-fns';
 import { 
@@ -25,7 +26,7 @@ import { persistProfileCatalogueRow, stripProfileCatalogueRow, reconciledProfile
 import { PROFILE_DEFAULTS } from './useSharedSettings';
 import { calculateAerobicDecoupling } from '../services/metrics';
 import { formatLocalDate, getActivitySignature } from '../lib/utils';
-import { DEFAULT_PMC_INCLUDED_SPORTS, normalizeStressSource } from '../services/sportUtils';
+import { normalizeStressSource } from '../services/sportUtils';
 
 interface HistoryHookDeps {
   workers: any;
@@ -116,26 +117,16 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
   const [isCalculatingPmc, setIsCalculatingPmc] = useState(false);
   const [pmcDateRange, setPmcDateRange] = useState<'all' | '1year' | '6months' | '3months' | '6weeks'>('all');
   const [pmcFocus, setPmcFocus] = useState<string | null>(null);
-  const [pmcSportFilter, setPmcSportFilter] = useState<'included' | SportCategory>('included');
 
   const [trainingLoadRange, setTrainingLoadRange] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly');
   const [volumeTrendsRange, setVolumeTrendsRange] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('weekly');
   const [bikeScoreSummaryView, setBikeScoreSummaryView] = useState<'weekly' | 'monthly' | 'yearly'>('weekly');
 
-  const isActivityInLoadScope = useCallback((h: HistoricalActivity): boolean => {
-    const sport: SportCategory = h.sportCategory || 'cycling';
-    if (pmcSportFilter === 'included') {
-      const map = settings.pmcIncludedSports || DEFAULT_PMC_INCLUDED_SPORTS;
-      return map[sport] !== false;
-    }
-    return sport === pmcSportFilter;
-  }, [pmcSportFilter, settings.pmcIncludedSports]);
-
   const staleProfileActivityIds = useMemo(() => new Set(history.filter(h =>
     !catalogueProfileCurrent(h.profileInputIdentity, settings.resolveActivityProfile(h.profileStartEvidence), h.sportCategory)
   ).map(h => h.id)), [history, settings.athleteProfile, settings.resolveActivityProfile]);
   const recoveryActivityIds = useMemo(() => new Set(history.filter(h => staleProfileActivityIds.has(h.id) || ((h.sportCategory ?? 'cycling') === 'cycling' && !settings.resolveActivityProfile(h.profileStartEvidence).date.date)).map(h => h.id)), [history, staleProfileActivityIds, settings.athleteProfile, settings.resolveActivityProfile]);
-  const scopedLoadHistory = useMemo(() => history.filter(isActivityInLoadScope), [history, isActivityInLoadScope]);
+  const scopedLoadHistory = useMemo(() => history.filter(isCyclingRecord), [history]);
   // Do not present a partial stress history as complete.
   const loadAnalyticsBlocked = scopedLoadHistory.some(h => staleProfileActivityIds.has(h.id));
   const pmcInputs = useMemo(() => loadAnalyticsBlocked ? [] : [...scopedLoadHistory]
@@ -273,7 +264,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
 
   const trainingLoadData = useMemo(() => {
     if (loadAnalyticsBlocked) return [];
-    const scoped = history.filter(isActivityInLoadScope);
+    const scoped = history.filter(isCyclingRecord);
     if (scoped.length === 0) return [];
     const now = new Date();
     const data: any[] = [];
@@ -312,10 +303,10 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       }
     }
     return data;
-  }, [history, trainingLoadRange, isActivityInLoadScope, loadAnalyticsBlocked]);
+  }, [history, trainingLoadRange, loadAnalyticsBlocked]);
 
   const volumeTrendsData = useMemo(() => {
-    const scoped = history.filter(isActivityInLoadScope);
+    const scoped = history.filter(isCyclingRecord);
     if (scoped.length === 0) return [];
     const now = new Date();
     const data: any[] = [];
@@ -375,11 +366,11 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       }
     }
     return data;
-  }, [history, volumeTrendsRange, isActivityInLoadScope]);
+  }, [history, volumeTrendsRange]);
 
   const bikeScoreSummaryData = useMemo(() => {
     if (loadAnalyticsBlocked) return [];
-    const scoped = history.filter(isActivityInLoadScope);
+    const scoped = history.filter(isCyclingRecord);
     if (scoped.length === 0) return [];
     const sortedHistory = [...scoped].sort((a, b) => a.date.localeCompare(b.date));
     const summary: Record<string, { date: Date, bikeScore: number, label: string }> = {};
@@ -412,7 +403,7 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
       summary[key].bikeScore += score;
     });
     return Object.values(summary).sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [history, bikeScoreSummaryView, isActivityInLoadScope, loadAnalyticsBlocked]);
+  }, [history, bikeScoreSummaryView, loadAnalyticsBlocked]);
 
   // Handlers
   const pendingActivitiesRef = useRef<HistoricalActivity[]>([]);
@@ -1129,7 +1120,6 @@ export function useActivityHistory({ workers, settings }: HistoryHookDeps) {
     isCalculatingPmc,
     pmcDateRange, setPmcDateRange,
     pmcFocus, setPmcFocus,
-    pmcSportFilter, setPmcSportFilter,
     currentPMC,
     predictedPMC,
 

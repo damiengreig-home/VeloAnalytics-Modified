@@ -1,4 +1,4 @@
-import type { CyclingDataPoint } from '../types.ts';
+import type { CyclingDataPoint, Lap } from '../types.ts';
 import type { ActivityStartEvidence } from './activityStartEvidence.ts';
 
 /** Minimum of available unsmoothed processed samples; do not synthesise absent readings. */
@@ -11,6 +11,17 @@ export function minimumObserved(points: CyclingDataPoint[], key: 'power' | 'hear
     if (min === undefined || value < min) min = value;
   }
   return min;
+}
+
+/** A measured zero is meaningful for power, cadence and speed. */
+export function formatLapValue(value: number | undefined, decimals = 0, missing = '—'): string {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? decimals === 0 ? String(Math.round(value)) : value.toFixed(decimals)
+    : missing;
+}
+
+export function lapWork({ avgPower, duration }: Lap): number | undefined {
+  return avgPower === undefined ? undefined : avgPower * duration / 1000;
 }
 
 /** Render source instant in the explicitly configured local zone; no implicit browser zone. */

@@ -10,6 +10,7 @@ import {
 import { downloadActivityFit } from '../services/garmin/garminActivities';
 import { getGarminApiKey } from '../services/garmin/garminAuth';
 import { exportToCSV } from '../lib/csvExport';
+import { hasRouteCoordinates } from '../lib/routeCoordinates';
 import { saveAs } from '../lib/fileSystem';
 
 export interface ExportStatus {
@@ -60,8 +61,7 @@ export const useExportActions = (
   summary: ActivitySummary | null,
   data: CyclingDataPoint[],
   currentActivityId: string | null,
-  originalFile: File | null,
-  setOriginalFile: (file: File | null) => void
+  originalFile: File | null
 ) => {
   const [exportStatus, setExportStatus] = useState<ExportStatus>({
     active: false,
@@ -113,7 +113,6 @@ export const useExportActions = (
           if (reconstructed && reconstructed.size > 0) {
             exportBuffer = await reconstructed.arrayBuffer();
             fileToExport = reconstructed;
-            setOriginalFile(reconstructed);
           }
         } catch (dbErr) {
           console.error('Failed to fetch original file from IndexedDB for export:', dbErr);
@@ -135,7 +134,6 @@ export const useExportActions = (
           });
           fileToExport = backfilledFile;
           exportBuffer = buffer;
-          setOriginalFile(backfilledFile);
 
           if (currentActivityId) {
             await cacheActivityOriginalFile(currentActivityId, stored, {
@@ -213,7 +211,7 @@ export const useExportActions = (
       for (let i = 0; i < data.length; i += chunkSize) {
         const chunk = data.slice(i, i + chunkSize);
         chunk.forEach(p => {
-          if (p.latitude && p.longitude && p.timestamp && !isNaN(p.timestamp.getTime())) {
+          if (hasRouteCoordinates(p) && p.timestamp && !isNaN(p.timestamp.getTime())) {
             gpx += `
       <trkpt lat="${p.latitude}" lon="${p.longitude}">
         ${p.altitude !== undefined ? `<ele>${p.altitude}</ele>` : ''}
@@ -275,8 +273,8 @@ export const useExportActions = (
         Speed_KMH: p.speed !== undefined ? p.speed.toFixed(1) : '',
         Distance_M: p.distance !== undefined ? p.distance.toFixed(1) : '',
         Altitude_M: p.altitude !== undefined ? p.altitude.toFixed(1) : '',
-        Latitude: p.latitude || '',
-        Longitude: p.longitude || '',
+        Latitude: Number.isFinite(p.latitude) ? p.latitude : '',
+        Longitude: Number.isFinite(p.longitude) ? p.longitude : '',
         Slope: p.slope !== undefined ? p.slope.toFixed(1) : '',
         Temp: p.temperature !== undefined ? Math.round(p.temperature) : '',
         WPrimeBalance: p.wPrimeBalance !== undefined ? Math.round(p.wPrimeBalance) : ''

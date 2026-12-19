@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMap as useGoogleMap } from '@vis.gl/react-google-maps';
 import { CyclingDataPoint } from '../../types';
+import { hasRouteCoordinates } from '../../lib/routeCoordinates';
 
 interface GoogleMapPolylineProps {
   points: { lat: number; lng: number }[];
@@ -40,7 +41,7 @@ export const GoogleMapPolyline = ({
       // Step 1: Coarse search
       for (let i = 0; i < data.length; i += step) {
         const p = data[i];
-        if (p.latitude !== undefined && p.longitude !== undefined) {
+        if (hasRouteCoordinates(p)) {
           const d = Math.pow(p.latitude - lat, 2) + Math.pow(p.longitude - lng, 2);
           if (d < minDistance) {
             minDistance = d;
@@ -55,7 +56,7 @@ export const GoogleMapPolyline = ({
         const end = Math.min(data.length - 1, closestIndex + step);
         for (let i = start; i <= end; i++) {
           const p = data[i];
-          if (p.latitude !== undefined && p.longitude !== undefined) {
+          if (hasRouteCoordinates(p)) {
             const d = Math.pow(p.latitude - lat, 2) + Math.pow(p.longitude - lng, 2);
             if (d < minDistance) {
               minDistance = d;

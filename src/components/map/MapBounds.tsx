@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMap as useLeafletMap } from 'react-leaflet';
 import L from 'leaflet';
+import { hasRouteCoordinates } from '../../lib/routeCoordinates';
 import { CyclingDataPoint } from '../../types';
 
 interface MapBoundsProps {
@@ -49,8 +50,9 @@ export const MapBounds = ({ points, data, activePoint, isPointLocked, isMapMaxim
 
   React.useEffect(() => {
     // Only center map on point if it's LOCKED (clicked), otherwise just let the marker move
-    if (activePoint !== null && isPointLocked && data[activePoint]?.latitude && data[activePoint]?.longitude) {
-      map.setView([data[activePoint].latitude!, data[activePoint].longitude!], map.getZoom());
+    const point = activePoint === null ? undefined : data[activePoint];
+    if (isPointLocked && hasRouteCoordinates(point)) {
+      map.setView([point.latitude, point.longitude], map.getZoom());
     }
   }, [activePoint, isPointLocked, data, map]);
 

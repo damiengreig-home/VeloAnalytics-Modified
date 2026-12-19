@@ -7,6 +7,7 @@ import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
 import { cn } from './lib/utils';
+import { hasRouteCoordinates } from './lib/routeCoordinates';
 import { METRIC_COLORS } from './constants/metricColors';
 
 import { Header } from './components/layout/Header';
@@ -112,7 +113,6 @@ export default function App() {
     cpMode,
     powerZoneDefinitions,
     hrZoneDefinitions,
-    pmcIncludedSports, setPmcIncludedSports,
     multisportThresholds,
     strengthTemplates, setStrengthTemplates
   } = settings;
@@ -161,8 +161,6 @@ export default function App() {
   const [mapProvider, setMapProvider] = useState<'osm' | 'google'>('osm');
   const [activePoint, setActivePoint] = useState<number | null>(null);
   const [isPointLocked, setIsPointLocked] = useState(false);
-  const [weather, setWeather] = useState<WeatherData | null>(null);
-  const [isWeatherLoading, setIsWeatherLoading] = useState(false);
   const [lapMode, setLapMode] = useState<'file' | '1km' | '5km' | '10km' | '1min' | '5min' | '10min'>('file');
   const [showUploadView, setShowUploadView] = useState(false);
   const { navigation, navigate } = usePageNavigation();
@@ -211,7 +209,7 @@ export default function App() {
     exportOriginal, 
     exportGPX, 
     exportFullCSV 
-  } = useExportActions(summary, data, currentActivityId, originalFile, setOriginalFile);
+  } = useExportActions(summary, data, currentActivityId, originalFile);
 
   const onForegroundActivityActivated = useCallback(() => {
     cancelPendingLoad();
@@ -221,6 +219,8 @@ export default function App() {
     setSelectionError(null);
     setActivePoint(null);
     setIsPointLocked(false);
+    setIsEditingName(false);
+    setEditedName('');
     setShowUploadView(false);
     navigate('activity');
     setPendingScroll('overview');
@@ -678,38 +678,57 @@ export default function App() {
     };
   }, [isFullscreen]);
 
-  // Weather service integration
-  const fetchWeather = useCallback(async (lat: number, lon: number) => {
-    const apiKey = settings.aiSettings.openWeatherMapApiKey || import.meta.env.VITE_OPENWEATHERMAP_API_KEY;
-    if (!apiKey) return;
-    setIsWeatherLoading(true);
-    try {
-      const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`);
-      const weatherData = await response.json();
-      if (weatherData.main) {
-        setWeather({
-          temp: weatherData.main.temp,
-          description: weatherData.weather[0].description,
-          icon: weatherData.weather[0].icon,
-          windSpeed: weatherData.wind.speed,
-          humidity: weatherData.main.humidity,
-          locationName: weatherData.name
-        });
-      }
-    } catch (e) { console.error(e); } finally { setIsWeatherLoading(false); }
-  }, [settings.aiSettings.openWeatherMapApiKey]);
+  const gpsPoints = React.useMemo(
+    () => data.filter(hasRouteCoordinates).map(({ latitude, longitude }): [number, number] => [latitude, longitude]),
+    [data]
+  );
+  const [weatherLatitude, weatherLongitude] = gpsPoints[0] ?? [];
+  const weatherApiKey = settings.aiSettings.openWeatherMapApiKey || import.meta.env.VITE_OPENWEATHERMAP_API_KEY;
+  const weatherRequest = React.useMemo(
+    () => weatherApiKey && weatherLatitude !== undefined && weatherLongitude !== undefined
+      ? { apiKey: weatherApiKey, latitude: weatherLatitude, longitude: weatherLongitude }
+      : null,
+    [currentActivityId, weatherApiKey, weatherLatitude, weatherLongitude]
+  );
+  const [weatherResult, setWeatherResult] = useState<{
+    request: NonNullable<typeof weatherRequest>;
+    value: WeatherData | null;
+  } | null>(null);
+  const weather = weatherResult?.request === weatherRequest ? weatherResult.value : null;
+  const isWeatherLoading = weatherRequest !== null && weatherResult?.request !== weatherRequest;
 
-  // Weather service integration - fetch once for activity start coordinate on activity load
-  React.useEffect(() => {
-    if (data.length > 0) {
-      const startPoint = data.find(p => p.latitude != null && p.longitude != null);
-      if (startPoint?.latitude && startPoint?.longitude) {
-        fetchWeather(startPoint.latitude, startPoint.longitude);
+  useEffect(() => {
+    if (!weatherRequest) return;
+    const { apiKey, latitude, longitude } = weatherRequest;
+    const controller = new AbortController();
+    const fetchWeather = async () => {
+      let value: WeatherData | null = null;
+      try {
+        const response = await fetch(
+          `https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${apiKey}&units=metric`,
+          { signal: controller.signal }
+        );
+        if (response.ok) {
+          const result = await response.json();
+          if (result.main && result.weather?.[0] && result.wind) {
+            value = {
+              temp: result.main.temp,
+              description: result.weather[0].description,
+              icon: result.weather[0].icon,
+              windSpeed: result.wind.speed,
+              humidity: result.main.humidity,
+              locationName: result.name
+            };
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) console.error(error);
       }
-    } else {
-      setWeather(null);
-    }
-  }, [currentActivityId, data.length > 0, fetchWeather]);
+      if (!controller.signal.aborted) setWeatherResult({ request: weatherRequest, value });
+    };
+    void fetchWeather();
+    return () => controller.abort();
+  }, [weatherRequest]);
 
   // Navigate to the retained PMC action after the History page has mounted.
   useEffect(() => {
@@ -969,7 +988,6 @@ export default function App() {
     });
   }, [history, historySortOrder]);
 
-  const gpsPoints = React.useMemo(() => data.filter(p => p.latitude && p.longitude).map(p => [p.latitude!, p.longitude!] as [number, number]), [data]);
 
   const showMetrics = data.length > 2 && Object.keys(metricsConfig).length > 0;
   const showDynamics = Boolean(isCyclingActivity && summary?.cyclingDynamics?.hasDynamics);
@@ -1190,8 +1208,6 @@ export default function App() {
         exportFullArchive={() => settings.exportFullArchive(history)}
         importSettings={settings.importSettings}
         initialTab={settingsInitialTab}
-        pmcIncludedSports={pmcIncludedSports}
-        setPmcIncludedSports={setPmcIncludedSports}
       />
 
       <GarminSyncModal 
@@ -1221,7 +1237,6 @@ export default function App() {
         weightUnit={weightUnit}
         athleteProfile={settings.athleteProfile}
         profileDefaults={PROFILE_DEFAULTS}
-        pmcIncludedSports={pmcIncludedSports}
         strengthTemplates={strengthTemplates}
         onSaveTemplate={(tpl: StrengthTemplate) =>
           setStrengthTemplates(prev => {
