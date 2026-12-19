@@ -85,6 +85,15 @@ export interface MultisportThresholds {
 
 export type PmcIncludedSports = Record<SportCategory, boolean>;
 
+export type RiderPosition = 'seated' | 'standing' | 'transition';
+export type DynamicsEvidence = 'measured' | 'carried-forward';
+
+export interface RiderPositionInterval {
+  start: number;
+  end: number;
+  position: RiderPosition | 'unknown' | 'unqualified';
+}
+
 export interface CyclingDataPoint {
   timestamp: Date;
   power?: number;
@@ -101,8 +110,8 @@ export interface CyclingDataPoint {
   leftRightBalance?: number; // % Left (e.g. 48 means 48% Left / 52% Right)
   wPrimeBalance?: number;
   // Cycling Dynamics
-  leftPco?: number; // Platform Center Offset in mm (-30 to +30)
-  rightPco?: number; // Platform Center Offset in mm (-30 to +30)
+  leftPco?: number; // Platform Centre Offset in millimetres
+  rightPco?: number; // Platform Centre Offset in millimetres
   leftPowerPhaseStart?: number; // degrees 0-360
   leftPowerPhaseEnd?: number; // degrees 0-360
   leftPowerPhasePeakStart?: number; // degrees 0-360
@@ -115,7 +124,11 @@ export interface CyclingDataPoint {
   rightTorqueEffectiveness?: number; // %
   leftPedalSmoothness?: number; // %
   rightPedalSmoothness?: number; // %
-  riderPosition?: 'seated' | 'standing'; // Rider position if recorded
+  leftPcoEvidence?: DynamicsEvidence;
+  rightPcoEvidence?: DynamicsEvidence;
+  riderPosition?: RiderPosition;
+  riderPositionEvidence?: DynamicsEvidence;
+  riderPositionIntervals?: RiderPositionInterval[];
   respirationRate?: number; // Breaths per minute
   stamina?: number; // Real-time stamina %
 }
@@ -173,14 +186,17 @@ export interface CyclingDynamicsSummary {
   avgRightBalance?: number; // % Right (e.g. 50.8)
   avgLeftPco?: number; // mm
   avgRightPco?: number; // mm
-  avgLeftPowerPhase?: { start: number; end: number; peakStart: number; peakEnd: number };
-  avgRightPowerPhase?: { start: number; end: number; peakStart: number; peakEnd: number };
+  avgLeftPowerPhase?: { start: number; end: number; peakStart?: number; peakEnd?: number };
+  avgRightPowerPhase?: { start: number; end: number; peakStart?: number; peakEnd?: number };
   avgLeftTorqueEffectiveness?: number; // %
   avgRightTorqueEffectiveness?: number; // %
   avgLeftPedalSmoothness?: number; // %
   avgRightPedalSmoothness?: number; // %
   seatedSeconds?: number;
   standingSeconds?: number;
+  transitionSeconds?: number;
+  unknownPositionSeconds?: number;
+  unqualifiedPositionSeconds?: number;
   seatedAvgPower?: number;
   standingAvgPower?: number;
 }

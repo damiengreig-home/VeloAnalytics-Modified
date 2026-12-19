@@ -1,3 +1,4 @@
+import { dynamicsVisibilityKeys, isDynamicsVisibility, type DynamicsVisibility } from '../lib/cyclingDynamicsPreferences';
 import { useState, useEffect } from 'react';
 import { redactCoachCredentials } from '../lib/coachConfiguration';
 import { planCanonicalConfigRestore, persistConfigRestore } from '../lib/configurationRestore';
@@ -227,6 +228,13 @@ export function useSharedSettings() {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  const readVisibility = (key: string): DynamicsVisibility => {
+    const value = localStorage.getItem(key);
+    return isDynamicsVisibility(value) ? value : 'auto';
+  };
+  const [pcoVisibility, setPcoVisibility] = useState(() => readVisibility(dynamicsVisibilityKeys.pcoVisibility));
+  const [riderPositionVisibility, setRiderPositionVisibility] = useState(() => readVisibility(dynamicsVisibilityKeys.riderPositionVisibility));
+
   const [smoothingWindow, setSmoothingWindow] = useState<number>(() => {
     const saved = localStorage.getItem('veloanalytics_smoothing');
     const value = Number(saved);
@@ -306,6 +314,8 @@ export function useSharedSettings() {
     equipment,
     activeBikeId,
     theme,
+    pcoVisibility,
+    riderPositionVisibility,
     smoothingWindow,
     metricSmoothingWindow,
     aiSettings: redactCoachCredentials(aiSettings),
@@ -551,6 +561,8 @@ export function useSharedSettings() {
   };
 
   // Sync to localStorage
+  useEffect(() => { localStorage.setItem(dynamicsVisibilityKeys.pcoVisibility, pcoVisibility); }, [pcoVisibility]);
+  useEffect(() => { localStorage.setItem(dynamicsVisibilityKeys.riderPositionVisibility, riderPositionVisibility); }, [riderPositionVisibility]);
   useEffect(() => { localStorage.setItem('veloanalytics_autoupdate_cp', autoUpdateCP.toString()); }, [autoUpdateCP]);
   useEffect(() => { localStorage.setItem('veloanalytics_weight_unit', weightUnit); }, [weightUnit]);
   useEffect(() => { localStorage.setItem('veloanalytics_virtual_power', enableVirtualPower.toString()); }, [enableVirtualPower]);
@@ -632,6 +644,8 @@ export function useSharedSettings() {
     enableVirtualPower, setEnableVirtualPower,
     theme, setTheme, toggleTheme,
     smoothingWindow, setSmoothingWindow,
+    pcoVisibility, setPcoVisibility,
+    riderPositionVisibility, setRiderPositionVisibility,
     metricSmoothingWindow, setMetricSmoothingWindow,
     sleepHistory, setSleepHistory,
     hrvHistory, setHrvHistory,

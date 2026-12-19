@@ -1,3 +1,4 @@
+import { meanMeasuredPco, peakDynamicsWindow, positionCoverage } from '../../lib/cyclingDynamicsEvidence';
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -19,10 +20,36 @@ import { METRIC_COLORS } from '../../constants/metricColors';
 interface CyclingDynamicsSectionProps {
   summary: ActivitySummary;
   data: CyclingDataPoint[];
+  showPco: boolean;
+  showPosition: boolean;
+  hasPco: boolean;
+  hasPosition: boolean;
   activePoint: number | null;
   setActivePoint: (index: number | null) => void;
   isExpanded: boolean;
   setIsExpanded: (expanded: boolean) => void;
+}
+
+function angleSpan(start?: number, end?: number): number | undefined {
+  return start === undefined || end === undefined ? undefined : (end - start + 360) % 360;
+}
+
+function phaseFor(side: "left" | "right", points: CyclingDataPoint[], point?: CyclingDataPoint) {
+  const starts = [], ends = [], peakStarts = [], peakEnds = [];
+  for (const sample of point ? [point] : points) {
+    const start = sample[side === "left" ? "leftPowerPhaseStart" : "rightPowerPhaseStart"];
+    const end = sample[side === "left" ? "leftPowerPhaseEnd" : "rightPowerPhaseEnd"];
+    const peakStart = sample[side === "left" ? "leftPowerPhasePeakStart" : "rightPowerPhasePeakStart"];
+    const peakEnd = sample[side === "left" ? "leftPowerPhasePeakEnd" : "rightPowerPhasePeakEnd"];
+    if (start !== undefined && end !== undefined) { starts.push(start); ends.push(end); }
+    if (peakStart !== undefined && peakEnd !== undefined) { peakStarts.push(peakStart); peakEnds.push(peakEnd); }
+  }
+  return {
+    start: starts.length ? circularMean(starts) : undefined,
+    end: ends.length ? circularMean(ends) : undefined,
+    peakStart: peakStarts.length ? circularMean(peakStarts) : undefined,
+    peakEnd: peakEnds.length ? circularMean(peakEnds) : undefined,
+  };
 }
 
 type MaxAvgPowerWindow = 'none' | '5s' | '1m' | '5m' | '20m' | '60m';
@@ -34,10 +61,10 @@ const PedalClock: React.FC<{
   side: 'Left' | 'Right';
   balance: number;
   hasBalanceData?: boolean;
-  powerPhaseStart: number;
-  powerPhaseEnd: number;
-  peakPowerStart: number;
-  peakPowerEnd: number;
+  powerPhaseStart?: number;
+  powerPhaseEnd?: number;
+  peakPowerStart?: number;
+  peakPowerEnd?: number;
   habitualStart?: number;
   habitualEnd?: number;
 }> = ({
@@ -84,15 +111,16 @@ const PedalClock: React.FC<{
   const phaseColor = isLeft ? METRIC_COLORS.leftPedal.hex : METRIC_COLORS.rightPedal.hex;
   const peakColor = METRIC_COLORS.peakPowerPhase.hex;
 
-  const powerPhasePath = describeArc(cx, cy, radius, powerPhaseStart, powerPhaseEnd);
-  const peakPhasePath = describeArc(cx, cy, peakRadius, peakPowerStart, peakPowerEnd);
+  const powerPhasePath = powerPhaseStart !== undefined && powerPhaseEnd !== undefined
+    ? describeArc(cx, cy, radius, powerPhaseStart, powerPhaseEnd) : undefined;
+  const peakPhasePath = peakPowerStart !== undefined && peakPowerEnd !== undefined
+    ? describeArc(cx, cy, peakRadius, peakPowerStart, peakPowerEnd) : undefined;
   const habitualPath = (habitualStart !== undefined && habitualEnd !== undefined)
     ? describeArc(cx, cy, radius, habitualStart, habitualEnd)
     : null;
 
   // Compute power phase total arc length (accounting for crossing TDC)
-  let arcLength = powerPhaseEnd - powerPhaseStart;
-  if (arcLength < 0) arcLength += 360;
+  const arcLength = angleSpan(powerPhaseStart, powerPhaseEnd);
 
   return (
     <div className="flex flex-col items-center justify-center p-4 bg-app-bg/30 border border-app-border/40 rounded-3xl w-full max-w-[440px] relative">
@@ -105,7 +133,7 @@ const PedalClock: React.FC<{
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-app-card border border-app-border text-[10px] font-mono shadow-sm">
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: peakColor }} />
           <span className="text-app-muted font-bold">Peak Range:</span>
-          <span className="text-app-text font-bold">{Math.round(peakPowerStart)}°–{Math.round(peakPowerEnd)}°</span>
+          <span className="text-app-text font-bold">{peakPowerStart !== undefined && peakPowerEnd !== undefined ? Math.round(peakPowerStart) + '°–' + Math.round(peakPowerEnd) + '°' : 'Unavailable'}</span>
         </div>
       </div>
 
@@ -113,13 +141,13 @@ const PedalClock: React.FC<{
       <div className="flex items-center justify-center mb-1">
         <span className="text-xs font-semibold text-app-muted tracking-wide flex items-center gap-1.5">
           <span className="italic">Drive Start:</span>
-          <span className="font-mono text-app-text font-bold">{Math.round(powerPhaseStart)}°</span>
+          <span className="font-mono text-app-text font-bold">{powerPhaseStart === undefined ? 'Unavailable' : Math.round(powerPhaseStart) + '°'}</span>
         </span>
       </div>
 
       {/* Significantly Enlarged 360° Pedal Clock SVG */}
-      <div className="relative w-72 h-72 sm:w-84 sm:h-84 md:w-92 md:h-92 flex items-center justify-center">
-        <svg viewBox="0 0 360 360" className="w-full h-full">
+      <div className="relative w-full max-w-[368px] aspect-square flex items-center justify-center">
+        <svg viewBox="-24 0 408 360" className="w-full h-full">
           {/* Base dial track */}
           <circle cx={cx} cy={cy} r={radius} fill="none" stroke="var(--app-border)" strokeWidth="11" opacity="0.3" />
 
@@ -198,14 +226,14 @@ const PedalClock: React.FC<{
                 --
               </span>
               <span className="text-[11px] font-medium text-app-muted text-center leading-tight mt-0.5">
-                Single-Sided Sensor
+                Balance unavailable
               </span>
             </div>
           )}
 
           <div className="text-[11px] sm:text-xs font-mono text-app-muted mt-3 flex items-center gap-1.5 whitespace-nowrap bg-app-bg/60 px-3.5 py-1 rounded-full border border-app-border/40 shadow-sm">
             <span className="text-app-muted font-semibold">Arc Span:</span>
-            <strong className="text-app-text font-bold">{Math.round(arcLength)}°</strong>
+            <strong className="text-app-text font-bold">{arcLength === undefined ? 'Unavailable' : Math.round(arcLength) + '°'}</strong>
           </div>
         </div>
       </div>
@@ -214,7 +242,7 @@ const PedalClock: React.FC<{
       <div className="flex items-center justify-center mt-1">
         <span className="text-xs font-semibold text-app-muted tracking-wide flex items-center gap-1.5">
           <span className="italic">Drive End:</span>
-          <span className="font-mono text-app-text font-bold">{Math.round(powerPhaseEnd)}°</span>
+          <span className="font-mono text-app-text font-bold">{powerPhaseEnd === undefined ? 'Unavailable' : Math.round(powerPhaseEnd) + '°'}</span>
         </span>
       </div>
     </div>
@@ -319,7 +347,7 @@ const PedalGraphic: React.FC<{
 
       <div className="text-center mt-2">
         <div className="text-xl sm:text-2xl font-bold font-mono text-app-text">
-          {offsetMm >= 0 ? `+ ${offsetMm.toFixed(1)}` : `− ${Math.abs(offsetMm).toFixed(1)}`} mm
+          {offsetMm === 0 ? '0' : offsetMm > 0 ? '+' + offsetMm.toFixed(1) : '−' + Math.abs(offsetMm).toFixed(1)} MM
         </div>
         <span className="text-[11px] text-app-muted font-medium block">
           PCO {side} <span className="text-[10px] text-app-muted/80">({Math.abs(offsetMm) < 0.5 ? 'Center' : offsetMm > 0 ? 'Outboard' : 'Inboard'})</span>
@@ -352,6 +380,7 @@ const GarminRiderGraphic: React.FC<{
 export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
   summary,
   data,
+  showPco, showPosition, hasPco, hasPosition,
   activePoint,
   setActivePoint,
   isExpanded,
@@ -361,228 +390,39 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
   const [maxAvgPowerWindow, setMaxAvgPowerWindow] = useState<MaxAvgPowerWindow>('none');
 
   const dynamics = summary.cyclingDynamics;
-  if (!dynamics || !dynamics.hasDynamics) {
-    return null;
-  }
-
+  const sourcePower = summary.powerProcessing?.origin === "source";
   const peakWindowIndices = useMemo(() => {
-    if (maxAvgPowerWindow === 'none' || !data || data.length === 0) return null;
-    let windowSeconds = 0;
-    if (maxAvgPowerWindow === '5s') windowSeconds = 5;
-    else if (maxAvgPowerWindow === '1m') windowSeconds = 60;
-    else if (maxAvgPowerWindow === '5m') windowSeconds = 300;
-    else if (maxAvgPowerWindow === '20m') windowSeconds = 1200;
-    else if (maxAvgPowerWindow === '60m') windowSeconds = 3600;
-
-    if (windowSeconds <= 0 || data.length < windowSeconds) return null;
-
-    let bestStart = 0;
-    let maxAvg = 0;
-    const powers = data.map(d => d.power || 0);
-
-    let currentSum = 0;
-    for (let i = 0; i < windowSeconds; i++) currentSum += powers[i];
-    maxAvg = currentSum / windowSeconds;
-    bestStart = 0;
-
-    for (let i = windowSeconds; i < powers.length; i++) {
-      currentSum += powers[i] - powers[i - windowSeconds];
-      const avg = currentSum / windowSeconds;
-      if (avg > maxAvg) {
-        maxAvg = avg;
-        bestStart = i - windowSeconds + 1;
-      }
-    }
-
-    return { start: bestStart, end: bestStart + windowSeconds - 1, avgPower: Math.round(maxAvg) };
+    const seconds = { none: 0, "5s": 5, "1m": 60, "5m": 300, "20m": 1200, "60m": 3600 };
+    return peakDynamicsWindow(data, seconds[maxAvgPowerWindow]);
   }, [data, maxAvgPowerWindow]);
-
+  const ridePosition = useMemo(() => positionCoverage(data, Infinity, sourcePower), [data, sourcePower]);
+  const ridePco = useMemo(() => ({ left: meanMeasuredPco(data, "left"), right: meanMeasuredPco(data, "right") }), [data]);
   const computedMetrics = useMemo(() => {
-    // 1. If user explicitly picked a peak power window (e.g. 5s, 1m, 5m, 20m, 60m), THAT WINDOW TAKES PRECEDENCE!
-    let subset = data;
-    const isPeakWindowSelected = maxAvgPowerWindow !== 'none' && peakWindowIndices !== null;
-
-    if (isPeakWindowSelected && peakWindowIndices && peakWindowIndices.start >= 0 && peakWindowIndices.end < data.length) {
-      subset = data.slice(peakWindowIndices.start, peakWindowIndices.end + 1);
-    } else if (activePoint !== null && activePoint >= 0 && activePoint < data.length) {
-      // 2. Only inspect instantaneous second when user is actively scrubbing
-      // If the current point was freewheeling/coasting (or intermediate recording), search within +/- 3s for active stroke data
-      let pt = data[activePoint];
-      let hasPtDynamics = pt.leftRightBalance !== undefined || pt.leftPco !== undefined || pt.rightPco !== undefined || pt.leftPowerPhaseStart !== undefined;
-
-      if (!hasPtDynamics) {
-        // Look within a small window (+/- 3 seconds) for the most recent or nearest active pedaling stroke
-        for (let offset = 1; offset <= 3; offset++) {
-          const prevIdx = activePoint - offset;
-          if (prevIdx >= 0) {
-            const candidate = data[prevIdx];
-            if (candidate.leftRightBalance !== undefined || candidate.leftPco !== undefined || candidate.leftPowerPhaseStart !== undefined) {
-              pt = candidate;
-              hasPtDynamics = true;
-              break;
-            }
-          }
-          const nextIdx = activePoint + offset;
-          if (nextIdx < data.length) {
-            const candidate = data[nextIdx];
-            if (candidate.leftRightBalance !== undefined || candidate.leftPco !== undefined || candidate.leftPowerPhaseStart !== undefined) {
-              pt = candidate;
-              hasPtDynamics = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (hasPtDynamics) {
-        const leftBal = pt.leftRightBalance !== undefined ? pt.leftRightBalance : (dynamics.avgLeftBalance ?? 50);
-        const rightBal = 100 - leftBal;
-        const leftPco = pt.leftPco ?? (dynamics.avgLeftPco ?? 0);
-        const rightPco = pt.rightPco ?? (dynamics.avgRightPco ?? 0);
-
-        const leftPP = {
-          start: pt.leftPowerPhaseStart ?? dynamics.avgLeftPowerPhase?.start ?? 10,
-          end: pt.leftPowerPhaseEnd ?? dynamics.avgLeftPowerPhase?.end ?? 205,
-          peakStart: pt.leftPowerPhasePeakStart ?? dynamics.avgLeftPowerPhase?.peakStart ?? 65,
-          peakEnd: pt.leftPowerPhasePeakEnd ?? dynamics.avgLeftPowerPhase?.peakEnd ?? 115,
-        };
-
-        const rightPP = {
-          start: pt.rightPowerPhaseStart ?? dynamics.avgRightPowerPhase?.start ?? 10,
-          end: pt.rightPowerPhaseEnd ?? dynamics.avgRightPowerPhase?.end ?? 205,
-          peakStart: pt.rightPowerPhasePeakStart ?? dynamics.avgRightPowerPhase?.peakStart ?? 65,
-          peakEnd: pt.rightPowerPhasePeakEnd ?? dynamics.avgRightPowerPhase?.peakEnd ?? 115,
-        };
-
-        return {
-          isInstantaneous: true,
-          pointTimestamp: pt.timestamp,
-          riderPosition: pt.riderPosition,
-          power: pt.power,
-          cadence: pt.cadence,
-          leftBalance: leftBal,
-          rightBalance: rightBal,
-          leftPco,
-          rightPco,
-          leftPP,
-          rightPP,
-          seatedSeconds: dynamics.seatedSeconds,
-          standingSeconds: dynamics.standingSeconds,
-          seatedAvgPower: dynamics.seatedAvgPower,
-          standingAvgPower: dynamics.standingAvgPower,
-        };
-      }
-    }
-
-    // Filter to active pedaling frames for biomechanical averages
-    const pedalingSubset = subset.filter(p => (p.cadence !== undefined && p.cadence > 0) || (p.power !== undefined && p.power > 0));
-    const activeSubset = pedalingSubset.length > 0 ? pedalingSubset : subset;
-
-    let leftBalSum = 0;
-    let balCount = 0;
-    let leftPcoSum = 0;
-    let leftPcoCount = 0;
-    let rightPcoSum = 0;
-    let rightPcoCount = 0;
-
-    const leftStarts: number[] = [];
-    const leftEnds: number[] = [];
-    const leftPeakStarts: number[] = [];
-    const leftPeakEnds: number[] = [];
-
-    const rightStarts: number[] = [];
-    const rightEnds: number[] = [];
-    const rightPeakStarts: number[] = [];
-    const rightPeakEnds: number[] = [];
-
-    activeSubset.forEach(p => {
-      if (typeof p.leftRightBalance === 'number' && Number.isFinite(p.leftRightBalance) && p.leftRightBalance >= 0 && p.leftRightBalance <= 100) {
-        leftBalSum += p.leftRightBalance;
-        balCount++;
-      }
-      if (typeof p.leftPco === 'number' && Number.isFinite(p.leftPco)) {
-        leftPcoSum += p.leftPco;
-        leftPcoCount++;
-      }
-      if (typeof p.rightPco === 'number' && Number.isFinite(p.rightPco)) {
-        rightPcoSum += p.rightPco;
-        rightPcoCount++;
-      }
-      if (typeof p.leftPowerPhaseStart === 'number' && typeof p.leftPowerPhaseEnd === 'number' && (p.leftPowerPhaseStart !== 0 || p.leftPowerPhaseEnd !== 0)) {
-        leftStarts.push(p.leftPowerPhaseStart);
-        leftEnds.push(p.leftPowerPhaseEnd);
-        leftPeakStarts.push(p.leftPowerPhasePeakStart ?? 65);
-        leftPeakEnds.push(p.leftPowerPhasePeakEnd ?? 115);
-      }
-      if (typeof p.rightPowerPhaseStart === 'number' && typeof p.rightPowerPhaseEnd === 'number' && (p.rightPowerPhaseStart !== 0 || p.rightPowerPhaseEnd !== 0)) {
-        rightStarts.push(p.rightPowerPhaseStart);
-        rightEnds.push(p.rightPowerPhaseEnd);
-        rightPeakStarts.push(p.rightPowerPhasePeakStart ?? 65);
-        rightPeakEnds.push(p.rightPowerPhasePeakEnd ?? 115);
-      }
-    });
-
-    const leftBalance = balCount > 0 ? (leftBalSum / balCount) : (dynamics.avgLeftBalance ?? 50);
-    const rightBalance = 100 - leftBalance;
-
-    const leftPco = leftPcoCount > 0 ? (leftPcoSum / leftPcoCount) : (dynamics.avgLeftPco ?? 0);
-    const rightPco = rightPcoCount > 0 ? (rightPcoSum / rightPcoCount) : (dynamics.avgRightPco ?? 0);
-
-    const leftPP = leftStarts.length > 0 ? {
-      start: circularMean(leftStarts),
-      end: circularMean(leftEnds),
-      peakStart: circularMean(leftPeakStarts),
-      peakEnd: circularMean(leftPeakEnds)
-    } : (dynamics.avgLeftPowerPhase || { start: 10, end: 205, peakStart: 65, peakEnd: 115 });
-
-    const rightPP = rightStarts.length > 0 ? {
-      start: circularMean(rightStarts),
-      end: circularMean(rightEnds),
-      peakStart: circularMean(rightPeakStarts),
-      peakEnd: circularMean(rightPeakEnds)
-    } : (dynamics.avgRightPowerPhase || { start: 10, end: 205, peakStart: 65, peakEnd: 115 });
-
-    const hasPositionData = data.some(p => p.riderPosition !== undefined);
-    const seatedPts = subset.filter(p => p.riderPosition === 'seated');
-    const standingPts = subset.filter(p => p.riderPosition === 'standing');
-
-    let seatedSeconds: number | undefined = undefined;
-    let standingSeconds: number | undefined = undefined;
-    if (hasPositionData) {
-      seatedSeconds = seatedPts.length > 0 ? seatedPts.length : (peakWindowIndices ? 0 : (dynamics.seatedSeconds ?? 0));
-      standingSeconds = standingPts.length > 0 ? standingPts.length : (peakWindowIndices ? 0 : (dynamics.standingSeconds ?? 0));
-    } else if (dynamics.seatedSeconds !== undefined || dynamics.standingSeconds !== undefined) {
-      seatedSeconds = dynamics.seatedSeconds;
-      standingSeconds = dynamics.standingSeconds;
-    }
-
-    const seatedPower = seatedPts.map(p => p.power || 0);
-    const standingPower = standingPts.map(p => p.power || 0);
-    const seatedAvgPower = seatedPower.length > 0 
-      ? Math.round(seatedPower.reduce((a, b) => a + b, 0) / seatedPower.length) 
-      : (peakWindowIndices ? undefined : dynamics.seatedAvgPower);
-    const standingAvgPower = standingPower.length > 0 
-      ? Math.round(standingPower.reduce((a, b) => a + b, 0) / standingPower.length) 
-      : (peakWindowIndices ? undefined : dynamics.standingAvgPower);
-
+    const window = peakWindowIndices;
+    const point = !window && activePoint !== null ? data[activePoint] : undefined;
+    const subset = window ? data.slice(window.start, window.end + 1) : data;
+    const observations = window ? subset.filter(sample => new Date(sample.timestamp).getTime() >= window.startTime) : subset;
+    const balances = point ? [] : observations.flatMap(p => p.leftRightBalance !== undefined ? [p.leftRightBalance] : []);
+    const leftBalance = point ? point.leftRightBalance : balances.length > 0
+      ? balances.reduce((sum, value) => sum + value, 0) / balances.length : undefined;
     return {
-      isInstantaneous: false,
-      pointTimestamp: undefined,
-      riderPosition: undefined,
-      power: undefined,
+      isInstantaneous: Boolean(point),
+      pointTimestamp: point?.timestamp,
+      riderPosition: point?.riderPosition,
+      riderPositionEvidence: point?.riderPositionEvidence,
+      power: point?.power,
+      cadence: point?.cadence,
       leftBalance,
-      rightBalance,
-      leftPco,
-      rightPco,
-      leftPP,
-      rightPP,
-      seatedSeconds,
-      standingSeconds,
-      seatedAvgPower,
-      standingAvgPower
+      rightBalance: leftBalance === undefined ? undefined : 100 - leftBalance,
+      leftPco: point ? point.leftPco : window ? meanMeasuredPco(observations, "left") : ridePco.left,
+      rightPco: point ? point.rightPco : window ? meanMeasuredPco(observations, "right") : ridePco.right,
+      leftPcoEvidence: point?.leftPcoEvidence,
+      rightPcoEvidence: point?.rightPcoEvidence,
+      leftPP: phaseFor("left", observations, point),
+      rightPP: phaseFor("right", observations, point),
+      ...(window ? positionCoverage(subset, window.endTime, sourcePower, window.startTime) : ridePosition),
     };
-  }, [data, peakWindowIndices, dynamics, activePoint]);
-
+  }, [activePoint, data, peakWindowIndices, ridePco, ridePosition, sourcePower]);
   const exportActions: ExportAction[] = [
     {
       label: 'Dynamics Panel (PNG)',
@@ -598,25 +438,20 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
       label: 'Dynamics Summary & Position Breakdown (CSV)',
       icon: FileSpreadsheet,
       onClick: async () => {
-        const totalDuration = (dynamics.seatedSeconds ?? 0) + (dynamics.standingSeconds ?? 0) || summary.duration || 1;
-        const seatedSec = dynamics.seatedSeconds ?? 0;
-        const standingSec = dynamics.standingSeconds ?? 0;
-        const seatedPct = Math.round((seatedSec / totalDuration) * 100);
-        const standingPct = Math.round((standingSec / totalDuration) * 100);
-
-        const leftArc = (typeof dynamics.avgLeftPowerPhase?.end === 'number' && typeof dynamics.avgLeftPowerPhase?.start === 'number')
-          ? ((dynamics.avgLeftPowerPhase.end - dynamics.avgLeftPowerPhase.start + 360) % 360).toFixed(1)
-          : '';
-        const rightArc = (typeof dynamics.avgRightPowerPhase?.end === 'number' && typeof dynamics.avgRightPowerPhase?.start === 'number')
-          ? ((dynamics.avgRightPowerPhase.end - dynamics.avgRightPowerPhase.start + 360) % 360).toFixed(1)
-          : '';
-        const leftPeakArc = (typeof dynamics.avgLeftPowerPhase?.peakEnd === 'number' && typeof dynamics.avgLeftPowerPhase?.peakStart === 'number')
-          ? ((dynamics.avgLeftPowerPhase.peakEnd - dynamics.avgLeftPowerPhase.peakStart + 360) % 360).toFixed(1)
-          : '';
-        const rightPeakArc = (typeof dynamics.avgRightPowerPhase?.peakEnd === 'number' && typeof dynamics.avgRightPowerPhase?.peakStart === 'number')
-          ? ((dynamics.avgRightPowerPhase.peakEnd - dynamics.avgRightPowerPhase.peakStart + 360) % 360).toFixed(1)
-          : '';
-
+        const positionRows = [
+          ["Seated", ridePosition.seatedSeconds, ridePosition.seatedAvgPower],
+          ["Standing", ridePosition.standingSeconds, ridePosition.standingAvgPower],
+          ["Transition", ridePosition.transitionSeconds, undefined],
+          ["Unknown", ridePosition.unknownPositionSeconds, undefined],
+          ["Unqualified", ridePosition.unqualifiedPositionSeconds, undefined],
+        ] as const;
+        const totalDuration = positionRows.reduce((total, [, seconds]) => total + (seconds ?? 0), 0);
+        const leftPhase = phaseFor("left", data);
+        const rightPhase = phaseFor("right", data);
+        const leftArc = angleSpan(leftPhase.start, leftPhase.end)?.toFixed(1) ?? "";
+        const rightArc = angleSpan(rightPhase.start, rightPhase.end)?.toFixed(1) ?? "";
+        const leftPeakArc = angleSpan(leftPhase.peakStart, leftPhase.peakEnd)?.toFixed(1) ?? "";
+        const rightPeakArc = angleSpan(rightPhase.peakStart, rightPhase.peakEnd)?.toFixed(1) ?? "";
         const rows = [
           {
             'Category': 'Overall Ride',
@@ -624,72 +459,31 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
             'Time (s)': summary.duration || '',
             'Share of Ride (%)': '100%',
             'Avg Power (W)': summary.avgPower || '',
-            'L/R Balance (% Left)': dynamics.avgLeftBalance !== undefined ? `${Math.round(dynamics.avgLeftBalance)}%` : '',
-            'L/R Balance (% Right)': dynamics.avgRightBalance !== undefined ? `${Math.round(dynamics.avgRightBalance)}%` : '',
-            'Left PCO (mm)': dynamics.avgLeftPco !== undefined ? dynamics.avgLeftPco.toFixed(1) : '',
-            'Right PCO (mm)': dynamics.avgRightPco !== undefined ? dynamics.avgRightPco.toFixed(1) : '',
-            'Left PP Start (°)': dynamics.avgLeftPowerPhase?.start ?? '',
-            'Left PP End (°)': dynamics.avgLeftPowerPhase?.end ?? '',
+            'L/R Balance (% Left)': dynamics?.avgLeftBalance !== undefined ? `${Math.round(dynamics?.avgLeftBalance)}%` : '',
+            'L/R Balance (% Right)': dynamics?.avgRightBalance !== undefined ? `${Math.round(dynamics?.avgRightBalance)}%` : '',
+            ...(showPco ? { 'Left PCO (mm)': ridePco.left?.toFixed(1) ?? '', 'Right PCO (mm)': ridePco.right?.toFixed(1) ?? '' } : {}),
+            'Left PP Start (°)': leftPhase.start ?? '',
+            'Left PP End (°)': leftPhase.end ?? '',
             'Left PP Arc (°)': leftArc,
-            'Right PP Start (°)': dynamics.avgRightPowerPhase?.start ?? '',
-            'Right PP End (°)': dynamics.avgRightPowerPhase?.end ?? '',
+            'Right PP Start (°)': rightPhase.start ?? '',
+            'Right PP End (°)': rightPhase.end ?? '',
             'Right PP Arc (°)': rightArc,
-            'Left Peak PP Start (°)': dynamics.avgLeftPowerPhase?.peakStart ?? '',
-            'Left Peak PP End (°)': dynamics.avgLeftPowerPhase?.peakEnd ?? '',
+            'Left Peak PP Start (°)': leftPhase.peakStart ?? '',
+            'Left Peak PP End (°)': leftPhase.peakEnd ?? '',
             'Left Peak PP Arc (°)': leftPeakArc,
-            'Right Peak PP Start (°)': dynamics.avgRightPowerPhase?.peakStart ?? '',
-            'Right Peak PP End (°)': dynamics.avgRightPowerPhase?.peakEnd ?? '',
+            'Right Peak PP Start (°)': rightPhase.peakStart ?? '',
+            'Right Peak PP End (°)': rightPhase.peakEnd ?? '',
             'Right Peak PP Arc (°)': rightPeakArc
           },
-          {
-            'Category': 'Rider Position',
-            'Subcategory': 'Seated',
-            'Time (s)': seatedSec,
-            'Share of Ride (%)': `${seatedPct}%`,
-            'Avg Power (W)': dynamics.seatedAvgPower ?? '',
-            'L/R Balance (% Left)': '',
-            'L/R Balance (% Right)': '',
-            'Left PCO (mm)': '',
-            'Right PCO (mm)': '',
-            'Left PP Start (°)': '',
-            'Left PP End (°)': '',
-            'Left PP Arc (°)': '',
-            'Right PP Start (°)': '',
-            'Right PP End (°)': '',
-            'Right PP Arc (°)': '',
-            'Left Peak PP Start (°)': '',
-            'Left Peak PP End (°)': '',
-            'Left Peak PP Arc (°)': '',
-            'Right Peak PP Start (°)': '',
-            'Right Peak PP End (°)': '',
-            'Right Peak PP Arc (°)': ''
-          },
-          {
-            'Category': 'Rider Position',
-            'Subcategory': 'Standing',
-            'Time (s)': standingSec,
-            'Share of Ride (%)': `${standingPct}%`,
-            'Avg Power (W)': dynamics.standingAvgPower ?? '',
-            'L/R Balance (% Left)': '',
-            'L/R Balance (% Right)': '',
-            'Left PCO (mm)': '',
-            'Right PCO (mm)': '',
-            'Left PP Start (°)': '',
-            'Left PP End (°)': '',
-            'Left PP Arc (°)': '',
-            'Right PP Start (°)': '',
-            'Right PP End (°)': '',
-            'Right PP Arc (°)': '',
-            'Left Peak PP Start (°)': '',
-            'Left Peak PP End (°)': '',
-            'Left Peak PP Arc (°)': '',
-            'Right Peak PP Start (°)': '',
-            'Right Peak PP End (°)': '',
-            'Right Peak PP Arc (°)': ''
-          }
         ];
 
-        await exportToCSV(rows, `Velo_Dynamics_Summary_Postural_${Date.now()}.csv`);
+        const columns = Object.fromEntries(Object.keys(rows[0]).map(key => [key, ""]));
+        const positions = showPosition ? positionRows.flatMap(([name, seconds, power]) => seconds === undefined ? [] : [{
+          ...columns, Category: "Rider Position", Subcategory: name, "Time (s)": seconds,
+          "Share of Ride (%)": totalDuration > 0 ? Math.round((seconds / totalDuration) * 100) + "%" : "",
+          "Avg Power (W)": power ?? "",
+        }]) : [];
+        await exportToCSV([...rows, ...positions], `Velo_Dynamics_Summary_Postural_${Date.now()}.csv`);
       }
     },
     {
@@ -706,38 +500,33 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
         }
 
         const { start, end } = peakWindowIndices;
-        const windowData = data.slice(start, end + 1);
+        const windowData = data.slice(start, end + 1).filter(sample => new Date(sample.timestamp).getTime() >= peakWindowIndices.startTime);
 
-        const lArc = ((computedMetrics.leftPP.end - computedMetrics.leftPP.start + 360) % 360).toFixed(1);
-        const rArc = ((computedMetrics.rightPP.end - computedMetrics.rightPP.start + 360) % 360).toFixed(1);
-        const lPeakArc = ((computedMetrics.leftPP.peakEnd - computedMetrics.leftPP.peakStart + 360) % 360).toFixed(1);
-        const rPeakArc = ((computedMetrics.rightPP.peakEnd - computedMetrics.rightPP.peakStart + 360) % 360).toFixed(1);
-
-        const powers = windowData.map(d => d.power || 0);
-        const avgPower = powers.length > 0 ? Math.round(powers.reduce((a, b) => a + b, 0) / powers.length) : 0;
-
-        const rows = windowData.map((pt, i) => ({
+        const lArc = angleSpan(computedMetrics.leftPP.start, computedMetrics.leftPP.end)?.toFixed(1) ?? "";
+        const rArc = angleSpan(computedMetrics.rightPP.start, computedMetrics.rightPP.end)?.toFixed(1) ?? "";
+        const lPeakArc = angleSpan(computedMetrics.leftPP.peakStart, computedMetrics.leftPP.peakEnd)?.toFixed(1) ?? "";
+        const rPeakArc = angleSpan(computedMetrics.rightPP.peakStart, computedMetrics.rightPP.peakEnd)?.toFixed(1) ?? "";
+        const avgPower = peakWindowIndices.avgPower;
+        const rows = windowData.map(pt => ({
           'Interval Window': maxAvgPowerWindow,
           'Interval Avg Power (W)': avgPower,
-          'Interval L/R Balance (% Left)': computedMetrics.leftBalance.toFixed(1),
-          'Interval Left PCO (mm)': computedMetrics.leftPco.toFixed(1),
-          'Interval Right PCO (mm)': computedMetrics.rightPco.toFixed(1),
+          'Interval L/R Balance (% Left)': computedMetrics.leftBalance?.toFixed(1) ?? '',
+          ...(showPco ? { 'Interval Left PCO (mm)': computedMetrics.leftPco?.toFixed(1) ?? '', 'Interval Right PCO (mm)': computedMetrics.rightPco?.toFixed(1) ?? '' } : {}),
           'Interval Left PP Arc (°)': lArc,
           'Interval Right PP Arc (°)': rArc,
           'Interval Left Peak PP Arc (°)': lPeakArc,
           'Interval Right Peak PP Arc (°)': rPeakArc,
-          'Second in Window': i + 1,
+          'Second in Window': (new Date(pt.timestamp).getTime() - peakWindowIndices.startTime) / 1000,
           'Timestamp': pt.timestamp || '',
           'Instant Power (W)': pt.power ?? '',
           'Instant Cadence (rpm)': pt.cadence ?? '',
           'Instant L/R Balance (% Left)': pt.leftRightBalance ?? '',
-          'Instant Left PCO (mm)': pt.leftPco ?? '',
-          'Instant Right PCO (mm)': pt.rightPco ?? '',
+          ...(showPco ? { 'Instant Left PCO (mm)': pt.leftPco ?? '', 'Left PCO Evidence': pt.leftPcoEvidence ?? '', 'Instant Right PCO (mm)': pt.rightPco ?? '', 'Right PCO Evidence': pt.rightPcoEvidence ?? '' } : {}),
           'Instant Left PP Start (°)': pt.leftPowerPhaseStart ?? '',
           'Instant Left PP End (°)': pt.leftPowerPhaseEnd ?? '',
           'Instant Right PP Start (°)': pt.rightPowerPhaseStart ?? '',
           'Instant Right PP End (°)': pt.rightPowerPhaseEnd ?? '',
-          'Rider Position': pt.riderPosition === 'standing' ? 'Standing' : (pt.riderPosition === 'seated' ? 'Seated' : '')
+          ...(showPosition ? { 'Rider Position': pt.riderPosition ?? '', 'Rider Position Evidence': pt.riderPositionEvidence ?? '' } : {}),
         }));
 
         await exportToCSV(rows, `Velo_Dynamics_PeakPower_${maxAvgPowerWindow}_${Date.now()}.csv`);
@@ -832,7 +621,7 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
                     {computedMetrics.cadence !== undefined && computedMetrics.cadence > 0 && (
                       <span className="text-app-text">• {computedMetrics.cadence} RPM</span>
                     )}
-                    {computedMetrics.riderPosition && (
+                    {showPosition && computedMetrics.riderPosition && (
                       <span
                         className="uppercase text-[9px] px-1.5 py-0.2 rounded font-bold ml-0.5"
                         style={{
@@ -844,7 +633,7 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
                             : METRIC_COLORS.riderPosition.hex
                         }}
                       >
-                        {computedMetrics.riderPosition}
+                        {computedMetrics.riderPosition}{computedMetrics.riderPositionEvidence === "carried-forward" && " · carried forward"}
                       </span>
                     )}
                   </span>
@@ -870,25 +659,25 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 w-full max-w-5xl justify-items-center">
                 <PedalClock
                   side="Left"
-                  balance={computedMetrics.leftBalance}
-                  hasBalanceData={data && data.some(p => typeof p.leftRightBalance === 'number')}
+                  balance={computedMetrics.leftBalance ?? 0}
+                  hasBalanceData={computedMetrics.leftBalance !== undefined}
                   powerPhaseStart={computedMetrics.leftPP.start}
                   powerPhaseEnd={computedMetrics.leftPP.end}
                   peakPowerStart={computedMetrics.leftPP.peakStart}
                   peakPowerEnd={computedMetrics.leftPP.peakEnd}
-                  habitualStart={computedMetrics.isInstantaneous ? dynamics.avgLeftPowerPhase?.start : undefined}
-                  habitualEnd={computedMetrics.isInstantaneous ? dynamics.avgLeftPowerPhase?.end : undefined}
+                  habitualStart={computedMetrics.isInstantaneous ? dynamics?.avgLeftPowerPhase?.start : undefined}
+                  habitualEnd={computedMetrics.isInstantaneous ? dynamics?.avgLeftPowerPhase?.end : undefined}
                 />
                 <PedalClock
                   side="Right"
-                  balance={computedMetrics.rightBalance}
-                  hasBalanceData={data && data.some(p => typeof p.leftRightBalance === 'number')}
+                  balance={computedMetrics.rightBalance ?? 0}
+                  hasBalanceData={computedMetrics.leftBalance !== undefined}
                   powerPhaseStart={computedMetrics.rightPP.start}
                   powerPhaseEnd={computedMetrics.rightPP.end}
                   peakPowerStart={computedMetrics.rightPP.peakStart}
                   peakPowerEnd={computedMetrics.rightPP.peakEnd}
-                  habitualStart={computedMetrics.isInstantaneous ? dynamics.avgRightPowerPhase?.start : undefined}
-                  habitualEnd={computedMetrics.isInstantaneous ? dynamics.avgRightPowerPhase?.end : undefined}
+                  habitualStart={computedMetrics.isInstantaneous ? dynamics?.avgRightPowerPhase?.start : undefined}
+                  habitualEnd={computedMetrics.isInstantaneous ? dynamics?.avgRightPowerPhase?.end : undefined}
                 />
               </div>
             </div>
@@ -899,21 +688,33 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
             {/* Bottom 2-Column Section: Platform Center Offset (PCO) & Position */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 divide-y md:divide-y-0 md:divide-x divide-app-border/40">
               {/* Left Column: Platform Center Offset (PCO) */}
-              <div className="flex flex-col items-center pt-4 md:pt-0 md:pr-6">
+              {showPco && <div className="flex flex-col items-center pt-4 md:pt-0 md:pr-6">
                 <h4 className="text-sm font-bold tracking-tight text-app-text mb-4">
                   Platform Center Offset (PCO)
                 </h4>
-                <div className="grid grid-cols-2 gap-4 w-full justify-items-center">
-                  <PedalGraphic side="Left" offsetMm={computedMetrics.leftPco} />
-                  <PedalGraphic side="Right" offsetMm={computedMetrics.rightPco} />
-                </div>
-              </div>
+                {!hasPco ? <p className="text-sm text-app-muted">No qualified PCO readings in this recording.</p> : (
+                  <div className="grid grid-cols-2 gap-4 w-full justify-items-center">
+                    {(["Left", "Right"] as const).map(side => {
+                      const value = side === "Left" ? computedMetrics.leftPco : computedMetrics.rightPco;
+                      const evidence = side === "Left" ? computedMetrics.leftPcoEvidence : computedMetrics.rightPcoEvidence;
+                      return <div className="w-full text-center" key={side}>
+                        {value === undefined ? <p className="text-sm text-app-muted">{side} PCO unavailable</p>
+                          : <PedalGraphic side={side} offsetMm={value} />}
+                        {evidence === "carried-forward" && <p className="text-xs text-app-muted">Carried forward</p>}
+                      </div>;
+                    })}
+                  </div>
+                )}
+              </div>}
 
-              {/* Right Column: Position (Garmin Solid Silhouette Cyclists) */}
-              <div className="flex flex-col items-center pt-6 md:pt-0 md:pl-6">
+              {showPosition && <div className="flex flex-col items-center pt-6 md:pt-0 md:pl-6">
                 <h4 className="text-sm font-bold tracking-tight text-app-text mb-4">
-                  Position
+                  Rider Position
                 </h4>
+                {!hasPosition && <p className="text-sm text-app-muted">No qualified rider position readings in this recording.</p>}
+                {hasPosition && computedMetrics.isInstantaneous && !computedMetrics.riderPosition && <p className="text-sm text-app-muted">Position unavailable at cursor.</p>}
+                {hasPosition && computedMetrics.seatedSeconds === undefined && <p className="text-sm text-app-muted">No timed rider position coverage in this view.</p>}
+                {hasPosition && computedMetrics.seatedSeconds !== undefined && <>
 
                 <div className="grid grid-cols-2 gap-4 w-full justify-items-center">
                   {/* Seated Cyclist */}
@@ -921,7 +722,7 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
                     <GarminRiderGraphic position="seated" />
                     <div className="text-center mt-2">
                       <div className="text-xl sm:text-2xl font-bold font-mono text-app-text">
-                        {computedMetrics.seatedSeconds !== undefined ? `${Math.round(computedMetrics.seatedSeconds / 60)} min` : '--'}
+                        {computedMetrics.seatedSeconds !== undefined ? `${Number(computedMetrics.seatedSeconds.toFixed(1))} S` : '--'}
                       </div>
                       <span className="text-[11px] text-app-muted font-medium block">Seated Time</span>
                       {computedMetrics.seatedAvgPower !== undefined && (
@@ -937,7 +738,7 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
                     <GarminRiderGraphic position="standing" />
                     <div className="text-center mt-2">
                       <div className="text-xl sm:text-2xl font-bold font-mono text-app-text">
-                        {computedMetrics.standingSeconds !== undefined ? `${Math.round(computedMetrics.standingSeconds / 60)} min` : '--'}
+                        {computedMetrics.standingSeconds !== undefined ? `${Number(computedMetrics.standingSeconds.toFixed(1))} S` : '--'}
                       </div>
                       <span className="text-[11px] text-app-muted font-medium block">Standing Time</span>
                       {computedMetrics.standingAvgPower !== undefined && (
@@ -948,7 +749,11 @@ export const CyclingDynamicsSection: React.FC<CyclingDynamicsSectionProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+                <p className="text-xs text-app-muted">
+                  Transition {computedMetrics.transitionSeconds ?? 0} S · Unknown {computedMetrics.unknownPositionSeconds ?? 0} S · Unqualified {computedMetrics.unqualifiedPositionSeconds ?? 0} S
+                </p>
+                </>}
+              </div>}
             </div>
           </motion.div>
         )}

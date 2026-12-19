@@ -1,3 +1,5 @@
+import { fitCyclingDynamics } from './cyclingDynamicsEvidence';
+export { parsePco } from './cyclingDynamicsEvidence';
 import { fitActivityStart } from './activityStartEvidence';
 import type { ActivityStartEvidence } from './activityStartEvidence';
 import {
@@ -87,16 +89,6 @@ export const extractAnglePair = (raw: any, fallbackEnd?: any): [number | undefin
     return [parseDegrees(parts[0]), parseDegrees(fallbackEnd)];
   }
   return [parseDegrees(raw), parseDegrees(fallbackEnd)];
-};
-
-export const parsePco = (val: any): number | undefined => {
-  if (val === null || val === undefined) return undefined;
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (typeof val === 'string') {
-    const n = Number(val.trim());
-    if (Number.isFinite(n)) return n;
-  }
-  return undefined;
 };
 
 export const parseBalance = (val: any): number | undefined => {
@@ -567,33 +559,11 @@ export function normalizeFitData(
     return { points: synthPoints, laps, sportMeta };
   }
 
-  // Check for rider position events if present in fitData.events
-  const positionEvents: { timeMs: number; position: 'seated' | 'standing' }[] = [];
-  if (Array.isArray(fitData.events)) {
-    fitData.events.forEach((ev: any) => {
-      if (ev.event === 'rider_position_change' || ev.event_type === 'rider_position_change' || ev.data === 'rider_position_change') {
-        const time = parseTimestamp(ev.timestamp, 0).getTime();
-        const pos = (ev.data === 1 || ev.position === 1 || ev.data === 'standing') ? 'standing' : 'seated';
-        positionEvents.push({ timeMs: time, position: pos });
-      }
-    });
-    positionEvents.sort((a, b) => a.timeMs - b.timeMs);
-  }
+  const observeDynamics = fitCyclingDynamics(fitData.events, fitData.field_descriptions);
 
   // Track state for cadence-gated sample-and-hold during active pedaling
   let lastActiveBalance: number | undefined = undefined;
-  let lastActiveLeftPco: number | undefined = undefined;
-  let lastActiveRightPco: number | undefined = undefined;
-  let lastActiveLeftPPStart: number | undefined = undefined;
-  let lastActiveLeftPPEnd: number | undefined = undefined;
-  let lastActiveLeftPPPStart: number | undefined = undefined;
-  let lastActiveLeftPPPEnd: number | undefined = undefined;
-  let lastActiveRightPPStart: number | undefined = undefined;
-  let lastActiveRightPPEnd: number | undefined = undefined;
-  let lastActiveRightPPPStart: number | undefined = undefined;
-  let lastActiveRightPPPEnd: number | undefined = undefined;
   let lastPedalingTimeMs = 0;
-  let currentRiderPosition: 'seated' | 'standing' = 'seated';
 
   const defaultFallbackBaseMs = session?.start_time
     ? parseTimestamp(session.start_time, 0).getTime()
@@ -679,28 +649,11 @@ export function normalizeFitData(
       [rppps, rpppe] = extractAnglePair(rawRightPPP, r.right_power_phase_peak_end ?? r.rightPowerPhasePeakEnd);
     }
 
-    // Rider position: sample-and-hold state machine
-    const rawPos = r.position ?? r.rider_position ?? r.position_at_value;
-    if (rawPos === 'standing' || rawPos === 1 || rawPos === 'stand') {
-      currentRiderPosition = 'standing';
-    } else if (rawPos === 'seated' || rawPos === 0 || rawPos === 'seat') {
-      currentRiderPosition = 'seated';
-    } else if (positionEvents.length > 0) {
-      for (let i = positionEvents.length - 1; i >= 0; i--) {
-        if (positionEvents[i].timeMs <= recordTimeMs) {
-          currentRiderPosition = positionEvents[i].position;
-          break;
-        }
-      }
-    }
-
     // Raw stroke dynamic readings
     let bal = parseBalance(r.left_right_balance ?? r.leftRightBalance ?? r.balance ?? r.left_right_balance_100 ?? r.left_power_percentage ?? r.left_balance);
     if (bal === undefined && typeof r.right_balance === 'number' && Number.isFinite(r.right_balance)) {
       bal = Math.round((100 - r.right_balance) * 10) / 10;
     }
-    let lp = parsePco(r.left_pco ?? r.left_platform_center_offset);
-    let rp = parsePco(r.right_pco ?? r.right_platform_center_offset);
 
     // Cadence-gated sample-and-hold:
     // During active pedaling (cadence > 0), bridge sub-second packet drop gaps (<= 2.5s)
@@ -713,54 +666,9 @@ export function normalizeFitData(
         bal = lastActiveBalance;
       }
 
-      if (lp !== undefined) {
-        lastActiveLeftPco = lp;
-      } else if (lastActiveLeftPco !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) {
-        lp = lastActiveLeftPco;
-      }
-
-      if (rp !== undefined) {
-        lastActiveRightPco = rp;
-      } else if (lastActiveRightPco !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) {
-        rp = lastActiveRightPco;
-      }
-
-      if (lpps !== undefined) lastActiveLeftPPStart = lpps;
-      else if (lastActiveLeftPPStart !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) lpps = lastActiveLeftPPStart;
-
-      if (lppe !== undefined) lastActiveLeftPPEnd = lppe;
-      else if (lastActiveLeftPPEnd !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) lppe = lastActiveLeftPPEnd;
-
-      if (lppps !== undefined) lastActiveLeftPPPStart = lppps;
-      else if (lastActiveLeftPPPStart !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) lppps = lastActiveLeftPPPStart;
-
-      if (lpppe !== undefined) lastActiveLeftPPPEnd = lpppe;
-      else if (lastActiveLeftPPPEnd !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) lpppe = lastActiveLeftPPPEnd;
-
-      if (rpps !== undefined) lastActiveRightPPStart = rpps;
-      else if (lastActiveRightPPStart !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) rpps = lastActiveRightPPStart;
-
-      if (rppe !== undefined) lastActiveRightPPEnd = rppe;
-      else if (lastActiveRightPPEnd !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) rppe = lastActiveRightPPEnd;
-
-      if (rppps !== undefined) lastActiveRightPPPStart = rppps;
-      else if (lastActiveRightPPPStart !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) rppps = lastActiveRightPPPStart;
-
-      if (rpppe !== undefined) lastActiveRightPPPEnd = rpppe;
-      else if (lastActiveRightPPPEnd !== undefined && (recordTimeMs - lastPedalingTimeMs <= 2500)) rpppe = lastActiveRightPPPEnd;
     } else {
       // Coasting / stopped: clear active stroke buffer so coasting segments have no false dots
       lastActiveBalance = undefined;
-      lastActiveLeftPco = undefined;
-      lastActiveRightPco = undefined;
-      lastActiveLeftPPStart = undefined;
-      lastActiveLeftPPEnd = undefined;
-      lastActiveLeftPPPStart = undefined;
-      lastActiveLeftPPPEnd = undefined;
-      lastActiveRightPPStart = undefined;
-      lastActiveRightPPEnd = undefined;
-      lastActiveRightPPPStart = undefined;
-      lastActiveRightPPPEnd = undefined;
     }
 
     const rawAltitude = pickFinite(r.enhanced_altitude, r.altitude);
@@ -791,8 +699,7 @@ export function normalizeFitData(
       temperature: pickFinite(r.temperature, r.temp),
       leftRightBalance: bal,
       // Cycling Dynamics
-      leftPco: lp,
-      rightPco: rp,
+      ...observeDynamics(r, isActivelyPedaling),
       leftPowerPhaseStart: lpps,
       leftPowerPhaseEnd: lppe,
       leftPowerPhasePeakStart: lppps,
@@ -807,7 +714,6 @@ export function normalizeFitData(
       rightPedalSmoothness: pickFinite(r.right_pedal_smoothness),
       respirationRate: pickFinite(r.enhanced_respiration_rate, r.respiration_rate),
       stamina: pickFinite(r.stamina),
-      riderPosition: (positionEvents.length > 0 || rawPos !== undefined) ? currentRiderPosition : undefined,
     };
   });
 

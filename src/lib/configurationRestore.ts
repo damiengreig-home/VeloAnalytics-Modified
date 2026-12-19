@@ -1,3 +1,4 @@
+import { dynamicsVisibilityKeys, isDynamicsVisibility } from './cyclingDynamicsPreferences.ts';
 import { ATHLETE_PROFILE_STORAGE_KEY, migrateLegacyAthleteProfile, profileFromConfigBundle, prepareAthleteProfile } from './athleteProfileStorage.ts';
 import { validateAthleteProfile } from './athleteProfile.ts';
 import { globalZoneRanges } from './globalZoneConfiguration.ts';
@@ -90,6 +91,12 @@ export function planLegacyConfigRestore(
     if (field === 'smoothingWindow' && (!Number.isInteger(value) || Number(value) > 60)) invalid(field);
     if (field === 'metricSmoothingWindow' && ![1, 3, 10, 30, 60].includes(Number(value))) invalid(field);
     entries.set(key, String(value));
+  }
+  for (const [field, key] of Object.entries(dynamicsVisibilityKeys)) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (!isDynamicsVisibility(value)) invalid(field);
+    entries.set(key, value);
   }
   for (const [field, key] of Object.entries(arrayFields)) {
     const value = input[field];

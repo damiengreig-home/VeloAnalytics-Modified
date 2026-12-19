@@ -1,3 +1,4 @@
+import { parsePco } from './cyclingDynamicsEvidence.ts';
 import { csvActivityStart } from './activityStartEvidence.ts';
 import type { ActivityStartEvidence } from './activityStartEvidence.ts';
 import type { CyclingDataPoint } from '../types.ts';
@@ -361,8 +362,8 @@ function parseFitToolKeyValueCsv(
     const temperature = parseCsvNum(fields.temperature?.val);
 
     const leftRightBalance = parseBalanceValue(fields.left_right_balance?.val);
-    const leftPco = parseCsvNum(fields.left_pco?.val ?? fields.left_platform_center_offset?.val);
-    const rightPco = parseCsvNum(fields.right_pco?.val ?? fields.right_platform_center_offset?.val);
+    const leftPco = parsePco(fields.left_pco?.val ?? fields.left_platform_center_offset?.val);
+    const rightPco = parsePco(fields.right_pco?.val ?? fields.right_platform_center_offset?.val);
 
     const [lpps, lppe] = parseAnglePair(fields.left_power_phase?.val);
     const [lppps, lpppe] = parseAnglePair(fields.left_power_phase_peak?.val);
@@ -396,6 +397,8 @@ function parseFitToolKeyValueCsv(
       leftRightBalance,
       leftPco,
       rightPco,
+      leftPcoEvidence: leftPco === undefined ? undefined : 'measured',
+      rightPcoEvidence: rightPco === undefined ? undefined : 'measured',
       leftPowerPhaseStart: lpps,
       leftPowerPhaseEnd: lppe,
       leftPowerPhasePeakStart: lppps,
@@ -411,6 +414,7 @@ function parseFitToolKeyValueCsv(
       respirationRate,
       stamina,
       riderPosition,
+      riderPositionEvidence: riderPosition === undefined ? undefined : 'measured',
     });
   }
 
@@ -579,8 +583,8 @@ export function parseCyclingCsv(
     }
 
     // PCO
-    const leftPco = parseNum(lpcoIdx);
-    const rightPco = parseNum(rpcoIdx);
+    const leftPco = parsePco(rawCols[lpcoIdx]);
+    const rightPco = parsePco(rawCols[rpcoIdx]);
 
     // Power Phase angles
     let leftPowerPhaseStart: number | undefined = undefined;
@@ -683,6 +687,8 @@ export function parseCyclingCsv(
       leftRightBalance,
       leftPco,
       rightPco,
+      leftPcoEvidence: leftPco === undefined ? undefined : 'measured',
+      rightPcoEvidence: rightPco === undefined ? undefined : 'measured',
       leftPowerPhaseStart,
       leftPowerPhaseEnd,
       leftPowerPhasePeakStart,
@@ -697,7 +703,8 @@ export function parseCyclingCsv(
       rightPedalSmoothness: (rightPedalSmoothness && rightPedalSmoothness > 0) ? rightPedalSmoothness : undefined,
       respirationRate,
       stamina,
-      riderPosition
+      riderPosition,
+      riderPositionEvidence: riderPosition === undefined ? undefined : 'measured',
     });
   }
 
