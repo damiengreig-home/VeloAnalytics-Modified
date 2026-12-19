@@ -113,7 +113,6 @@ export default function App() {
     cpMode,
     powerZoneDefinitions,
     hrZoneDefinitions,
-    pmcIncludedSports, setPmcIncludedSports,
     multisportThresholds,
     strengthTemplates, setStrengthTemplates
   } = settings;
@@ -1209,8 +1208,6 @@ export default function App() {
         exportFullArchive={() => settings.exportFullArchive(history)}
         importSettings={settings.importSettings}
         initialTab={settingsInitialTab}
-        pmcIncludedSports={pmcIncludedSports}
-        setPmcIncludedSports={setPmcIncludedSports}
       />
 
       <GarminSyncModal 
@@ -1240,7 +1237,6 @@ export default function App() {
         weightUnit={weightUnit}
         athleteProfile={settings.athleteProfile}
         profileDefaults={PROFILE_DEFAULTS}
-        pmcIncludedSports={pmcIncludedSports}
         strengthTemplates={strengthTemplates}
         onSaveTemplate={(tpl: StrengthTemplate) =>
           setStrengthTemplates(prev => {

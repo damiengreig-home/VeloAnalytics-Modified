@@ -220,3 +220,4 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Clear activity-name drafts when another recording opens, keep recovered original-export bytes with the originating recording, and suppress weather results from earlier selections.
 - Retain valid zero-valued coordinates in routes, map focus and track exports. Show unavailable lap readings separately from measured zero, with empty values in the corresponding CSV fields.
 - Added regression checks and an isolated synthetic catalogue for desktop Activity qualification.
+- Clarified map-provider failures and improved notice legibility, corrected the indoor cycling fixture subtype, and removed the combined PMC control. Training-load views use cycling activities.

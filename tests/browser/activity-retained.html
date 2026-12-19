@@ -23,7 +23,7 @@ async function seed() {
   const recordings = [
     { id: 'equator', date: '2026-06-01', name: 'Synthetic Equator', sport: 'cycling', power: 120, latitude: 0, longitude: 115 },
     { id: 'meridian', date: '2026-06-02', name: 'Synthetic Meridian', sport: 'cycling', power: 240, latitude: -32, longitude: 0 },
-    { id: 'indoor', date: '2026-06-03', name: 'Synthetic Indoor', sport: 'cycling', power: 175 },
+    { id: 'indoor', date: '2026-06-03', name: 'Synthetic Indoor', sport: 'cycling', subSport: 'indoor_cycling', power: 175 },
     { id: 'run', date: '2026-06-04', name: 'Synthetic Run', sport: 'running' },
   ];
   const catalogue = [];
@@ -51,7 +51,7 @@ async function seed() {
       ...calculationSettings(receipt, PROFILE_DEFAULTS),
       profileStartEvidence: evidence, profileSnapshot: receipt, bikeWeight: 8,
       enableVirtualPower: false, ridingPosition: 'hoods', surfaceType: 'road',
-      sportCategory: sport, source: 'fit',
+      sportCategory: sport, subSport: recording.subSport, source: 'fit',
       workerCalculatePowerCurve: async data => calculatePowerCurve(data),
       workerEstimateCPWPrime: async () => ({ cp: 210, wPrime: 14000 }),
       workerCalculateWPrimeBalance: async (data, cp, work) => calculateWPrimeBalance(data, cp, work),

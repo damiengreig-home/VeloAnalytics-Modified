@@ -94,19 +94,13 @@ export const ActivityMap = React.memo(({
   const activeRoutePoint = activePoint === null ? undefined : data[activePoint];
   const cardRef = React.useRef<HTMLDivElement>(null);
   const [googleMapError, setGoogleMapError] = React.useState<string | null>(null);
-  const [isGoogleBlocked, setIsGoogleBlocked] = React.useState(false);
 
   const googleMapsKey = aiSettings.googleMapsApiKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
   React.useEffect(() => {
     // Listen for Google Maps referrer restriction or authentication errors
-    const handleGoogleMapAuthError = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      console.warn('[VeloAnalytics] Google Maps referrer/auth restriction caught:', customEvent.detail);
-      setIsGoogleBlocked(true);
-      setGoogleMapError(
-        `Google Maps API key has HTTP Referrer restrictions for this URL (${window.location.origin}). Add this URL in Google Cloud Console or continue using OpenStreetMap.`
-      );
+    const handleGoogleMapAuthError = () => {
+      setGoogleMapError(`Google Maps could not authenticate on ${window.location.origin}. The map switched to OpenStreetMap. Check the browser console for the Google Maps error code.`);
       setMapProvider('osm');
     };
 
@@ -228,20 +222,14 @@ export const ActivityMap = React.memo(({
                       </button>
                       <button 
                         onClick={() => {
-                          if (isGoogleBlocked) {
-                            setGoogleMapError(
-                              `Google Maps API key has HTTP referrer restrictions for this URL (${window.location.origin}). Add this URL to Google Cloud Console or continue using OpenStreetMap.`
-                            );
-                            return;
-                          }
+                          setGoogleMapError(null);
                           setMapProvider('google');
                         }}
                         className={cn(
                           "px-2 sm:px-2.5 py-1 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-widest transition-all",
-                          mapProvider === 'google' ? "bg-orange-500 text-black" : "text-app-muted hover:text-app-text",
-                          isGoogleBlocked && "opacity-60"
+                          mapProvider === 'google' ? "bg-orange-500 text-black" : "text-app-muted hover:text-app-text"
                         )}
-                        title={isGoogleBlocked ? "Google Maps restricted on this domain" : "Switch to Google Maps"}
+                        title="Switch to Google Maps"
                       >
                         GOOGLE
                       </button>
@@ -256,17 +244,19 @@ export const ActivityMap = React.memo(({
 
               {/* Google Maps Error Notice Banner */}
               {googleMapError && (
-                <div className="absolute top-16 left-4 right-4 z-30 bg-amber-500/10 border border-amber-500/30 backdrop-blur-md rounded-xl p-3 flex items-start justify-between gap-3 text-amber-200 shadow-xl export-ignore">
+                <div role="status" className="absolute top-16 left-4 right-4 z-30 rounded-xl border border-amber-400 bg-amber-50 p-3 text-amber-950 shadow-xl export-ignore flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
-                    <div className="text-xs">
-                      <span className="font-semibold text-amber-300">Map Notice: </span>
+                    <AlertTriangle className="w-4 h-4 text-amber-800 mt-0.5 shrink-0" />
+                    <div className="text-sm leading-relaxed">
+                      <span className="font-semibold">Map notice. </span>
                       <span>{googleMapError}</span>
                     </div>
                   </div>
                   <button 
                     onClick={() => setGoogleMapError(null)}
-                    className="text-amber-400 hover:text-white p-1 rounded-md transition-colors"
+                    type="button"
+                    aria-label="Dismiss map notice"
+                    className="text-amber-950 hover:bg-amber-100 focus-visible:outline p-1 rounded-md transition-colors"
                     title="Dismiss"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -275,7 +265,7 @@ export const ActivityMap = React.memo(({
               )}
               
               {gpsPoints.length > 0 ? (
-                mapProvider === 'osm' || isGoogleBlocked ? (
+                mapProvider === 'osm' ? (
                   <div className="w-full h-full relative">
                     {activePoint !== null && (
                       <button 
@@ -311,12 +301,12 @@ export const ActivityMap = React.memo(({
                         {...{
                           url: mapType === 'terrain' 
                             ? "https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png" 
-                            : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                            : "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                           attribution: mapType === 'terrain'
                             ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Style: &copy; <a href="https://www.cyclosm.org">CyclOSM</a>'
                             : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
                           maxZoom: mapType === 'terrain' ? 18 : 19,
-                          subdomains: mapType === 'terrain' ? ['a', 'b', 'c'] : ['a', 'b', 'c']
+                          subdomains: ['a', 'b', 'c']
                         } as any}
                       />
                       <LeafletPolyline 
@@ -407,10 +397,8 @@ export const ActivityMap = React.memo(({
                   googleMapsKey ? (
                     <APIProvider 
                       apiKey={googleMapsKey}
-                      onError={(err) => {
-                        console.warn('Google Maps APIProvider error:', err);
-                        setIsGoogleBlocked(true);
-                        setGoogleMapError(`Google Maps API key has HTTP Referrer restrictions on this URL (${window.location.origin}). Switched automatically to OpenStreetMap.`);
+                      onError={() => {
+                        setGoogleMapError(`Google Maps could not load on ${window.location.origin}. The map switched to OpenStreetMap. Check the browser console for a provider error code.`);
                         setMapProvider('osm');
                       }}
                     >

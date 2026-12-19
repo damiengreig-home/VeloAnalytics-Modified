@@ -22,7 +22,6 @@ import {
   CyclingDataPoint,
   HistoricalActivity,
   MultisportThresholds,
-  PmcIncludedSports,
   SportCategory,
   StrengthSet,
   StrengthTemplate,
@@ -48,7 +47,6 @@ interface QuickLogModalProps {
   weightUnit: 'kg' | 'lbs';
   athleteProfile: AthleteProfile;
   profileDefaults: LegacyProfileDefaults;
-  pmcIncludedSports: PmcIncludedSports;
   strengthTemplates: StrengthTemplate[];
   onSaveTemplate: (template: StrengthTemplate) => void;
   history: HistoricalActivity[];
@@ -95,7 +93,6 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   weightUnit,
   athleteProfile,
   profileDefaults,
-  pmcIncludedSports,
   strengthTemplates,
   onSaveTemplate,
   history,
@@ -417,7 +414,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   };
 
   const distanceUnitLabel = sportCategory === 'swimming' || sportCategory === 'rowing' ? 'M' : 'KM';
-  const isPmcIncluded = pmcIncludedSports[sportCategory] !== false;
+  const isPmcIncluded = sportCategory === 'cycling';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
