@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** VA-HIS-011 initial metric curves and VA-ATH-027 Reference Critical Power are integrated. No work package is currently assigned.
+**Status:** VA-HIS-011 initial metric curves and VA-ATH-027 Reference Critical Power are integrated. VA-ACT-006 Activity page corrections are implemented within the assigned desktop scope.
 
 Authoritative allocator for work-package IDs, sequence, lifecycle status and exit criteria. Recording an ID is not authority to implement or merge. Owner decisions are in `DECISIONS.md`, architecture in `DESIGN.md`, history in `../CHANGES.md` and current resumption state in `../HANDOFF.md`.
 
@@ -24,8 +24,8 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 | 8 | VA-SEC-026 | SEC | Remediate yanked native pin-project-lite dependency | 023, 025 | Accepted |
 | 9 | VA-CHT-005 | CHT | Custom chart, metric curves and analytical reference overlays | 003 | Accepted |
 | 10 | VA-HIS-011 | HIS | Persistent, incremental, effective-dated historical metric curves; historical zones tranche remains, gated by 009 and 010 | 004, 005, 024 | Accepted |
-| 11 | VA-ATH-027 | ATH | Single effective-dated Reference Critical Power | 004, VA-HIS-011 initial tranche | Implemented |
-| 12 | VA-ACT-006 | ACT | Activity page, details and retained functionality | 003, 005, 024 | Proposed |
+| 11 | VA-ATH-027 | ATH | Single effective-dated Reference Critical Power | 004, VA-HIS-011 initial tranche | Accepted |
+| 12 | VA-ACT-006 | ACT | Activity page, details and retained functionality | 003, 005, 024 | Implemented |
 | 13 | VA-DYN-007 | DYN | Cycling dynamics provenance and visibility | 005, 006 | Proposed |
 | 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Proposed |
 | 15 | VA-ANA-009 | ANA | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
@@ -35,7 +35,8 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 | 19 | VA-QA-014 | QA | Integrated acceptance and release qualification | 001–013, 023–027 | Proposed |
 
 - **VA-HIS-011:** The owner accepted the initial metric-curve tranche, integrated in [PR #11](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/11) on 2026-12-17 AWST. The remaining historical zones scope is gated by VA-ANA-009 and VA-HIS-010.
-- **VA-ATH-027:** The owner assigned this package ahead of VA-ACT-006 on 2026-12-17 and approved D1–D7 Option A. The ordinary schema-4 startup and restore policy passed owner-local synthetic qualification under D9 and was integrated in [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) on 2026-12-18 AWST. The Implemented status records technical delivery. Private migration and release require separate owner authority.
+- **VA-ATH-027:** The owner assigned this package ahead of VA-ACT-006 on 2026-12-17 and approved D1–D7 Option A. The ordinary schema-4 startup and restore policy passed owner-local synthetic qualification under D9 and was integrated in [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) on 2026-12-18 AWST. The owner confirmed package acceptance in the 2026-12-18 handover. [PR #13](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/13) integrated the documentation reconciliation. Private migration and release require separate owner authority.
+- **VA-ACT-006:** Retained the five existing Activity tabs, selected-recording views and sport-specific fallbacks. Corrected draft and asynchronous result ownership, zero-coordinate routes and missing lap readings. Focused isolated desktop checks and Node regression ran against synthetic data. Package acceptance remains an owner decision.
 - **VA-QA-014:** Accessibility, Tauri import and Recharts measurement follow-ups remain in scope.
 
 ## Package scope and exit criteria

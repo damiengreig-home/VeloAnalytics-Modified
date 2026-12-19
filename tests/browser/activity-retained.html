@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-ACT-006 isolated Activity qualification</title>
+<h1>Synthetic Activity catalogue</h1>
+<p>Open this fixture on a fresh HTTP loopback origin in a disposable browser context with external networking blocked.</p>
+<pre id="result" data-status="running">Preparing synthetic recordings</pre>
+<a id="app" href="/?page=activity" hidden>Open Activity</a>
+<script type="module">
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { loadOrMigrateAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+import { processActivityData } from '../../src/services/activityProcessor.ts';
+import { calculatePowerCurve, calculateWPrimeBalance } from '../../src/services/metrics.ts';
+import { openHistoricalDatabase } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+
+const marker = 'va-act-006-synthetic';
+const result = document.getElementById('result');
+
+async function seed() {
+  const profile = loadOrMigrateAthleteProfile(localStorage, PROFILE_DEFAULTS);
+  const recordings = [
+    { id: 'equator', date: '2026-06-01', name: 'Synthetic Equator', sport: 'cycling', power: 120, latitude: 0, longitude: 115 },
+    { id: 'meridian', date: '2026-06-02', name: 'Synthetic Meridian', sport: 'cycling', power: 240, latitude: -32, longitude: 0 },
+    { id: 'indoor', date: '2026-06-03', name: 'Synthetic Indoor', sport: 'cycling', power: 175 },
+    { id: 'run', date: '2026-06-04', name: 'Synthetic Run', sport: 'running' },
+  ];
+  const catalogue = [];
+  const sources = [];
+  for (const recording of recordings) {
+    const { id, date, name, sport, power, latitude, longitude } = recording;
+    const instant = date + 'T06:00:00.000Z';
+    const evidence = { basis: 'fit_session', localDate: date, instant };
+    const receipt = snapshotForActivity(profile, evidence, PROFILE_DEFAULTS);
+    const points = Array.from({ length: 121 }, (_, index) => ({
+      timestamp: new Date(Date.parse(instant) + index * 1000),
+      distance: index * (sport === 'cycling' ? 10 : 3),
+      speed: index === 0 ? 0 : sport === 'cycling' ? 36 : 10.8,
+      cadence: index === 0 ? 0 : sport === 'cycling' ? 90 : 170,
+      ...(power === undefined ? {} : { power: index === 0 ? 0 : power }),
+      ...(id === 'indoor' ? {} : { heartRate: 145 }),
+      ...(latitude === undefined ? {} : {
+        latitude: id === 'equator' ? 0 : latitude + index / 10000,
+        longitude: id === 'meridian' ? 0 : longitude + index / 10000,
+        altitude: 100 + index / 5,
+        leftRightBalance: 47,
+      }),
+    }));
+    const { summary } = await processActivityData(points, name + '.fit', {
+      ...calculationSettings(receipt, PROFILE_DEFAULTS),
+      profileStartEvidence: evidence, profileSnapshot: receipt, bikeWeight: 8,
+      enableVirtualPower: false, ridingPosition: 'hoods', surfaceType: 'road',
+      sportCategory: sport, source: 'fit',
+      workerCalculatePowerCurve: async data => calculatePowerCurve(data),
+      workerEstimateCPWPrime: async () => ({ cp: 210, wPrime: 14000 }),
+      workerCalculateWPrimeBalance: async (data, cp, work) => calculateWPrimeBalance(data, cp, work),
+    });
+    summary.name = name;
+    if (sport === 'cycling') {
+      summary.laps = [{
+        id: 1, startTime: new Date(instant), duration: 60,
+        distance: id === 'equator' ? 600 : id === 'meridian' ? 700 : 800,
+        avgCadence: id === 'indoor' ? 0 : 90, avgPower: power,
+        avgHeartRate: id === 'indoor' ? undefined : 145,
+      }];
+    }
+    const { profileSnapshot, powerProcessing, powerModel, ...catalogueSummary } = summary;
+    catalogue.push({ ...catalogueSummary, id, date, startTime: instant,
+      profileInputIdentity: profileSemanticKey(receipt), bikeId: 'default-bike', cp: receipt.inputs.cp.value });
+    sources.push({ kind: 'put', row: { id, data: { fullSummary: summary, fullData: points } } });
+  }
+  const db = await openHistoricalDatabase();
+  try {
+    await commitHistoricalSourceChanges(db, sources);
+  } finally {
+    db.close();
+  }
+  localStorage.setItem('veloanalytics_history', JSON.stringify(catalogue));
+  localStorage.setItem(marker, 'ready');
+}
+
+try {
+  if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1' ||
+      !import.meta.env.DEV || new URLSearchParams(location.search).get('synthetic') !== marker) {
+    throw new Error('Explicit synthetic development fixture on HTTP loopback required');
+  }
+  if (localStorage.getItem(marker) !== 'ready') {
+    if (localStorage.length !== 0 || typeof indexedDB.databases !== 'function' ||
+        (await indexedDB.databases()).length !== 0) {
+      throw new Error('Refusing to seed a nonempty or unverified browser origin');
+    }
+    await seed();
+  }
+  document.getElementById('app').hidden = false;
+  result.dataset.status = 'pass';
+  result.textContent = 'Ready: two cycling routes at zero-coordinate axes, one indoor ride with partial telemetry, and one run.';
+} catch (error) {
+  result.dataset.status = 'fail';
+  result.textContent = String(error);
+}
+</script>
+</html>

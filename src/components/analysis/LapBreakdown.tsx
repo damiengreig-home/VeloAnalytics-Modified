@@ -8,6 +8,7 @@ import { exportToCSV } from '../../lib/csvExport';
 import { exportComponentAsImage } from '../../lib/chartExport';
 import { formatPace, speedToPaceSecPerKm } from '../../services/sportUtils';
 import { METRIC_COLORS } from '../../constants/metricColors';
+import { formatLapValue, lapWork } from '../../lib/activityDetailStats';
 
 interface LapBreakdownProps {
   isLapsExpanded: boolean;
@@ -52,19 +53,19 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
       Time: `${Math.floor(lap.duration / 60)}:${(lap.duration % 60).toString().padStart(2, '0')}`,
       'Distance (KM)': (lap.distance / 1000).toFixed(2),
       ...(hasPower ? {
-        'Avg Power (W)': Math.round(lap.avgPower || 0),
-        'Max Power (W)': Math.round(lap.maxPower || 0),
-        'xPower (W)': Math.round(lap.xPower || 0),
-        'Work (KJ)': Math.round((lap.avgPower || 0) * (lap.duration || 0) / 1000),
+        'Avg Power (W)': formatLapValue(lap.avgPower, 0, ''),
+        'Max Power (W)': formatLapValue(lap.maxPower, 0, ''),
+        'xPower (W)': formatLapValue(lap.xPower, 0, ''),
+        'Work (KJ)': formatLapValue(lapWork(lap), 0, ''),
       } : {
-        [`Avg Pace (${paceHeaderUnit})`]: formatLapPace(lap.avgSpeed),
+        [`Avg Pace (${paceHeaderUnit})`]: lap.avgSpeed === undefined ? '' : formatLapPace(lap.avgSpeed),
       }),
-      'Avg HR (BPM)': Math.round(lap.avgHeartRate || 0),
-      'Max HR (BPM)': Math.round(lap.maxHeartRate || 0),
-      [`Avg Cadence (${cadenceUnit})`]: Math.round(lap.avgCadence || 0),
-      [`Max Cadence (${cadenceUnit})`]: Math.round(lap.maxCadence || 0),
-      'Avg Speed (KM/H)': (lap.avgSpeed || 0).toFixed(1),
-      'Max Speed (KM/H)': (lap.maxSpeed || 0).toFixed(1)
+      'Avg HR (BPM)': formatLapValue(lap.avgHeartRate || undefined, 0, ''),
+      'Max HR (BPM)': formatLapValue(lap.maxHeartRate || undefined, 0, ''),
+      [`Avg Cadence (${cadenceUnit})`]: formatLapValue(lap.avgCadence, 0, ''),
+      [`Max Cadence (${cadenceUnit})`]: formatLapValue(lap.maxCadence, 0, ''),
+      'Avg Speed (KM/H)': formatLapValue(lap.avgSpeed, 1, ''),
+      'Max Speed (KM/H)': formatLapValue(lap.maxSpeed, 1, '')
     }));
 
     const fileName = `Velo_Laps_${lapMode.toUpperCase()}_${new Date().getTime()}.csv`;
@@ -181,13 +182,13 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
                         {hasPower ? (
                           <>
                             <td className="py-4 text-xs text-app-text/60 font-bold">
-                              {Math.round(lap.avgPower || 0)} / {Math.round(lap.maxPower || 0)} W
+                              {formatLapValue(lap.avgPower)} / {formatLapValue(lap.maxPower)} W
                             </td>
                             <td className="py-4 text-xs text-app-text/60 italic">
-                              {Math.round(lap.xPower || 0)}
+                              {formatLapValue(lap.xPower)}
                             </td>
                             <td className="py-4 text-xs text-orange-500/80 font-bold">
-                              {Math.round((lap.avgPower || 0) * (lap.duration || 0) / 1000)}
+                              {formatLapValue(lapWork(lap))}
                             </td>
                           </>
                         ) : (
@@ -196,13 +197,13 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
                           </td>
                         )}
                         <td className="py-4 text-xs text-app-text/60">
-                          {Math.round(lap.avgHeartRate || 0)} / {Math.round(lap.maxHeartRate || 0)}
+                          {formatLapValue(lap.avgHeartRate || undefined)} / {formatLapValue(lap.maxHeartRate || undefined)}
                         </td>
                         <td className="py-4 text-xs text-app-text/60">
-                          {Math.round(lap.avgCadence || 0)} / {Math.round(lap.maxCadence || 0)}
+                          {formatLapValue(lap.avgCadence)} / {formatLapValue(lap.maxCadence)}
                         </td>
                         <td className="py-4 text-xs text-app-text/60">
-                          {(lap.avgSpeed || 0).toFixed(1)} / {(lap.maxSpeed || 0).toFixed(1)}
+                          {formatLapValue(lap.avgSpeed, 1)} / {formatLapValue(lap.maxSpeed, 1)}
                         </td>
                       </tr>
                     ))}
@@ -229,12 +230,12 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
                             <div className="space-y-0.5">
                               <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">Power (Avg/Max • xP)</span>
                               <div className="text-[11px] font-bold text-app-text tracking-tight tabular-nums">
-                                {Math.round(lap.avgPower || 0)} / {Math.round(lap.maxPower || 0)} <span className="text-app-muted text-[10px] font-medium">• {Math.round(lap.xPower || 0)}W</span>
+                                {formatLapValue(lap.avgPower)} / {formatLapValue(lap.maxPower)} <span className="text-app-muted text-[10px] font-medium">• {formatLapValue(lap.xPower)}W</span>
                               </div>
                             </div>
                             <div className="space-y-0.5">
                               <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">Energy</span>
-                              <div className="text-[11px] font-bold text-orange-500 tracking-tight tabular-nums">{Math.round((lap.avgPower || 0) * (lap.duration || 0) / 1000)} KJ</div>
+                              <div className="text-[11px] font-bold text-orange-500 tracking-tight tabular-nums">{formatLapValue(lapWork(lap))} KJ</div>
                             </div>
                           </>
                         ) : (
@@ -245,22 +246,22 @@ export const LapBreakdown: React.FC<LapBreakdownProps> = ({
                             </div>
                             <div className="space-y-0.5">
                               <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">Speed</span>
-                              <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{(lap.avgSpeed || 0).toFixed(1)} <span className="text-[8px] opacity-60">KM/H</span></div>
+                              <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{formatLapValue(lap.avgSpeed, 1)} <span className="text-[8px] opacity-60">KM/H</span></div>
                             </div>
                           </>
                         )}
                         <div className="space-y-0.5">
                           <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">Heart Rate</span>
-                          <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{Math.round(lap.avgHeartRate || 0)} / {Math.round(lap.maxHeartRate || 0)} <span className="text-[8px] opacity-60">BPM</span></div>
+                          <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{formatLapValue(lap.avgHeartRate || undefined)} / {formatLapValue(lap.maxHeartRate || undefined)} <span className="text-[8px] opacity-60">BPM</span></div>
                         </div>
                         <div className="space-y-0.5">
                           <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">{isSwimming || isRowing ? 'Stroke Rate' : 'Cadence'}</span>
-                          <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{Math.round(lap.avgCadence || 0)} / {Math.round(lap.maxCadence || 0)} <span className="text-[8px] opacity-60">{cadenceUnit}</span></div>
+                          <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{formatLapValue(lap.avgCadence)} / {formatLapValue(lap.maxCadence)} <span className="text-[8px] opacity-60">{cadenceUnit}</span></div>
                         </div>
                         {hasPower && (
                           <div className="space-y-0.5 col-span-2 border-t border-app-border/20 pt-2">
                             <span className="text-[9px] uppercase tracking-widest text-app-muted font-bold">Speed</span>
-                            <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{(lap.avgSpeed || 0).toFixed(1)} / {(lap.maxSpeed || 0).toFixed(1)} <span className="text-[8px] opacity-60">KM/H</span></div>
+                            <div className="text-[11px] font-medium text-app-text/80 tabular-nums">{formatLapValue(lap.avgSpeed, 1)} / {formatLapValue(lap.maxSpeed, 1)} <span className="text-[8px] opacity-60">KM/H</span></div>
                           </div>
                         )}
                       </div>

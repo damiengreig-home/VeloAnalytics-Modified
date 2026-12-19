@@ -210,3 +210,13 @@ Contributor identifier: ChatGPT (on behalf of fork owner).
 - Reconciled the reorganised roadmap and architecture design with the integrated VA-ATH-027 decisions and qualification. Recorded the VA-HIS-011 initial-tranche acceptance and retained the historical zones dependencies.
 - Consolidated current project guidance and package scope in their canonical records and moved the prior documents to the archive.
 - Updated the qualification runner continuation allowlists after the work-package evidence moved to the archive.
+
+## 2026-12-19
+
+### VA-ACT-006 Activity page and retained functionality
+
+Contributor identifier: Codex (on behalf of fork owner).
+
+- Clear activity-name drafts when another recording opens, keep recovered original-export bytes with the originating recording, and suppress weather results from earlier selections.
+- Retain valid zero-valued coordinates in routes, map focus and track exports. Show unavailable lap readings separately from measured zero, with empty values in the corresponding CSV fields.
+- Added regression checks and an isolated synthetic catalogue for desktop Activity qualification.

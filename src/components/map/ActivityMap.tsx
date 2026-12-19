@@ -17,6 +17,7 @@ import {
 import { MapContainer, TileLayer, Polyline as LeafletPolyline, CircleMarker } from 'react-leaflet';
 import { APIProvider, Map as GoogleMap, ControlPosition } from '@vis.gl/react-google-maps';
 import { cn } from '../../lib/utils';
+import { hasRouteCoordinates } from '../../lib/routeCoordinates';
 import { WeatherData, CyclingDataPoint, AISettings } from '../../types';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
 import { WeatherCard } from '../ui/WeatherCard';
@@ -90,6 +91,7 @@ export const ActivityMap = React.memo(({
   googleMapRef,
   aiSettings
 }: ActivityMapProps) => {
+  const activeRoutePoint = activePoint === null ? undefined : data[activePoint];
   const cardRef = React.useRef<HTMLDivElement>(null);
   const [googleMapError, setGoogleMapError] = React.useState<string | null>(null);
   const [isGoogleBlocked, setIsGoogleBlocked] = React.useState(false);
@@ -334,7 +336,7 @@ export const ActivityMap = React.memo(({
                               
                               for (let i = 0; i < data.length; i += step) {
                                 const p = data[i];
-                                if (p.latitude !== undefined && p.longitude !== undefined) {
+                                if (hasRouteCoordinates(p)) {
                                   const d = Math.pow(p.latitude - lat, 2) + Math.pow(p.longitude - lng, 2);
                                   if (d < minDistance) {
                                     minDistance = d;
@@ -348,7 +350,7 @@ export const ActivityMap = React.memo(({
                                 const end = Math.min(data.length - 1, closestIndex + step);
                                 for (let i = start; i <= end; i++) {
                                   const p = data[i];
-                                  if (p.latitude !== undefined && p.longitude !== undefined) {
+                                  if (hasRouteCoordinates(p)) {
                                     const d = Math.pow(p.latitude - lat, 2) + Math.pow(p.longitude - lng, 2);
                                     if (d < minDistance) {
                                       minDistance = d;
@@ -369,7 +371,7 @@ export const ActivityMap = React.memo(({
                               let closestIndex = -1;
                               
                               data.forEach((p, index) => {
-                                if (p.latitude !== undefined && p.longitude !== undefined) {
+                                if (hasRouteCoordinates(p)) {
                                   const d = Math.pow(p.latitude - lat, 2) + Math.pow(p.longitude - lng, 2);
                                   if (d < minDistance) {
                                     minDistance = d;
@@ -386,10 +388,10 @@ export const ActivityMap = React.memo(({
                           }
                         } as any}
                       />
-                      {activePoint !== null && data[activePoint]?.latitude && data[activePoint]?.longitude && (
+                      {hasRouteCoordinates(activeRoutePoint) && (
                         <CircleMarker 
                           {...{
-                            center: [data[activePoint].latitude!, data[activePoint].longitude!], 
+                            center: [activeRoutePoint.latitude, activeRoutePoint.longitude],
                             radius: 8, 
                             fillColor: "#f97316", 
                             color: "white", 

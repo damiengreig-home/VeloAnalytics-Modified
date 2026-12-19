@@ -12,17 +12,18 @@
 ## Current execution state
 
 - **Repository:** `damiengreig-home/VeloAnalytics-Modified`
-- **Observed at:** 2026-12-18 AWST. The baseline below identifies the integrated implementation.
-- **Branch / observed implementation revision:** `main` at `bb07f76bfd119789f8a64f2fb3a9662755cf018d`, the PR #12 merge baseline.
-- **Current or last completed work package:** VA-ATH-027 | Single effective-dated Reference Critical Power
+- **Observed at:** 2026-12-19 AWST. The revision below identifies the dated integrated baseline.
+- **Branch / observed implementation revision:** Integrated baseline `dd9dc58835de2d7a7176c605435fc53d7cf76a90` on `main`, the PR #13 documentation reconciliation following PR #12.
+- **Current or last completed work package:** VA-ACT-006 | Activity page, details and retained functionality
 - **Status:** no-active-work
-- **Last contributing agent/session:** ChatGPT and Claude on behalf of the owner
-- **Scope and exclusions:** Ordinary schema-4 web startup and restore, receipt reconciliation and isolated synthetic qualification. Private migration, native builds, release and scientific acceptance require separate authority.
+- **Last contributing agent/session:** Codex on behalf of the owner
+- **Scope and exclusions:** Activity selection, route and lap presentation, and synthetic desktop validation. Private migration, native builds, release and scientific acceptance require separate authority.
 
 ## Completed and verified
 
-- **Delivered outcome:** One effective-dated Reference CP, retired override history preserved in an archive, and guarded receipt refresh and recovery. VA-HIS-011 initial metric curves remain integrated and were owner-accepted within that tranche.
-- **Validation and acceptance:** Historical owner-local ordinary-build qualification at `433fce972db911e4f5e36006b6d3c7f067c2bcec` on 2026-12-18 passed 283 Node tests, TypeScript, build and 12 browser fixtures, including both 1,500-activity scale workloads and targeted original-FIT recovery. Earlier D8 independent static review and synthetic V01–V21 acceptance retain their own revision scope. See [archived evidence](docs/archive/WORK-PACKAGES.md) and [DECISIONS](docs/DECISIONS.md).
+- **Delivered outcome:** The five Activity tabs, catalogue selection and sport-specific views are retained. Activity changes clear the previous rename draft and discard obsolete weather. Original-file fallback exports stay local to their source recording. Valid zero-axis coordinates and measured-zero lap readings are retained. VA-ATH-027 and the VA-HIS-011 initial curves remain accepted and integrated.
+- **VA-ACT-006 technical validation:** Node 24.23.0 ran 287 tests across 43 explicitly selected modules. TypeScript lint, frozen scripts-disabled Bun install, Bun audit and production build with loopback HTML and asset HTTP checks passed. Isolated desktop checks exercised switching, late mocked weather, route availability and partial lap output. Owner desktop acceptance is separate.
+- **Prior validation:** Historical owner-local ordinary-build qualification at `433fce972db911e4f5e36006b6d3c7f067c2bcec` on 2026-12-18 passed 283 Node tests, TypeScript, build and 12 browser fixtures, including both 1,500-activity scale workloads and targeted original-FIT recovery. Earlier D8 independent static review and synthetic V01–V21 acceptance retain their own revision scope. See [archived evidence](docs/archive/WORK-PACKAGES.md) and [DECISIONS](docs/DECISIONS.md).
 
 ## Remaining work and dependencies
 
@@ -40,9 +41,9 @@
 ## Git, PR and acceptance state
 
 - **Working tree and branch visibility:** Reverify the active checkout and branch on resumption.
-- **PR / CI / review:** [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) merged on 2026-12-18 AWST. The repository workflow is manual, main-only native build.
+- **PR / CI / review:** [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) and [PR #13](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/13) merged on 2026-12-18 AWST. The repository workflow is manual, main-only native build.
 - **Merge / deployment:** VA-ATH-027 integrated into `main`. Private deployment has no recorded qualification.
-- **Evidence limitations:** The ordinary-build 1,500-activity historical workload reached 208.7 ms maximum period query time against a 250 ms target. Sampled main-thread lag was 275.5 ms. Physical quota exhaustion, worker peak memory, private-scale import and adversarial multi-tab catalogue edits remain unqualified.
+- **Evidence limitations:** The Activity weather race used controlled responses. Desktop checks used disposable synthetic data. The ordinary-build 1,500-activity historical workload reached 208.7 ms maximum period query time against a 250 ms target. Sampled main-thread lag was 275.5 ms. Physical quota exhaustion, worker peak memory, private-scale import and adversarial multi-tab catalogue edits remain unqualified.
 
 ## Resumption instructions
 
