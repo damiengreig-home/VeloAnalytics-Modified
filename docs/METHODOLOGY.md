@@ -271,4 +271,8 @@ VeloAnalytics acknowledges the **GoldenCheetah** project for its leadership in i
 
 ## Technical Implementation
 
+### Covered-duration activity curves
+
+For the selected cycling activity, each integer-second duration through the shorter of 60 minutes or the longest qualifying run uses the maximum elapsed-time-weighted mean. Eligible runs follow processed record timestamps and split at gaps, duplicate timestamps and missing metric observations. The last observation supplies no extra interval. The smooth chart draws through the computed values, and the CSV carries the winning start and end offsets. Historical curves retain their 13 published durations. See the [duration and storage contracts](DESIGN.md#61-selected-activity-dense-durations-va-ana-008).
+
 The source code for these calculations lives in `src/services/metrics.ts` and `src/services/sportUtils.ts`. All calculations execute locally on your device; your raw `.FIT` telemetry is never uploaded to a server. Copyright © Bruce H. Kraus. All rights reserved.

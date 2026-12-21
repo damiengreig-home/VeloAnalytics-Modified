@@ -36,7 +36,7 @@ The shell owns navigation, upload and sync, theme and application settings. Sele
 
 - **Custom chart:** one X field, multiple Y metrics, automatic associations, stable distinct colours, title-case labels. Mixed quantities share one raw numeric Y scale with a warning and legend units; no silent normalisation. Line mode follows acquisition order; scatter is used for angular fields; missing observations are not filled. Settings are session-local; PNG export.
 - **Metric Analysis:** colour-matched average references from existing summaries or finite raw-sample means (altitude, slope, W' Balance), independent of smoothing.
-- **Metric Curve and Best Splits:** one read-only engine over the 13 existing durations (1–3600 s); splits select 5, 60, 300, 1200 and 3600 s. A valid left observation holds to the next processed timestamp, at most 5 s; no terminal extrapolation. Missing, non-finite, negative and zero-HR values are invalid; zero power, speed and cadence may be valid. Duplicate timestamps, missing values and longer gaps split covered runs; invalid or backward clocks withhold results. Exact maxima occur at window-edge boundaries (two monotone integral scans per duration). No interpolation of cached points; unattributed all-zero power is withheld.
+- **Metric Curve and Best Splits:** one read-only engine for the selected activity, fixed splits and history. The selected activity calculates every integer-second duration through the shorter of 3600 seconds and the metric's longest covered run. Splits select 5, 60, 300, 1200 and 3600 s. History uses the existing 13 durations. A valid left observation holds to the next processed timestamp, at most 5 s; no terminal extrapolation. Missing, non-finite, negative and zero-HR values are invalid; zero power, speed and cadence may be valid. Duplicate timestamps, missing values and longer gaps split covered runs; invalid or backward clocks withhold results. Exact maxima occur at window-edge boundaries (two monotone integral scans per duration). No interpolation of cached points; unattributed all-zero power is withheld.
 - **Zones and CP:** power and HR overlays use the activity-applied CP and maximum HR (current reference values on Performance); speed and cadence have no zone control. Zone shading implies neither sustainable duration nor time in zone.
 - **By Gradient:** contiguous finite elevation and increasing-distance geometry with at least 20 m support, centred where possible; never bridges unqualified, stationary or reset intervals. Ascent at or above +1%, descent at or below −1%, flat between (1e-10 tolerance). Time-weighted means per metric; percentages use total elapsed duration; unknown time reported separately. Legacy slope zero is not proof of flat.
 - **Details:** elapsed span from first and last coherent processed records, else summary duration; Active Duration sums qualified intervals with positive cadence; descent sums finite adjacent elevation loss; derived crank torque is `60 × power ÷ (2 × π × positive cadence)` and is not pedal torque effectiveness; minimum from finite unsmoothed samples; xPower stays a single aggregate; body mass from the applied KG snapshot.
@@ -57,6 +57,90 @@ The shell owns navigation, upload and sync, theme and application settings. Sele
 - **Lifecycle:** source mutation and invalidation share one IndexedDB transaction and advance a source epoch. A dedicated worker reads at most one activity per request, under a persisted two-minute lease with owner and token; commits require matching source epoch, catalogue revision, source revision, lease and method. Generations are staged and published atomically by compare-and-swap; only dirty date ranges are recalculated (both old and new dates for moves). Queries never read source telemetry, require a current published generation and a current-catalogue guard, and withhold stale or incomplete results.
 - **Recovery and archives:** derivatives are excluded from archive formats; restore reconciles source availability and catalogue membership; export deduplicates output without deleting source rows; no destructive repair.
 - **Qualified limits:** synthetic 120, 500 and 1,500 activity workloads passed within fixture scope. Unqualified: multi-tab catalogue edits, physical quota exhaustion, worker peak memory, private-scale import, native and release builds.
+
+### 6.1 Selected-activity dense durations (VA-ANA-008)
+
+The worker receives only the selected metric's qualified time, integral and value arrays, with covered-run boundaries. A one-second-aligned run needs one prefix-integral scan per duration. Irregular runs sweep both edge alignments, including fractional starts or ends. Results cover the whole qualifying activity within the duration domain. For equal accumulated totals, the earliest start wins. Tests compare results against direct integration with an absolute tolerance of 1e-9 plus 1e-12 times the expected magnitude.
+
+The versioned worker returns exact values and start offsets in milliseconds from the first processed record. Window end is start plus duration. One worker is active per mounted Activity curve. Switching metric or source, or leaving the panel, terminates obsolete work. The cache retains at most four metric results for the current source snapshot and power qualification. Work above 100,000 timeline intervals is withheld. A 10-second timeout terminates stalled work and exposes retry. The Activity view can show existing fixed-duration values while dense results are unavailable.
+
+The Activity chart draws a smooth line through calculated points. The duration input, tooltip and CSV use the computed values. Historical points on the dense display are shown as markers at their calculated durations. Performance, persisted activity curves, historical generations and exports of stored activity data keep the existing schema and method identity.
+
+### 6.2 Current activity analytics data model
+
+The application stores the activity catalogue and athlete profile in localStorage. IndexedDB stores the source payload and rebuildable analytical records. Relationships in the diagram are enforced by application and transaction checks. Only fields marked `PK` are IndexedDB keys.
+
+```mermaid
+erDiagram
+    ATHLETE_PROFILE {
+        integer schemaVersion
+        array effectiveDatedRecords
+        object fallbacks
+        string fallbackTimeZone
+    }
+    ACTIVITY_CATALOGUE_ENTRY {
+        string id
+        string date
+        string sportCategory
+        string profileInputIdentity
+    }
+    STORED_ACTIVITY {
+        string id PK
+        object fullSummary
+        array fullData
+        blob originalFile
+    }
+    ACTIVITY_ANALYTICAL_STATE {
+        string id PK
+        string sourceRevision
+        string analyticalIdentity
+        string status
+        string reason
+        object lease
+    }
+    ACTIVITY_METRIC_CURVE {
+        string id PK
+        string date
+        string sourceRevision
+        string analyticalIdentity
+        string methodVersion
+        object coverage
+        object curves
+    }
+    HISTORICAL_METRIC_STATE {
+        string id PK
+        integer sourceEpoch
+        string catalogueIdentity
+        object published
+        string status
+    }
+    HISTORICAL_CHANGE_POINT {
+        string generationId PK
+        string date PK
+        object allTimeBest
+        object rolling90DayBest
+    }
+    ATHLETE_PROFILE ||..o{ ACTIVITY_CATALOGUE_ENTRY : "supplies effective inputs"
+    ACTIVITY_CATALOGUE_ENTRY ||..o| STORED_ACTIVITY : "locates payload by ID"
+    ACTIVITY_CATALOGUE_ENTRY ||..o| ACTIVITY_ANALYTICAL_STATE : "reconciles by ID"
+    STORED_ACTIVITY ||..o| ACTIVITY_METRIC_CURVE : "supplies telemetry"
+    ACTIVITY_ANALYTICAL_STATE ||..o| ACTIVITY_METRIC_CURVE : "qualifies revision and identity"
+    HISTORICAL_METRIC_STATE ||..o{ HISTORICAL_CHANGE_POINT : "publishes generation"
+    ACTIVITY_METRIC_CURVE }o..o{ HISTORICAL_CHANGE_POINT : "contributes winning values"
+```
+
+| Entity | Physical location and key |
+| --- | --- |
+| Athlete profile and activity catalogue | localStorage keys `veloanalytics_athlete_profile` (schema 4) and `veloanalytics_history` (array of entries keyed logically by activity `id`) |
+| Stored activity | `VeloAnalyticsDB` v2, `activities`, key `id`. The `data` object embeds `fullSummary`, `fullData[]` and the original file when retained. The summary embeds the activity-applied profile snapshot |
+| Analytical state and activity metric curve | `activityAnalyticalState` and `activityMetricCurves`, each keyed by `id`. Curves also have a `byDate` index. Each curve stores the `covered-duration-v1` result for four metrics at 13 durations |
+| Publish state and historical change points | `historicalMetricState` has the singleton `historical-curves`. `historicalMetricCurves` uses the composite key `[generationId, date]`. Each populated best point embeds its winning `activityId` and `activityDate` |
+
+A catalogue entry can exist without a stored source payload. Analytical state can record a missing or excluded source without a curve. The published pointer identifies the queryable generation. The source epoch, catalogue identity, source revision and analytical fingerprint protect eligibility and freshness.
+
+Import completion means the file was processed and its activity can appear in the catalogue. Cycling calculations require an attributable activity local date so they can resolve effective-dated athlete inputs. A source UTC instant needs the configured Local Timezone when the original does not provide a trustworthy local date. If the cached activity lacks start evidence, refresh can attempt recovery from a retained original FIT. The catalogue and source remain available when qualification is blocked.
+
+See the [IndexedDB schema](../src/services/historicalCurveSchema.ts), [activity catalogue and refresh logic](../src/hooks/useActivityHistory.ts), [athlete profile storage](../src/lib/athleteProfileStorage.ts) and [activity start evidence](../src/lib/activityStartEvidence.ts).
 
 ## 7. Single effective-dated Reference Critical Power (VA-ATH-027)
 

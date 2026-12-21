@@ -229,3 +229,13 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Added independent application and backup preferences for PCO and rider position, with Auto as both defaults.
 - Preserved signed measured PCO, qualified short per-pedal carry, and based rider-position duration and power on timestamp and timer evidence. Withheld legacy PCO and position that lacked provenance.
 - Updated Cycling Dynamics cards, timeline, exports and angular dial labels. Added synthetic FIT, timing, availability and restore regressions.
+
+## 2026-12-21
+
+### VA-ANA-008 Dense-duration activity metric engine
+
+Contributor identifier: Codex (on behalf of fork owner).
+
+- Calculate exact one-second activity curve points up to 60 minutes for power, speed, heart rate and cadence within qualified coverage.
+- Calculate the selected metric in a cancellable worker and export exact values and winning window offsets. Retain the fixed-duration historical comparison and existing storage schema.
+- Document the current activity analytics data model and the local-date requirement for cycling calculation.

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<title>VA-ANA-008 synthetic duration qualification</title>
+<h1>VA-ANA-008 synthetic duration qualification</h1>
+<pre id="result" data-status="running">Preparing</pre>
+<iframe id="application" title="Synthetic Activity application" width="1200" height="800" hidden></iframe>
+<script type="module">
+import DenseWorker from '../../src/workers/denseDuration.worker.ts?worker';
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { loadOrMigrateAthleteProfile } from '../../src/lib/athleteProfileStorage.ts';
+import { profileSemanticKey, snapshotForActivity } from '../../src/lib/athleteCalculationProfile.ts';
+import { packCoveredIntervals, qualifiedTimeline } from '../../src/lib/activityAnalytics.ts';
+import { DENSE_METHOD } from '../../src/lib/coveredDuration.ts';
+import { openHistoricalDatabase, HISTORICAL_STORES as stores, HISTORICAL_STATE_ID } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+
+const result = document.querySelector('#result');
+const frame = document.querySelector('#application');
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const request = req => new Promise((resolve, reject) => {
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+async function eventually(probe, message) {
+  const until = performance.now() + 20_000;
+  while (performance.now() < until) {
+    const found = probe();
+    if (found) return found;
+    await pause(25);
+  }
+  throw new Error(message);
+}
+function send(worker, input) {
+  worker.postMessage({ method: DENSE_METHOD, input }, [input.times.buffer, input.integrals.buffer, input.values.buffer]);
+}
+function points(hours, steps, power, heartRate = 148) {
+  const start = Date.parse('2026-12-01T00:00:00Z');
+  const rows = [];
+  for (let i = 0, time = 0; time <= hours * 3_600_000; time += steps[i++ % steps.length]) {
+    rows.push({ timestamp: new Date(start + time), power: typeof power === 'number' ? power : power(i),
+      heartRate, speed: 32, cadence: 88, distance: time / 100, altitude: 100 });
+  }
+  return rows;
+}
+function runWorker(input) {
+  const worker = new DenseWorker();
+  const before = performance.now();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { worker.terminate(); reject(new Error('Worker timed out')); }, 10_000);
+    worker.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      worker.terminate();
+      resolve({ data, ms: Math.round(performance.now() - before) });
+    };
+    worker.onerror = event => {
+      clearTimeout(timer);
+      worker.terminate();
+      reject(new Error(event.message || 'Worker failed'));
+    };
+    send(worker, input);
+  });
+}
+async function seed() {
+  const profile = loadOrMigrateAthleteProfile(localStorage, PROFILE_DEFAULTS, 'single_reference_cp');
+  const catalogue = [], changes = [];
+  for (const [id, duration, power, heartRate] of [['Long', 7200, 200, 148], ['Short', 180, 300, 160]]) {
+    const fullData = points(duration / 3600, [1000], power, heartRate);
+    const startTime = fullData[0].timestamp;
+    const evidence = { basis: 'fit_session', localDate: '2026-12-01' };
+    const profileSnapshot = snapshotForActivity(profile, evidence, PROFILE_DEFAULTS);
+    const fullSummary = { name: 'Synthetic ' + id, startTime, profileStartEvidence: evidence, profileSnapshot, source: 'fit',
+      sportCategory: 'cycling', powerProcessing: { origin: 'source' }, duration, distance: fullData.at(-1).distance,
+      avgPower: power, maxPower: power, xPower: power, avgHeartRate: heartRate, avgSpeed: 32, avgCadence: 88,
+      bikeScore: 50, relativeIntensity: 0.8, work: power * duration / 1000, totalAscent: 0 };
+    changes.push({ kind: 'put', row: { id, data: { fullSummary, fullData } } });
+    const { profileSnapshot: receipt, ...summary } = fullSummary;
+    catalogue.push({ ...summary, id, date: evidence.localDate, startTime: startTime.toISOString(),
+      profileInputIdentity: profileSemanticKey(receipt), bikeId: 'default-bike' });
+  }
+  const db = await openHistoricalDatabase();
+  try { await commitHistoricalSourceChanges(db, changes); } finally { db.close(); }
+  localStorage.setItem('veloanalytics_history', JSON.stringify(catalogue));
+}
+function activityButton(text, root = frame.contentDocument) {
+  return [...root.querySelectorAll('button')].find(button =>
+    button.textContent.trim() === text || button.getAttribute('aria-label') === text || button.title === text);
+}
+async function selectRide(name) {
+  (await eventually(() => activityButton('View Synthetic ' + name), 'Synthetic activity is absent')).click();
+  await eventually(() => [...frame.contentDocument.querySelectorAll('main h3')].some(heading =>
+    heading.textContent.trim() === 'Synthetic ' + name), 'Activity selection did not finish');
+  (await eventually(() => activityButton('Analysis'), 'Activity Analysis is absent')).click();
+}
+try {
+  check(import.meta.env.DEV && location.hostname === '127.0.0.1' &&
+    new URLSearchParams(location.search).get('synthetic') === 'va-ana-008', 'Explicit loopback development fixture required');
+  check(localStorage.length === 0 && sessionStorage.length === 0 &&
+    typeof indexedDB.databases === 'function' && (await indexedDB.databases()).length === 0, 'Refusing nonempty or unverified storage');
+  const measurements = [];
+  for (const hours of [1, 4, 8]) for (const [mode, steps] of [['1 Hz', [1000]], ['irregular', [500, 800, 1200, 1500, 1000]]]) {
+    const before = performance.now();
+    const input = packCoveredIntervals(qualifiedTimeline(points(hours, steps, i => 100 + i * 127 % 251)), 'power', true);
+    const inputBytes = input.times.byteLength + input.integrals.byteLength + input.values.byteLength;
+    const packMs = Math.round(performance.now() - before);
+    const { data, ms } = await runWorker(input);
+    check(data.method === DENSE_METHOD && data.means.length === 3600 && data.startsMs.length === 3600, 'Worker result shape');
+    const outputBytes = data.means.byteLength + data.startsMs.byteLength;
+    check(outputBytes < 131072 && ms < (hours === 1 ? 2000 : 5000), 'Worker response budget exceeded');
+    measurements.push({ hours, mode, packMs, workerMs: ms, inputBytes, outputBytes });
+  }
+  result.textContent = JSON.stringify({ stage: 'worker complete', measurements });
+  const cancelling = new DenseWorker();
+  let published = false;
+  cancelling.onmessage = () => { published = true; };
+  send(cancelling, packCoveredIntervals(qualifiedTimeline(points(8, [500, 800, 1200, 1500, 1000], i => 100 + i % 251)), 'power', true));
+  await pause(120);
+  check(!published, 'Cancellation fixture finished too early');
+  const cancellingAt = performance.now();
+  cancelling.terminate();
+  const cancelMs = Math.round(performance.now() - cancellingAt);
+  await pause(200);
+  check(!published && cancelMs < 100, 'Superseded result published or terminate call exceeded budget');
+
+  await seed();
+  frame.hidden = false;
+  frame.src = '/?page=activity';
+  await selectRide('Long');
+  await eventually(() => frame.contentDocument.body.textContent.includes('1 to 3600 seconds.'), 'Long ride dense curve missing');
+  check(frame.contentDocument.querySelector('output[aria-live="polite"]')?.textContent.trim() === '200 W', 'Incorrect long activity value');
+  (await eventually(() => activityButton('Heart Rate'), 'Metric selection missing')).click();
+  await eventually(() => frame.contentDocument.querySelector('output[aria-live="polite"]')?.textContent.trim() === '148 BPM', 'Heart-rate result missing');
+  await selectRide('Short');
+  await eventually(() => frame.contentDocument.body.textContent.includes('1 to 180 seconds.'), 'Short ride retained obsolete long domain');
+  check(['160 BPM', '300 W'].includes(frame.contentDocument.querySelector('output[aria-live="polite"]')?.textContent.trim()), 'Obsolete long activity value');
+
+  const csv = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('CSV export did not write')), 4000);
+    frame.contentWindow.showSaveFilePicker = async () => ({ createWritable: async () => ({
+      write: async blob => { clearTimeout(timer); resolve(blob.text()); }, close: async () => {},
+    }) });
+    const chart = [...frame.contentDocument.querySelectorAll('h3')].find(heading => heading.textContent === 'Metric Curve').closest('.bg-app-card');
+    activityButton('Export Options', chart).click();
+    const exportButton = activityButton('Current Activity (CSV)');
+    if (exportButton) exportButton.click();
+    else void eventually(() => activityButton('Current Activity (CSV)'), 'CSV menu action missing')
+      .then(button => button.click(), reject);
+  });
+  const rows = (await csv).trim().split('\n');
+  check(rows.length === 181 && rows.at(-1).startsWith('180,') && rows.at(-1).endsWith(',0,180000'), 'CSV omitted exact durations or winning interval');
+
+  await eventually(() => frame.contentDocument.body.textContent.includes('Historical coverage: 2/2'), 'Historical generation did not publish');
+  const db = await openHistoricalDatabase();
+  try {
+    const tx = db.transaction([stores.activityCurves, stores.state], 'readonly');
+    const [curves, state] = await Promise.all([
+      request(tx.objectStore(stores.activityCurves).getAll()), request(tx.objectStore(stores.state).get(HISTORICAL_STATE_ID)),
+    ]);
+    check(db.version === 2 && state.status === 'ready' && curves.length === 2 &&
+      curves.every(row => row.methodVersion === 'covered-duration-v1' && row.curves.power.length === 13), 'Sparse cache contract changed');
+  } finally { db.close(); }
+  (await eventually(() => activityButton('Performance'), 'Performance navigation missing')).click();
+  await eventually(() => frame.contentDocument.body.textContent.includes('Historical curves and comparisons use 13 fixed durations.'), 'Performance sparse label missing');
+  check(!frame.contentDocument.querySelector('output[aria-live="polite"]'), 'Performance shows dense selected-activity results');
+  result.textContent = JSON.stringify({ status: 'pass', measurements, cancelMs, csvRows: rows.length - 1 });
+  result.dataset.status = 'pass';
+} catch (error) {
+  result.textContent += '\nFAIL: ' + String(error);
+  result.dataset.status = 'fail';
+}
+</script>
+</html>
