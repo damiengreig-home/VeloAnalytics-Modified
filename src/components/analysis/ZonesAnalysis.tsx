@@ -2,20 +2,27 @@ import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Image, ChartBar, BarChart3 } from 'lucide-react';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
-import { ActivitySummary } from '../../types';
+import type { ActivitySummary, CyclingDataPoint } from '../../types';
+import type { CadenceZone } from '../../lib/cadenceZones';
+import { ElapsedTrainingZones } from './ElapsedTrainingZones';
 import { exportComponentAsImage } from '../../lib/chartExport';
 
 interface ZonesAnalysisProps {
   isZonesExpanded: boolean;
   setIsZonesExpanded: (expanded: boolean) => void;
   summary: ActivitySummary | null;
+  points: readonly CyclingDataPoint[];
+  cadenceZones: readonly CadenceZone[];
 }
 
 export const ZonesAnalysis: React.FC<ZonesAnalysisProps> = ({
   isZonesExpanded,
   setIsZonesExpanded,
-  summary
+  summary,
+  points,
+  cadenceZones,
 }) => {
+  const showElapsed = summary && (summary.sportCategory ?? 'cycling') === 'cycling';
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -47,13 +54,15 @@ export const ZonesAnalysis: React.FC<ZonesAnalysisProps> = ({
       <SectionHeader hideToggle
         icon={BarChart3}
         title="Training Zones"
-        description="Time distribution"
+        description={showElapsed ? 'Elapsed timeline and distribution' : 'Time distribution'}
         isExpanded={isZonesExpanded}
         onToggle={() => setIsZonesExpanded(!isZonesExpanded)}
         exportActions={exportActions}
         infoContent={{
           title: "Training Zones",
-          description: "Distributes your total ride time into Power and Heart Rate zones. Essential for verifying if the session met its specific training objectives."
+          description: showElapsed
+            ? 'Power, heart rate and cadence are classified from raw processed observations. Gaps and unusable readings contribute to Unknown.'
+            : 'Displays the existing sport-specific zone distribution.'
         }}
       />
 
@@ -66,7 +75,9 @@ export const ZonesAnalysis: React.FC<ZonesAnalysisProps> = ({
             transition={{ duration: 0.3 }}
             className="overflow-hidden"
           >
-            {(() => {
+            {showElapsed ? (
+              <div ref={contentRef}><ElapsedTrainingZones summary={summary} points={points} cadenceZones={cadenceZones} /></div>
+            ) : (() => {
               const primaryZones = summary?.powerZones || summary?.paceZones;
               const primaryTitle = summary?.powerZones ? 'Power Zones' : 'Pace Zones';
               const hasPrimary = Boolean(primaryZones && primaryZones.length > 0);

@@ -12,14 +12,18 @@
 ## Current execution state
 
 - **Repository:** `damiengreig-home/VeloAnalytics-Modified`
-- **Observed at:** 2026-12-21 AWST. The revision below identifies the dated integrated baseline.
-- **Observed integrated baseline:** `cb9b4dbd05cf00ac04f22a0c035748ee81972904` on `main`, following the [VA-DYN-007 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/15).
-- **Current or last completed work package:** VA-ANA-008 | Dense-duration metric engine
+- **Observed at:** 2026-12-22. The revision below identifies the dated integrated baseline.
+- **Observed integrated baseline:** `be3d9492177198db8539f2c03c801005c4aa7727` on `main`, following the [VA-ANA-008 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/16).
+- **Current or last completed work package:** VA-ANA-009 | Cycling zone timeline and cadence zones
 - **Status:** no-active-work
 - **Last contributing agent/session:** Codex on behalf of the owner
-- **Scope and exclusions:** The selected cycling activity has exact one-second Metric Curve durations through the shorter of 60 minutes or qualified coverage. The versioned worker computes one metric at a time. The duration lookup and CSV use the computed values and the CSV includes winning window offsets. Historical comparisons remain at 13 durations. Private source processing, native builds, release and scientific acceptance require separate authority.
+- **Scope and exclusions:** Selected cycling activities have elapsed zone timelines and distributions for power, HR and cadence. The established one-second Metric Curve, its winning-offset CSV and the 13-duration historical comparison keep their existing methods. Private source processing, native builds, release and scientific acceptance require separate authority.
 
 ## Completed and verified
+
+- **VA-ANA-009:** One selected-activity result supplies both the zone timeline and distribution. A synthetic 601-record ride classifies exactly 600 seconds with its final record excluded. Configured cadence survives guarded save and optional bundle restore. Power and HR retain the activity's attributable thresholds and stale-receipt safeguards. No backfill is required.
+- **VA-ANA-009 automated checks:** Node 24.23.0 passed 305 tests across 46 modules. TypeScript lint, the scripts-disabled frozen Bun 1.4.5 install, Bun audit, the production web build and app and dense-worker HTTP checks passed.
+- **VA-ANA-009 synthetic desktop:** Isolated Chrome exercised configured and unconfigured cadence, invalid boundary feedback, saved-range reload, both themes, earlier and later thresholds, all-missing HR, non-cycling zone presentation and display smoothing. The 600-second cadence case reconciled to 60 seconds Coasting, 480 in the configured band and 60 Unknown. Both downloaded PNGs and the downloaded cadence settings JSON were verified.
 
 - **VA-ANA-008 synthetic web qualification:** The overlap oracle and isolated Chrome fixture passed. All 3,600 points returned for the selected metric in the one-, four- and eight-hour workloads. The longest measured worker response was 997 ms. Chrome exercised metric and activity switching, active worker termination, exact CSV rows and the Performance sparse label.
 - **Historical compatibility:** The 120-, 500- and 1,500-activity fixtures passed, with no jobs on reopen and one calculation on append. The 1,500-activity warm maxima were 5.9 ms for Activity and 74.9 ms for period queries. IndexedDB schema and compact method version remain unchanged.
@@ -33,7 +37,7 @@
 
 ## Remaining work and dependencies
 
-- **Remaining in authorised scope:** None in the technically validated implementation scope. The [design contract](docs/DESIGN.md#61-selected-activity-dense-durations-va-ana-008) defines the worker and cache boundaries.
+- **Remaining in authorised scope:** None in the technically validated implementation scope. See the [zone method](docs/METHODOLOGY.md#cycling-training-zone-coverage-va-ana-009) and [design contract](docs/DESIGN.md#selected-activity-elapsed-zones-va-ana-009).
 - **Blockers / waiting conditions:** None for synthetic web qualification.
 - **Other roadmap work:** VA-QA-014 retains wider accessibility, Tauri import and Recharts measurement follow-ups.
 - **Deferred work:** historical zones tranche (gated by VA-ANA-009 and VA-HIS-010) and dense historical comparison. VA-DYN-007 downloaded CSV and PNG contents remain integrated QA follow-ups.
@@ -48,7 +52,7 @@
 
 - **Working tree and branch visibility:** Reverify the active checkout and branch on resumption.
 - **PR / CI / review:** [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) and [PR #13](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/13) merged on 2026-12-18 AWST. The repository workflow is manual, main-only native build.
-- **Merge / deployment:** VA-ATH-027 and VA-ACT-006 are integrated at the dated baseline above. Private deployment has no recorded qualification.
+- **Merge / deployment:** VA-ATH-027, VA-ACT-006, VA-DYN-007 and VA-ANA-008 are integrated at the dated baseline above. Private deployment has no recorded qualification.
 - **Evidence limitations:** The Activity weather race used controlled responses. Desktop checks used disposable synthetic data. The ordinary-build 1,500-activity historical workload reached 208.7 ms maximum period query time against a 250 ms target. Sampled main-thread lag was 275.5 ms. Physical quota exhaustion, worker peak memory, private-scale import and adversarial multi-tab catalogue edits remain unqualified.
 
 ## Resumption instructions

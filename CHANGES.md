@@ -239,3 +239,13 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Calculate exact one-second activity curve points up to 60 minutes for power, speed, heart rate and cadence within qualified coverage.
 - Calculate the selected metric in a cancellable worker and export exact values and winning window offsets. Retain the fixed-duration historical comparison and existing storage schema.
 - Document the current activity analytics data model and the local-date requirement for cycling calculation.
+
+## 2026-12-22
+
+### VA-ANA-009 Cycling zone timeline and cadence zones
+
+Contributor identifier: Codex (on behalf of fork owner).
+
+- Show elapsed power, heart rate and cadence timelines and distributions for selected cycling activities, including unknown coverage and activity-applied reference information.
+- Add rider-configured RPM ranges in Settings → Zones, with measured zero shown as Coasting. Persist the ranges through the shared save and configuration backup.
+- Add synthetic timing, restore and desktop scenarios. Retain historical comparison methods and non-cycling zone presentation.

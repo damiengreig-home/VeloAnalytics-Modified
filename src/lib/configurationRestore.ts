@@ -4,6 +4,7 @@ import { validateAthleteProfile } from './athleteProfile.ts';
 import { globalZoneRanges } from './globalZoneConfiguration.ts';
 import type { AthleteProfile, ProfileKind, RetiredCPImport } from './athleteProfile.ts';
 import type { AthleteProfilePolicy, LegacyProfileDefaults } from './athleteProfileStorage.ts';
+import { CADENCE_ZONES_STORAGE_KEY, validateCadenceZones } from './cadenceZones.ts';
 
 export type RestoreStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type RestoreEntry = readonly [key: string, value: string | null];
@@ -304,6 +305,10 @@ export function planCanonicalConfigRestore(
   ]);
   const legacyEntries = planLegacyConfigRestore(legacyInput, defaults, currentGarminSettings,
     currentGarminKey, normaliseAi, defaultPmcSports, input.schemaVersion === 2);
-  return [...legacyEntries.filter(([key]) => !excludedKeys.has(key)),
+  const entries: RestoreEntry[] = [...legacyEntries.filter(([key]) => !excludedKeys.has(key)),
     [ATHLETE_PROFILE_STORAGE_KEY, JSON.stringify(profile)]];
+  if (input.schemaVersion === 2 && Object.hasOwn(input, 'cadenceZones')) {
+    entries.push([CADENCE_ZONES_STORAGE_KEY, JSON.stringify(validateCadenceZones(input.cadenceZones))]);
+  }
+  return entries;
 }
