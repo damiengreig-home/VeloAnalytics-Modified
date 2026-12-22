@@ -271,6 +271,12 @@ VeloAnalytics acknowledges the **GoldenCheetah** project for its leadership in i
 
 ## Technical Implementation
 
+### Cycling training zone coverage (VA-ANA-009)
+
+Method `processed-elapsed-zones-v1` uses integer milliseconds between the first and last coherent processed record. Classify a raw left observation only until its next record, up to and including five seconds. Long gaps, missing or invalid samples and the intervals following conflicting duplicates go to Unknown. A backward or invalid clock withholds the result. The final record contributes no extra time. The clock measures recorded elapsed time and does not claim FIT timer or moving time.
+
+Each bucket uses the full elapsed denominator. Measured zero cadence is Coasting, zero power may classify with qualified power evidence, and zero HR is unknown. Cadence uses contiguous positive RPM ranges configured by the rider with an open upper range. Power, HR and positive cadence use lower-inclusive and upper-exclusive boundaries except that zero cadence belongs only to Coasting. Durations reconcile exactly in milliseconds. Displayed percentages use the largest remainder at one decimal place to sum to 100.0%.
+
 ### Covered-duration activity curves
 
 For the selected cycling activity, each integer-second duration through the shorter of 60 minutes or the longest qualifying run uses the maximum elapsed-time-weighted mean. Eligible runs follow processed record timestamps and split at gaps, duplicate timestamps and missing metric observations. The last observation supplies no extra interval. The smooth chart draws through the computed values, and the CSV carries the winning start and end offsets. Historical curves retain their 13 published durations. See the [duration and storage contracts](DESIGN.md#61-selected-activity-dense-durations-va-ana-008).

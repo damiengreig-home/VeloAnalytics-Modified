@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>VA-ANA-009 synthetic elapsed zones</title>
+<pre id="result" data-status="running">Preparing synthetic activities</pre>
+<a id="app" href="/?page=activity" hidden>Open Activity</a>
+<script type="module">
+import { PROFILE_DEFAULTS } from '../../src/hooks/useSharedSettings.ts';
+import { loadOrMigrateAthleteProfile, writeAthleteProfile, ATHLETE_PROFILE_STORAGE_KEY } from '../../src/lib/athleteProfileStorage.ts';
+import { putProfileRecord } from '../../src/lib/athleteProfile.ts';
+import { snapshotForActivity, calculationSettings, profileSemanticKey } from '../../src/lib/athleteCalculationProfile.ts';
+import { processActivityData } from '../../src/services/activityProcessor.ts';
+import { calculateWPrimeBalance } from '../../src/services/metrics.ts';
+import { openHistoricalDatabase } from '../../src/services/historicalCurveSchema.ts';
+import { commitHistoricalSourceChanges } from '../../src/services/historicalSourceTransactions.ts';
+
+const marker = 'va-ana-009-synthetic';
+const result = document.getElementById('result');
+
+async function seed() {
+  let profile = loadOrMigrateAthleteProfile(localStorage, PROFILE_DEFAULTS, 'single_reference_cp');
+  for (const [date, cp, maxHR] of [['2026-05-01', 200, 180], ['2026-06-02', 300, 200]]) {
+    for (const [kind, value] of [['cp', cp], ['maxHR', maxHR]]) {
+      profile = putProfileRecord(profile, { id: kind + date, kind, from: date, to: date === '2026-05-01' ? '2026-06-02' : null, value, revision: 1, provenance: 'configured' });
+    }
+  }
+  profile = writeAthleteProfile(localStorage, profile, localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY), PROFILE_DEFAULTS);
+
+  const catalogue = [];
+  const sources = [];
+  for (const [id, date, sport, name] of [
+    ['early', '2026-06-01', 'cycling', 'Synthetic Early Ride'],
+    ['later', '2026-06-03', 'cycling', 'Synthetic Later Ride'],
+    ['run', '2026-06-04', 'running', 'Synthetic Run'],
+  ]) {
+    const instant = date + 'T05:00:00.000Z';
+    const evidence = { basis: 'fit_session', localDate: date, instant };
+    const receipt = snapshotForActivity(profile, evidence, PROFILE_DEFAULTS);
+    const points = Array.from({ length: 601 }, (_, i) => ({
+      timestamp: new Date(Date.parse(instant) + i * 1000),
+      speed: 25,
+      distance: i * 7,
+      heartRate: id === 'later' ? undefined : 140,
+      cadence: i < 60 ? 0 : i < 120 ? undefined : id === 'run' ? 170 : 80,
+      power: sport === 'cycling' && i > 0 ? 160 : sport === 'cycling' ? 0 : undefined,
+    }));
+    const { summary } = await processActivityData(points, name + '.fit', {
+      ...calculationSettings(receipt, PROFILE_DEFAULTS),
+      profileStartEvidence: evidence, profileSnapshot: receipt, bikeWeight: 8,
+      enableVirtualPower: false, ridingPosition: 'hoods', surfaceType: 'road',
+      sportCategory: sport, subSport: sport === 'cycling' ? 'indoor_cycling' : undefined, source: 'fit',
+      workerCalculatePowerCurve: async () => [],
+      workerEstimateCPWPrime: async () => ({ cp: 210, wPrime: 14000 }),
+      workerCalculateWPrimeBalance: async (data, cp, work) => calculateWPrimeBalance(data, cp, work),
+    });
+    summary.name = name;
+    const { profileSnapshot, powerProcessing, powerModel, ...catalogueSummary } = summary;
+    catalogue.push({ ...catalogueSummary, id, date, startTime: instant, bikeId: 'default-bike',
+      profileInputIdentity: profileSemanticKey(receipt), cp: receipt.inputs.cp.value });
+    sources.push({ kind: 'put', row: { id, data: { fullSummary: summary, fullData: points } } });
+  }
+
+  const db = await openHistoricalDatabase();
+  try { await commitHistoricalSourceChanges(db, sources); }
+  finally { db.close(); }
+  localStorage.setItem('veloanalytics_history', JSON.stringify(catalogue));
+  localStorage.setItem(marker, 'ready');
+}
+
+try {
+  if (location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || !import.meta.env.DEV ||
+      new URLSearchParams(location.search).get('synthetic') !== marker) {
+    throw new Error('Explicit HTTP loopback development fixture required');
+  }
+  if (localStorage.getItem(marker) !== 'ready') {
+    if (localStorage.length !== 0 || typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).length !== 0) {
+      throw new Error('Refusing to seed a nonempty or unverified browser origin');
+    }
+    await seed();
+  }
+  result.dataset.status = 'pass';
+  result.textContent = 'Ready: two indoor cycling activities and one run';
+  document.getElementById('app').hidden = false;
+} catch (error) {
+  result.dataset.status = 'fail';
+  result.textContent = String(error);
+}
+</script>
+</html>

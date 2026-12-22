@@ -1129,7 +1129,7 @@ export default function App() {
               details={{ points: data, localTimeZone: settings.athleteProfile.fallbackTimeZone, equipmentName: settings.equipment.find(bike => bike.id === history.find(h => h.id === currentActivityId)?.bikeId)?.name, isDetailsExpanded, setIsDetailsExpanded, summary, isEditingName, setIsEditingName, editedName, setEditedName, updateActivityName, currentActivityId, estimatedCp: summary.powerModel?.estimated.cp ?? null, userWeight: activitySettings.userWeight, weightUnit, exportOriginal, exportGPX, exportFullCSV }}
               wPrime={{ isWPrimeExpanded, setIsWPrimeExpanded, powerModel: summary.powerModel, singleReferenceCP: summary.profileSnapshot?.schemaVersion === 2, smoothedData, activePoint, setActivePoint: throttledSetActivePoint, isPointLocked, setIsPointLocked, cpMode: activitySettings.cpMode, onEditProfile: () => selectPage('athlete') }}
               curve={{ isPowerCurveExpanded, setIsPowerCurveExpanded, setSelectedHistoryIds, summary, allTimeBestCurve, rolling90DayBestCurve, mmpCurveRef, theme, zoneReference: { cp: activitySettings.cp, date: summary.profileSnapshot?.date.date ?? null, definitions: activitySettings.powerZoneDefinitions, label: 'Activity reference CP' }, selectedHistoryIds: [], getComparisonCurves: () => [] }}
-              zones={{ isZonesExpanded, setIsZonesExpanded, summary }}
+              zones={{ isZonesExpanded, setIsZonesExpanded, summary, points: data, cadenceZones: settings.cadenceZones }}
               laps={{ isLapsExpanded, setIsLapsExpanded, currentLaps, lapMode, setLapMode, sportCategory: summary.sportCategory }}
             />
             </>
@@ -1182,6 +1182,7 @@ export default function App() {
         athleteProfile={settings.athleteProfile}
         powerZones={powerZoneDefinitions}
         hrZones={hrZoneDefinitions}
+        cadenceZones={settings.cadenceZones}
         onSaveProfileSettingsDraft={settings.saveProfileSettingsDraft}
         fallbackActivityTimeZone={settings.athleteProfile.fallbackTimeZone}
         setShowSettings={setShowSettings}

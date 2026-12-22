@@ -1,8 +1,10 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
-import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, writeAthleteProfile } from '../lib/athleteProfileStorage';
+import { ATHLETE_PROFILE_STORAGE_KEY, loadOrMigrateAthleteProfile, prepareAthleteProfileWrite, writeAthleteProfile } from '../lib/athleteProfileStorage';
 import type { AthleteProfilePolicy, LegacyProfileDefaults } from '../lib/athleteProfileStorage';
 import { applyProfileSettingsDraft } from '../lib/globalZoneConfiguration';
 import type { ZoneDefinition } from '../types';
+import { CADENCE_ZONES_STORAGE_KEY, validateCadenceZones, type CadenceZone } from '../lib/cadenceZones';
+import { persistConfigRestore } from '../lib/configurationRestore';
 import type { AthleteProfile } from '../lib/athleteProfile';
 import type { ActivityStartEvidence } from '../lib/activityStartEvidence';
 import { calculationSettings, profileReferenceDate, snapshotForActivity, snapshotForReferenceDate } from '../lib/athleteCalculationProfile';
@@ -20,6 +22,14 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
       return loadOrMigrateAthleteProfile(localStorage, defaults, profilePolicy);
     }
     catch { throw new AthleteProfileStartupError(); }
+  });
+  const cadenceRawRef = useRef(localStorage.getItem(CADENCE_ZONES_STORAGE_KEY));
+  const [cadenceZones, setCadenceZones] = useState(() => {
+    try {
+      return validateCadenceZones(JSON.parse(cadenceRawRef.current ?? '[]'));
+    } catch {
+      return [];
+    }
   });
   const profileRef = useRef(athleteProfile);
   const profileRawRef = useRef(localStorage.getItem(ATHLETE_PROFILE_STORAGE_KEY));
@@ -42,11 +52,40 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     return profileRef.current;
   }, []);
 
-  const saveProfileSettingsDraft = useCallback((opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[], timezone: string) => {
+  const requireCurrentCadenceZones = useCallback(() => {
+    if (localStorage.getItem(CADENCE_ZONES_STORAGE_KEY) !== cadenceRawRef.current) {
+      throw new Error('Cadence zones: settings changed in another tab. Reload before saving or exporting.');
+    }
+    return cadenceZones;
+  }, [cadenceZones]);
+
+  const saveProfileSettingsDraft = useCallback((opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[],
+    timezone: string, cadence: CadenceZone[], openedCadence: CadenceZone[]) => {
     const current = requireCurrentProfile();
+    const currentCadence = requireCurrentCadenceZones();
+    const validatedCadence = validateCadenceZones(cadence);
+    const cadenceChanged = JSON.stringify(validatedCadence) !== JSON.stringify(openedCadence);
+    if (cadenceChanged && JSON.stringify(currentCadence) !== JSON.stringify(openedCadence)) {
+      throw new Error('Cadence zones: settings changed. Reopen the editor.');
+    }
     const candidate = applyProfileSettingsDraft(current, opened, power, hr, timezone);
-    if (candidate !== current) commitAthleteProfile(candidate);
-  }, [requireCurrentProfile, commitAthleteProfile]);
+    if (!cadenceChanged) {
+      if (candidate !== current) commitAthleteProfile(candidate);
+      return;
+    }
+    const profile = candidate === current ? current : prepareAthleteProfileWrite(candidate, profileRawRef.current, defaults);
+    const profileRaw = candidate === current ? profileRawRef.current : JSON.stringify(profile);
+    const cadenceRaw = JSON.stringify(validatedCadence);
+    persistConfigRestore(localStorage, [
+      [ATHLETE_PROFILE_STORAGE_KEY, profileRaw],
+      [CADENCE_ZONES_STORAGE_KEY, cadenceRaw],
+    ]);
+    profileRawRef.current = profileRaw;
+    cadenceRawRef.current = cadenceRaw;
+    profileRef.current = profile;
+    setAthleteProfile(profile);
+    setCadenceZones(validatedCadence);
+  }, [requireCurrentProfile, requireCurrentCadenceZones, commitAthleteProfile, defaults]);
 
   const referenceDate = profileReferenceDate();
   const referenceSnapshot = useMemo(() =>
@@ -57,7 +96,7 @@ export function useCanonicalAthleteSettings(defaults: LegacyProfileDefaults, wei
     [referenceSnapshot, defaults, weightUnit]);
   return {
     athleteProfile, profilePolicy, commitAthleteProfile, resolveActivityProfile, resolveActivitySettings, requireCurrentProfile,
-    saveProfileSettingsDraft,
+    saveProfileSettingsDraft, cadenceZones, requireCurrentCadenceZones,
     referenceDate, referenceSnapshot, ...referenceSettings,
   };
 }
