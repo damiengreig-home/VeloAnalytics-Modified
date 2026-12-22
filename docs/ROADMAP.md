@@ -26,8 +26,8 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 | 10 | VA-HIS-011 | HIS | Persistent, incremental, effective-dated historical metric curves; historical zones tranche remains, gated by 009 and 010 | 004, 005, 024 | Accepted |
 | 11 | VA-ATH-027 | ATH | Single effective-dated Reference Critical Power | 004, VA-HIS-011 initial tranche | Accepted |
 | 12 | VA-ACT-006 | ACT | Activity page, details and retained functionality | 003, 005, 024 | Accepted |
-| 13 | VA-DYN-007 | DYN | Cycling dynamics provenance and visibility | 005, 006 | Implemented |
-| 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Proposed |
+| 13 | VA-DYN-007 | DYN | Cycling dynamics provenance and visibility | 005, 006 | Accepted |
+| 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Implemented |
 | 15 | VA-ANA-009 | ANA | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
 | 16 | VA-HIS-010 | HIS | Period-aware overview and catalogue analytics | 003, 004, 024 | Proposed |
 | 17 | VA-HIS-012 | HIS | PMC trend lines | 010 | Proposed |
@@ -37,6 +37,7 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 - **VA-HIS-011:** The owner accepted the initial metric-curve tranche, integrated in [PR #11](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/11) on 2026-12-17 AWST. The remaining historical zones scope is gated by VA-ANA-009 and VA-HIS-010.
 - **VA-ATH-027:** The owner assigned this package ahead of VA-ACT-006 on 2026-12-17 and approved D1–D7 Option A. The ordinary schema-4 startup and restore policy passed owner-local synthetic qualification under D9 and was integrated in [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) on 2026-12-18 AWST. The owner confirmed package acceptance in the 2026-12-18 handover. [PR #13](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/13) integrated the documentation reconciliation. Private migration and release require separate owner authority.
 - **VA-ACT-006:** Retained the five existing Activity tabs, selected-recording views and sport-specific fallbacks. Corrected draft and asynchronous result ownership, zero-coordinate routes and missing lap readings. Focused isolated desktop checks and Node regression ran against synthetic data. The owner confirmed both map providers in Codex, Edge and Chrome Incognito, the Indoor Cycling filter and the cycling-only PMC on 2026-12-19 AWST. [PR #14](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/14) integrated those corrections.
+- **VA-DYN-007:** The owner accepted the cycling dynamics provenance and visibility package. [PR #15](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/15) integrated it on 2026-12-19 AWST. Verification of downloaded CSV and PNG contents remains an integrated QA follow-up.
 - **VA-QA-014:** Accessibility, Tauri import and Recharts measurement follow-ups remain in scope.
 
 ## Package scope and exit criteria
@@ -56,7 +57,7 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 | VA-ATH-027 | Profile resolution, power model, refresh, charts and zones, coach context, legacy restore and export | One effective-dated Reference CP replaces Manual CP Override; activity estimates and W' capacity stay separate; conflicting legacy histories archived, not rewritten; boundary, same-day, conflict and round-trip tests. Risk: silent history rewrite |
 | VA-ACT-006 | ActivityOverview, ActivityDetails, ActivityMap, LapBreakdown | All Activity modules retained; switching activity refreshes every view; non-cycling and no-GPS behaviour retained. Risk: regression |
 | VA-DYN-007 | `fitParserUtils`, `activityProcessor`, dynamics components and settings | Independent Auto, Show and Hide settings for PCO and rider position; missing differs from `0 MM`; no false seated classification; synthetic FIT event and invalid-field cases. Risk: fabricated telemetry |
-| VA-ANA-008 | `metrics`, worker interfaces, PowerCurveAnalysis, activity cache | Exact means at every 1-second duration checked against a brute-force oracle; gaps, zeros, cancellation, bounded resources. Risk: quadratic cost |
+| VA-ANA-008 | Selected-activity Metric Curve, Best Splits, duration worker and session cache | Exact one-second durations to the shorter of 3600 seconds or qualified coverage, checked against an overlap oracle. Existing 13-duration history. Detached stale work, bounded resources and explicit omissions |
 | VA-ANA-009 | ZonesAnalysis, profile resolver, metrics, telemetry charts | Zone bands and distribution for power, HR and cadence; configurable cadence thresholds; unknown coverage reported. Risk: inconsistent zone versions |
 | VA-HIS-010 | `useActivityHistory`, catalogue analytics, Performance overview | Period-aware overview extending the UI-024 scope; independent grain; totals reconcile; row opens the exact activity. Risk: date leakage |
 | VA-HIS-012 | PmcAnalysis, history worker | Owner-approved descriptive trend method and window; labelled toggles; pre-range state preserved. Risk: forecast misinterpretation |

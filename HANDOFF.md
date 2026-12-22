@@ -12,14 +12,17 @@
 ## Current execution state
 
 - **Repository:** `damiengreig-home/VeloAnalytics-Modified`
-- **Observed at:** 2026-12-19 AWST. The revision below identifies the dated integrated baseline.
-- **Observed integrated baseline:** `13d59a4a08f47c74874bb297934f08197106a357` on `main`, following the [VA-ACT-006 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/14).
-- **Current or last completed work package:** VA-DYN-007 | Cycling dynamics provenance and visibility
+- **Observed at:** 2026-12-21 AWST. The revision below identifies the dated integrated baseline.
+- **Observed integrated baseline:** `cb9b4dbd05cf00ac04f22a0c035748ee81972904` on `main`, following the [VA-DYN-007 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/15).
+- **Current or last completed work package:** VA-ANA-008 | Dense-duration metric engine
 - **Status:** no-active-work
 - **Last contributing agent/session:** Codex on behalf of the owner
-- **Scope and exclusions:** FIT and CSV cycling dynamics evidence, scoped preferences, Cycling Dynamics charts and exports, and isolated synthetic desktop checks. Private source processing, native builds, release and scientific acceptance require separate authority.
+- **Scope and exclusions:** The selected cycling activity has exact one-second Metric Curve durations through the shorter of 60 minutes or qualified coverage. The versioned worker computes one metric at a time. The duration lookup and CSV use the computed values and the CSV includes winning window offsets. Historical comparisons remain at 13 durations. Private source processing, native builds, release and scientific acceptance require separate authority.
 
 ## Completed and verified
+
+- **VA-ANA-008 synthetic web qualification:** The overlap oracle and isolated Chrome fixture passed. All 3,600 points returned for the selected metric in the one-, four- and eight-hour workloads. The longest measured worker response was 997 ms. Chrome exercised metric and activity switching, active worker termination, exact CSV rows and the Performance sparse label.
+- **Historical compatibility:** The 120-, 500- and 1,500-activity fixtures passed, with no jobs on reopen and one calculation on append. The 1,500-activity warm maxima were 5.9 ms for Activity and 74.9 ms for period queries. IndexedDB schema and compact method version remain unchanged.
 
 - **VA-DYN-007:** Platform Centre Offset (PCO) and rider position have independent Auto, Show and Hide settings with backward-compatible backup and restore. PCO preserves signed recorded values and marks short per-pedal carry. Rider position is timed with a verified running timer and reports transitions, unknown position and unqualified intervals. Earlier cached values remain withheld when provenance is missing.
 - **Synthetic verification:** The pinned FIT decoder and normaliser were exercised with signed and zero PCO, invalid fields, position codes, timer events, conflicting data and irregular windows. The isolated desktop fixture exercised available and missing metrics, settings persistence, and angular labels in light and dark themes at 1120 and 1440 pixel widths. Downloaded CSV and PNG contents and real-device data were outside this browser check.
@@ -30,10 +33,10 @@
 
 ## Remaining work and dependencies
 
-- **Remaining in authorised scope:** None.
-- **Blockers / waiting conditions:** None in the completed implementation scope.
+- **Remaining in authorised scope:** None in the technically validated implementation scope. The [design contract](docs/DESIGN.md#61-selected-activity-dense-durations-va-ana-008) defines the worker and cache boundaries.
+- **Blockers / waiting conditions:** None for synthetic web qualification.
 - **Other roadmap work:** VA-QA-014 retains wider accessibility, Tauri import and Recharts measurement follow-ups.
-- **Deferred work:** historical zones tranche (gated by VA-ANA-009, VA-HIS-010); dense durations (gated by VA-ANA-008).
+- **Deferred work:** historical zones tranche (gated by VA-ANA-009 and VA-HIS-010) and dense historical comparison. VA-DYN-007 downloaded CSV and PNG contents remain integrated QA follow-ups.
 
 ## Consequential decisions and authority
 
@@ -50,11 +53,11 @@
 
 ## Resumption instructions
 
-- **Next authorised action:** None for a closed implementation scope; reopening requires owner assignment.
+- **Next authorised action:** None in the completed implementation scope.
 - **Minimum verification:** Confirm Git state and the scope and lifecycle status of the next specifically assigned package.
 - **When to consult deeper sources:** See [Design](docs/DESIGN.md) sections 6–7 for contracts and [Decisions](docs/DECISIONS.md) for authority.
-- **Session and model:** Choose effort once the owner assigns new work.
-- **Closure condition if no active work:** the integrated implementation scope is complete. Further implementation requires owner assignment.
+- **Session and model:** Use engineering reasoning for the scoped technical qualification. Escalate unexplained numerical or worker lifecycle failures.
+- **Closure condition if no active work:** the authorised implementation has completed its technical checks. Further implementation requires owner assignment.
 
 ## Authoritative references
 

@@ -1,3 +1,4 @@
+import { coveredMeans, type CoveredIntervals } from './coveredDuration.ts';
 import type { ActivitySummary, CyclingDataPoint } from '../types.ts';
 
 export const CURVE_METRICS = ['power', 'speed', 'heartRate', 'cadence'] as const;
@@ -49,48 +50,40 @@ function lowerBound(values: readonly number[], target: number): number {
 
 function adjacent(a: Interval, b: Interval): boolean { return a.index + 1 === b.index && a.end === b.start; }
 
-/** Exact maximum for a piecewise-constant covered run: a maximum occurs when either window edge meets an interval boundary. */
-export function bestDurationCurve(timeline: Timeline, metric: CurveMetric, powerAvailable: boolean, durations: readonly number[] = CURVE_DURATIONS): CurvePoint[] {
-  const best = durations.map((): number | null => null);
-  let boundaries: number[] = [], integrals: number[] = [], values: number[] = [];
-  function finishRun() {
-    if (!values.length) return;
-    const first = boundaries[0], last = boundaries[boundaries.length - 1];
-    durations.forEach((seconds, i) => {
-      const width = seconds * 1000;
-      if (!Number.isFinite(width) || width <= 0 || last - first < width) return;
-      let peak = best[i] ?? -Infinity;
-      // Both scans are monotone; each integral cursor advances at most once per boundary.
-      let cursor = 0;
-      function integralAt(t: number): number {
-        while (cursor + 1 < boundaries.length && boundaries[cursor + 1] <= t) cursor++;
-        return integrals[cursor] + (t === boundaries[cursor] ? 0 : values[cursor] * (t - boundaries[cursor]));
-      }
-      for (let j = 0; j < boundaries.length && boundaries[j] + width <= last; j++) {
-        peak = Math.max(peak, (integralAt(boundaries[j] + width) - integrals[j]) / width);
-      }
-      cursor = 0;
-      for (let j = 0; j < boundaries.length; j++) {
-        if (boundaries[j] - width < first) continue;
-        peak = Math.max(peak, (integrals[j] - integralAt(boundaries[j] - width)) / width);
-      }
-      if (Number.isFinite(peak)) best[i] = peak;
-    });
-    boundaries = []; integrals = []; values = [];
-  }
+/** Pack contiguous covered runs in chronological order. Each run owns its terminal boundary. */
+export function packCoveredIntervals(timeline: Timeline, metric: CurveMetric, powerAvailable: boolean): CoveredIntervals {
+  const capacity = timeline.intervals.length * 2;
+  const times = new Float64Array(capacity);
+  const integrals = new Float64Array(capacity);
+  const values = new Float64Array(capacity);
+  const runs: CoveredIntervals['runs'] = [];
   let previous: Interval | undefined;
+  let cursor = 0;
   for (const interval of timeline.intervals) {
     const value = metricValue(interval.from, metric, powerAvailable);
-    if (value === null || (previous && !adjacent(previous, interval))) finishRun();
-    if (value !== null) {
-      if (!values.length) { boundaries.push(interval.start); integrals.push(0); }
-      values.push(value); boundaries.push(interval.end);
-      integrals.push(integrals[integrals.length - 1] + value * (interval.end - interval.start));
+    if (value === null) {
+      previous = undefined;
+      continue;
     }
+    if (!previous || !adjacent(previous, interval)) {
+      runs.push({ first: cursor, last: cursor, oneHz: true });
+      times[cursor++] = interval.start;
+    }
+    const run = runs[runs.length - 1];
+    const width = interval.end - interval.start;
+    values[cursor - 1] = value;
+    times[cursor] = interval.end;
+    integrals[cursor] = integrals[cursor - 1] + value * width;
+    run.last = cursor++;
+    run.oneHz &&= width === 1000;
     previous = interval;
   }
-  finishRun();
-  return durations.map((duration, i) => ({ duration, value: best[i] }));
+  return { times, integrals, values, runs };
+}
+
+export function bestDurationCurve(timeline: Timeline, metric: CurveMetric, powerAvailable: boolean, durations: readonly number[] = CURVE_DURATIONS): CurvePoint[] {
+  const { means } = coveredMeans(packCoveredIntervals(timeline, metric, powerAvailable), durations);
+  return durations.map((duration, i) => ({ duration, value: Number.isFinite(means[i]) ? means[i] : null }));
 }
 
 /** Derive grade only from contiguous, increasing-distance intervals with finite elevation, not possibly synthetic slope zeroes. */
@@ -149,10 +142,10 @@ export function crankTorque(point: CyclingDataPoint, powerAvailable: boolean): n
   return power === null || cadence === null || cadence <= 0 ? null : finite(60 * power / (2 * Math.PI * cadence));
 }
 
-export function activityTelemetry(summary: ActivitySummary, points: readonly CyclingDataPoint[]) {
+export function activityTelemetry(summary: ActivitySummary, points: readonly CyclingDataPoint[], qualified?: Timeline) {
   // Manual summaries do not establish record telemetry, even if a compatibility view supplies points.
   const observations = summary.source === 'manual' ? [] : points;
-  const timeline = qualifiedTimeline(observations);
+  const timeline = qualified ?? qualifiedTimeline(observations);
   const elapsed = timeline.span !== null && timeline.span > 0 ? timeline.span : finite(summary.duration);
   const powerAvailable = hasQualifiedPower(summary, observations);
   const grades = qualifiedGrades(timeline);

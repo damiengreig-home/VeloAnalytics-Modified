@@ -6,8 +6,11 @@ import { SectionHeader } from '../ui/SectionHeader';
 import { METRIC_COLORS } from '../../constants/metricColors';
 import { cn, formatNumericalDuration } from '../../lib/utils';
 import { exportComponentAsImage } from '../../lib/chartExport';
+import { saveAs } from '../../lib/fileSystem';
+import { useDenseDuration } from '../../hooks/useDenseDuration';
+import { DENSE_INTERVAL_LIMIT } from '../../lib/coveredDuration';
 import { getZonesFromDefinitions } from '../../services/metrics';
-import { activityTelemetry, bestDurationCurve, CURVE_METRICS, CURVE_DURATIONS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint } from '../../lib/activityAnalytics';
+import { activityTelemetry, qualifiedTimeline, bestDurationCurve, CURVE_METRICS, CURVE_DURATIONS, SPLIT_DURATIONS, type CurveMetric, type CurvePoint, type Timeline } from '../../lib/activityAnalytics';
 import type { ActivitySummary, CyclingDataPoint, ZoneDefinition } from '../../types';
 import { bestHistoricalCurves, recentPeriod, scopedCurves, type MetricCurves } from '../../lib/historicalMetricCurves';
 import type { HistoricalView } from '../../hooks/usePersistentHistoricalMetrics.ts';
@@ -21,20 +24,27 @@ const METRICS: Record<CurveMetric, { label: string; unit: string; decimals: numb
   heartRate: { label: 'Heart Rate', unit: 'BPM', decimals: 0, colour: METRIC_COLORS.heartRate.hex },
   cadence: { label: 'Cadence', unit: 'RPM', decimals: 0, colour: METRIC_COLORS.cadence.hex },
 };
-const durationLabel = (seconds: number) => seconds < 60 ? seconds + 's' : seconds < 3600 ? seconds / 60 + 'm' : seconds / 3600 + 'h';
+const durationLabel = (seconds: number) => seconds % 3600 === 0 ? seconds / 3600 + 'h' : seconds % 60 === 0 ? seconds / 60 + 'm' : seconds + 's';
 const number = (value: number | null | undefined, decimals = 0) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(decimals) : '—';
+
+const EMPTY_TIMELINE: Timeline = { span: null, intervals: [], lastTime: null };
 
 type MetricCurveProps = {
   summary?: ActivitySummary; curves?: MetricCurves; historical: HistoricalView; today: string;
+  timeline?: Timeline; powerAvailable?: boolean;
   period?: PerformancePeriod; currentReference?: { cp: number; maxHR: number; date: string };
   currentReferenceCPStatus?: string;
   powerZoneDefinitions: ZoneDefinition[]; hrZoneDefinitions: ZoneDefinition[];
   selectedHistoryIds?: string[]; onClearComparisons?: () => void; panelAction?: React.ReactNode; chartHeight?: number;
 };
 
-export function MetricCurve({ summary, curves, historical, today, period = null, currentReference, currentReferenceCPStatus, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
+export function MetricCurve({ summary, curves, historical, today, timeline, powerAvailable = false, period = null, currentReference, currentReferenceCPStatus, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds = [], onClearComparisons, panelAction, chartHeight = 400 }: MetricCurveProps) {
   const [metric, setMetric] = useState<CurveMetric>('power');
   const [showZones, setShowZones] = useState(false);
+  const [durationChoice, setDurationChoice] = useState(1);
+  const dense = useDenseDuration(timeline ?? EMPTY_TIMELINE, powerAvailable, timeline ? metric : undefined);
+  const denseLength = dense.result?.means.length ?? 0;
+  const exactDuration = Math.min(denseLength, Math.max(1, durationChoice));
   const ref = useRef<HTMLDivElement>(null);
   const config = METRICS[metric];
   const hasZones = metric === 'power' || metric === 'heartRate';
@@ -73,18 +83,35 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
     const index = visibleSeries.findIndex(series => series.key === item.dataKey);
     return index < 0 ? visibleSeries.length : index;
   };
-  const data = CURVE_DURATIONS.map(duration => Object.fromEntries([['duration', duration], ...visibleSeries.map(item =>
-    [item.key, item.curves[metric].find(point => point.duration === duration)?.value ?? null])]));
+  const data = useMemo(() => {
+    const sparse = new Map(historicalSeries.map(item => [item.key, new Map(item.curves[metric].map(point => [point.duration, point.value]))]));
+    const current = new Map(curves?.[metric].map(point => [point.duration, point.value]));
+    const domains = denseLength ? Array.from(new Set([...Array.from({ length: denseLength }, (_, i) => i + 1), ...CURVE_DURATIONS])).sort((a, b) => a - b) : CURVE_DURATIONS;
+    return domains.map(duration => {
+      const row: Record<string, number | null> = { duration };
+      for (const [key, values] of sparse) row[key] = values.get(duration) ?? null;
+      row.current = denseLength ? dense.result!.means[duration - 1] ?? null : current.get(duration) ?? null;
+      return row;
+    });
+  }, [historicalSeries, curves, metric, denseLength, dense.result]);
   const available = visibleSeries.length > 0;
   const cpLine = metric === 'power' && validThreshold;
-  const upper = Math.max(1, Math.ceil(Math.max(cpLine ? reference! : 0, ...visibleSeries.flatMap(item => item.curves[metric].map(point => point.value ?? 0))) * 1.05));
+  const denseMax = useMemo(() => dense.result?.means.reduce((max, value) => Math.max(max, value), 0) ?? 0, [dense.result]);
+  const upper = Math.max(1, Math.ceil(Math.max(cpLine ? reference! : 0, denseMax, ...visibleSeries.flatMap(item => item.curves[metric].map(point => point.value ?? 0))) * 1.05));
   const zones = showZones && validReference && available ? getZonesFromDefinitions(definitions, reference!) : [];
   return <div ref={ref} className="bg-app-card border border-app-border rounded-3xl p-4 md:p-8">
     <SectionHeader hideToggle icon={Zap} title="Metric Curve" description="Best sustained average for each covered duration"
       isExpanded={true} onToggle={() => {}} renderRight={panelAction}
       exportActions={[{ label: 'Full Panel (PNG)', icon: Image, onClick: async () => {
         if (ref.current) await exportComponentAsImage(ref.current, 'Velo_MetricCurve_' + metric + '_' + Date.now() + '.png');
-      } }]}
+      } }, ...(dense.result && denseLength ? [{ label: 'Current Activity (CSV)', onClick: async () => {
+        const rows = ['duration_s,mean,unit,start_offset_ms,end_offset_ms'];
+        for (let i = 0; i < denseLength; i++) {
+          const start = dense.result!.startsMs[i];
+          rows.push([i + 1, dense.result!.means[i], config.unit, start, start + (i + 1) * 1000].join(','));
+        }
+        await saveAs(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }), 'Velo_MetricCurve_' + metric + '.csv', { accept: { 'text/csv': ['.csv'] } });
+      } }] : [])]}
       infoContent={{ title: 'Metric Curve', description: 'Best time-weighted mean over continuous covered processed record intervals; a previous reading is held only to the next record, up to five seconds. No extrapolation after the final record or bridging missing values. Historical reference curves use the same method; no windows cross activity boundaries. Not a FIT timer-event calculation.' }} />
     <div className="space-y-4">
       <div className="flex items-center gap-2 export-ignore">
@@ -98,6 +125,20 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
         {hasZones && <button type="button" aria-pressed={showZones && validReference} disabled={!validReference} onClick={() => setShowZones(value => !value)}
           className={cn('shrink-0 px-4 py-2 rounded-full border border-app-border text-xs font-bold disabled:opacity-50', showZones && validReference ? 'bg-orange-500 text-black' : 'text-app-muted')}>Zones</button>}
       </div>
+      <p className="text-xs text-app-muted">Historical curves and comparisons use 13 fixed durations.</p>
+      {timeline && <p role="status" className="text-xs text-app-muted">
+        {dense.unsupported ? 'One-second curve unavailable above ' + DENSE_INTERVAL_LIMIT.toLocaleString() + ' covered timeline intervals. Showing available fixed durations.'
+          : dense.failed ? <>One-second calculation failed or exceeded its time limit. Showing available fixed durations. <button type="button" className="text-orange-500" onClick={dense.retry}>Retry one-second curve</button></>
+          : !dense.result ? 'Calculating the one-second activity curve. Showing available fixed durations.'
+          : denseLength ? 'Current activity: exact one-second durations from 1 to ' + denseLength + ' seconds.'
+          : 'Current activity has no fully covered one-second window for this metric.'}
+      </p>}
+      {!!denseLength && <div className="flex flex-wrap items-center gap-2 text-xs export-ignore">
+        <label>Exact duration (seconds) <input className="bg-app-bg border border-app-border rounded-md px-2 py-1"
+          type="number" min={1} max={denseLength} step={1} value={exactDuration}
+          onChange={event => setDurationChoice(Math.trunc(event.currentTarget.valueAsNumber) || 1)} /></label>
+        <output aria-live="polite">{dense.result!.means[exactDuration - 1]} {config.unit}</output>
+      </div>}
       {hasZones && !validReference && <p className="text-xs text-app-muted">Zones unavailable: no dated positive {metric === 'power' ? 'reference CP' : 'maximum heart rate'} and applicable zone configuration.</p>}
       {!summary && selectedHistoryIds.length > 0 && <div className="flex flex-wrap items-center gap-2 text-xs text-app-muted export-ignore">
         <span>{selectedHistoryIds.length} selected · {historical.pending ? 'calculating' : scopedCurves(historical.rows, period).filter(row => selectedHistoryIds.includes(row.id) && row.curves[metric].some(point => point.value !== null)).length + ' available for this metric and period'}</span>
@@ -134,11 +175,13 @@ export function MetricCurve({ summary, curves, historical, today, period = null,
             <Tooltip isAnimationActive={false} useTranslate3d={false} itemSorter={seriesOrder}
               contentStyle={{ backgroundColor: 'var(--app-bg)', border: '1px solid var(--app-border)', borderRadius: '12px', fontSize: '12px', fontWeight: 400, color: 'var(--app-text)', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
               labelStyle={{ fontWeight: 400 }} itemStyle={{ fontWeight: 400 }} wrapperStyle={{ fontWeight: 400 }}
-              labelFormatter={label => durationLabel(Number(label))} formatter={(value: any, name: any) => [number(Number(value), config.decimals) + ' ' + config.unit, name]} />
+              labelFormatter={label => durationLabel(Number(label))} formatter={(value: any, name: any) => [((denseLength && name === 'Current Activity') ? String(value) : number(Number(value), config.decimals)) + ' ' + config.unit, name]} />
             <Legend verticalAlign="top" itemSorter={seriesOrder} labelStyle={{ fontWeight: 400 }} wrapperStyle={{ fontSize: '10px', fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.1em' }} />
             {cpLine && <ReferenceLine y={reference!} stroke="#ea580c" strokeDasharray="6 3" label={{ value: 'CP ' + number(reference) + ' W', position: 'insideTopRight', fill: '#ea580c', fontSize: 10 }} />}
-            {visibleSeries.map(item => <Line key={item.key} type="linear" dataKey={item.key} name={item.name} stroke={item.colour}
-              strokeDasharray={item.dash} strokeWidth={item.dash ? 1.5 : 3} dot={item.dash ? false : { r: 3 }} connectNulls={false} isAnimationActive={false} />)}
+            {visibleSeries.map(item => <Line key={item.key} type={item.key === 'current' && denseLength ? 'monotoneX' : 'linear'} dataKey={item.key} name={item.name} stroke={item.colour}
+              strokeDasharray={item.dash} strokeWidth={item.dash ? 1.5 : 3}
+              strokeOpacity={denseLength && item.key !== 'current' ? 0 : 1}
+              dot={denseLength ? item.key !== 'current' && { r: 3, fill: item.colour, stroke: 'none' } : !item.dash && { r: 3 }} connectNulls={false} isAnimationActive={false} />)}
           </LineChart>
         </ResponsiveContainer>
       </div>}
@@ -164,7 +207,9 @@ function AnalyticsTable({ title, columns, rows, note, icon }: { title: string; c
 }
 
 export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions, hrZoneDefinitions, historical, today }: Props) {
-  const telemetry = useMemo(() => activityTelemetry(summary, points), [summary, points]);
+  const manual = summary.source === 'manual';
+  const timeline = useMemo(() => qualifiedTimeline(manual ? [] : points), [manual, points]);
+  const telemetry = useMemo(() => activityTelemetry(summary, points, timeline), [summary, points, timeline]);
   const record = historical.persistent?.result?.selected[0];
   // The selected view can retain an older source snapshot after a cross-tab replacement.
   // Verify only this selected payload before reusing its persisted curve, never historical telemetry.
@@ -198,7 +243,7 @@ export function ActivityMetricAnalytics({ summary, points, powerZoneDefinitions,
   const gradientNote = (unknown === null ? 'Unclassified duration unavailable.' : 'Unclassified duration: ' + formatNumericalDuration(Math.round(unknown)) + ' (' + (telemetry.elapsed! > 0 ? number(unknown / telemetry.elapsed! * 100, 1) + '%' : '—') + ').')
     + ' Grade is derived from at least 20 m of contiguous increasing distance and finite elevation; flat strictly between -1% and +1%. Stationary and unsupported intervals remain unclassified. Grade displays the average for Flat, maximum for Ascent and minimum for Descent. Averages use available metric intervals; coverage may differ by metric.';
   return <>
-    <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions, historical, today }} />
+    <MetricCurve {...{ summary, curves, powerZoneDefinitions, hrZoneDefinitions, historical, today }} timeline={telemetry.timeline} powerAvailable={telemetry.powerAvailable} />
     <AnalyticsTable title="Best Splits" icon={Table} columns={['5s','60s','5m','20m','60m']} rows={splitRows}
       note="Highest fully covered time-weighted average, calculated independently for each metric and duration using the Metric Curve engine. A dash means unavailable." />
     <AnalyticsTable title="By Gradient" icon={Mountain} columns={['Flat','Ascent','Descent']} rows={gradientRows} note={gradientNote} />
