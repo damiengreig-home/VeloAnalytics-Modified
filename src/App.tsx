@@ -1276,7 +1276,7 @@ export default function App() {
           ...(performance.pmcFailed ? ['Performance management calculation failed. Review the Performance page.'] : []),
           ...(!hasQualifiedCoachAthleteContext(settings.referenceSnapshot) ? ['No qualified athlete reference values. Configure the relevant physiological parameters on the Athlete page; default values are withheld.'] : []),
         ]}
-        context={buildCoachContext(settings.referenceSnapshot, activityProfileCurrent && !isLoadingActivity && !isRecalculatingProfiles && (!currentActivityId || !staleProfileActivityIds.has(currentActivityId)) ? summary : null, performance, staleProfileActivityIds)} />}
+        context={buildCoachContext(settings.referenceSnapshot, activityProfileCurrent && !isLoadingActivity && !isRecalculatingProfiles && (!currentActivityId || !staleProfileActivityIds.has(currentActivityId)) ? summary : null, performance, staleProfileActivityIds, data)} />}
 
       <AboutModal showAboutModal={showAboutModal} setShowAboutModal={setShowAboutModal} />
 

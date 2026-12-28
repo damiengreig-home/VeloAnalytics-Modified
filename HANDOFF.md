@@ -22,7 +22,8 @@
 ## Completed and verified
 
 - **VA-ANA-009:** One selected-activity result supplies both the zone timeline and distribution. A synthetic 601-record ride classifies exactly 600 seconds with its final record excluded. Configured cadence survives guarded save and optional bundle restore. Power and HR retain the activity's attributable thresholds and stale-receipt safeguards. No backfill is required.
-- **VA-ANA-009 automated checks:** Node 24.23.0 passed 305 tests across 46 modules. TypeScript lint, the scripts-disabled frozen Bun 1.4.5 install, Bun audit, the production web build and app and dense-worker HTTP checks passed.
+- **VA-ANA-009 automated checks:** Node 24.23.0 passed 306 tests across 46 modules. TypeScript lint, the scripts-disabled frozen Bun 1.4.5 install, Bun audit, the production web build and app and dense-worker HTTP checks passed.
+- **VA-ANA-009 Coach context:** The selected activity uses shared elapsed zone calculations. Incomplete metric coverage withholds that metric from the numbered zone fields. The 601-record regression confirmed 600 seconds and independent metric withholding.
 - **VA-ANA-009 synthetic desktop:** Isolated Chrome exercised configured and unconfigured cadence, invalid boundary feedback, saved-range reload, both themes, earlier and later thresholds, all-missing HR, non-cycling zone presentation and display smoothing. The 600-second cadence case reconciled to 60 seconds Coasting, 480 in the configured band and 60 Unknown. Both downloaded PNGs and the downloaded cadence settings JSON were verified.
 
 - **VA-ANA-008 synthetic web qualification:** The overlap oracle and isolated Chrome fixture passed. All 3,600 points returned for the selected metric in the one-, four- and eight-hour workloads. The longest measured worker response was 997 ms. Chrome exercised metric and activity switching, active worker termination, exact CSV rows and the Performance sparse label.

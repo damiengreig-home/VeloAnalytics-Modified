@@ -1,11 +1,33 @@
+import { getZonesFromDefinitions } from '../services/metrics.ts';
+import { assessReferenceCP, referenceCPProvenance } from './referenceCriticalPowerPolicy.ts';
 import { metricValue, type Timeline } from './activityAnalytics.ts';
-import type { CyclingDataPoint, Zone } from '../types.ts';
+import type { ActivitySummary, CyclingDataPoint, Zone } from '../types.ts';
 
 export const ELAPSED_ZONES_METHOD = 'processed-elapsed-zones-v1';
 
 export type ZoneMetric = 'power' | 'heartRate' | 'cadence';
 export type ZoneBand = Zone & { exactZero?: boolean };
 export type ZoneSegment = { startMs: number; endMs: number; bucket: number };
+
+export function thresholdBands(summary: ActivitySummary, metric: 'power' | 'heartRate') {
+  const input = summary.profileSnapshot?.inputs;
+  const threshold = metric === 'power' ? input?.cp : input?.maxHR;
+  const value = metric === 'power' ? assessReferenceCP(input?.cp).referenceWatts : threshold?.value;
+  const definitions = metric === 'power' ? input?.powerZoneDefinitions?.value : input?.hrZoneDefinitions?.value;
+  if (!threshold || threshold.provenance === 'unknown' || value == null ||
+      !Number.isFinite(value) || value <= 0 || !definitions?.length) {
+    return { bands: [], reference: metric === 'power'
+      ? 'Activity Reference CP unavailable · ' + referenceCPProvenance(input?.cp.provenance)
+      : 'Activity maximum heart rate unavailable.' };
+  }
+  const name = metric === 'power' ? 'Reference CP' : 'Maximum HR';
+  const unit = metric === 'power' ? 'W' : 'bpm';
+  const provenance = threshold.provenance.replaceAll('_', ' ');
+  return {
+    bands: getZonesFromDefinitions(definitions, value),
+    reference: name + ' ' + value + ' ' + unit + ' · ' + provenance,
+  };
+}
 
 function timestampMs(point: CyclingDataPoint): number {
   return point.timestamp instanceof Date ? point.timestamp.getTime() : Date.parse(point.timestamp);

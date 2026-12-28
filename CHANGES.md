@@ -249,3 +249,4 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Show elapsed power, heart rate and cadence timelines and distributions for selected cycling activities, including unknown coverage and activity-applied reference information.
 - Add rider-configured RPM ranges in Settings → Zones, with measured zero shown as Coasting. Persist the ranges through the shared save and configuration backup.
 - Add synthetic timing, restore and desktop scenarios. Retain historical comparison methods and non-cycling zone presentation.
+- Use qualified elapsed power and heart-rate zones in the optional Coach activity context. Withhold incomplete distributions.

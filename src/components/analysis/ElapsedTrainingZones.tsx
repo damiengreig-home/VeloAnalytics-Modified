@@ -1,10 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { ActivitySummary, CyclingDataPoint } from '../../types';
 import { hasQualifiedPower, qualifiedTimeline } from '../../lib/activityAnalytics';
-import { calculateElapsedZones, zoneDisplayPercentages, type ZoneBand, type ZoneMetric } from '../../lib/activityZones';
+import { calculateElapsedZones, thresholdBands, zoneDisplayPercentages, type ZoneBand, type ZoneMetric } from '../../lib/activityZones';
 import { cadenceBands, type CadenceZone } from '../../lib/cadenceZones';
-import { getZonesFromDefinitions } from '../../services/metrics';
-import { assessReferenceCP, referenceCPProvenance } from '../../lib/referenceCriticalPowerPolicy';
 
 type ZoneResult = NonNullable<ReturnType<typeof calculateElapsedZones>>;
 
@@ -39,26 +37,6 @@ function ElapsedTimeline({ result, label }: { result: ZoneResult; label: string 
       </div>
     </>
   );
-}
-
-function thresholdBands(summary: ActivitySummary, metric: 'power' | 'heartRate') {
-  const input = summary.profileSnapshot?.inputs;
-  const threshold = metric === 'power' ? input?.cp : input?.maxHR;
-  const value = metric === 'power' ? assessReferenceCP(input?.cp).referenceWatts : threshold?.value;
-  const definitions = metric === 'power' ? input?.powerZoneDefinitions.value : input?.hrZoneDefinitions.value;
-  if (!threshold || threshold.provenance === 'unknown' || value == null ||
-      !Number.isFinite(value) || value <= 0 || !definitions?.length) {
-    return { bands: [], reference: metric === 'power'
-      ? 'Activity Reference CP unavailable · ' + referenceCPProvenance(input?.cp.provenance)
-      : 'Activity maximum heart rate unavailable.' };
-  }
-  const name = metric === 'power' ? 'Reference CP' : 'Maximum HR';
-  const unit = metric === 'power' ? 'W' : 'bpm';
-  const provenance = threshold.provenance.replaceAll('_', ' ');
-  return {
-    bands: getZonesFromDefinitions(definitions, value),
-    reference: name + ' ' + value + ' ' + unit + ' · ' + provenance,
-  };
 }
 
 function bandRange(band: ZoneBand | undefined, metric: ZoneMetric) {
