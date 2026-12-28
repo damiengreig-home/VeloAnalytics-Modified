@@ -307,6 +307,7 @@ export function useSharedSettings() {
     version: '2.0.1',
     schemaVersion: 2,
     athleteProfile: canonical.requireCurrentProfile(),
+    cadenceZones: canonical.requireCurrentCadenceZones(),
     exportedAt: new Date().toISOString(),
     autoUpdateCP,
     weightUnit,

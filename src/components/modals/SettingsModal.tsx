@@ -11,6 +11,8 @@ import { cn } from '../../lib/utils';
 import { activityTimeZoneOptions } from '../../lib/athleteProfile';
 import type { AthleteProfile } from '../../lib/athleteProfile';
 import { TrainingZoneConfiguration } from './TrainingZoneConfiguration';
+import { CadenceZoneEditor } from './CadenceZoneEditor';
+import type { CadenceZone } from '../../lib/cadenceZones';
 import { IntelligenceConfiguration } from './IntelligenceConfiguration';
 import type { CoachSessionCredentials } from '../../lib/coachConfiguration';
 import { ScrollableCapsules } from '../ui/ScrollableCapsules';
@@ -36,7 +38,9 @@ interface SettingsModalProps {
   athleteProfile: AthleteProfile;
   powerZones: ZoneDefinition[];
   hrZones: ZoneDefinition[];
-  onSaveProfileSettingsDraft: (opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[], timezone: string) => void;
+  cadenceZones: CadenceZone[];
+  onSaveProfileSettingsDraft: (opened: AthleteProfile, power: ZoneDefinition[], hr: ZoneDefinition[],
+    timezone: string, cadence: CadenceZone[], openedCadence: CadenceZone[]) => void;
   fallbackActivityTimeZone: string | null;
   setShowSettings: (show: boolean) => void;
   autoUpdateCP: boolean;
@@ -90,6 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   athleteProfile,
   powerZones,
   hrZones,
+  cadenceZones,
   onSaveProfileSettingsDraft,
   fallbackActivityTimeZone,
   setShowSettings,
@@ -129,6 +134,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [openedProfile, setOpenedProfile] = useState(athleteProfile);
   const [powerDraft, setPowerDraft] = useState(() => structuredClone(powerZones));
   const [hrDraft, setHrDraft] = useState(() => structuredClone(hrZones));
+  const [openedCadence, setOpenedCadence] = useState(cadenceZones);
+  const [cadenceDraft, setCadenceDraft] = useState(cadenceZones);
   const [profileSaveError, setProfileSaveError] = useState('');
   const timeZoneOptions = React.useMemo(() => activityTimeZoneOptions(fallbackActivityTimeZone), [fallbackActivityTimeZone]);
 
@@ -138,6 +145,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setOpenedProfile(athleteProfile);
       setPowerDraft(structuredClone(powerZones));
       setHrDraft(structuredClone(hrZones));
+      setOpenedCadence(cadenceZones);
+      setCadenceDraft(cadenceZones);
       setProfileSaveError('');
     }
     // Capture the edit baseline on open, not on each profile render.
@@ -145,13 +154,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   function handleSaveSettings() {
     try {
-      onSaveProfileSettingsDraft(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft);
+      onSaveProfileSettingsDraft(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft, cadenceDraft, openedCadence);
       setProfileSaveError('');
       setShowSettings(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Configuration could not be saved.';
       setProfileSaveError(message);
-      if (/^(Power zones|Heart rate zones):/.test(message)) setActiveTab('zones');
+      if (/^(Power zones|Heart rate zones|Cadence zones):/.test(message)) setActiveTab('zones');
       else setActiveTab('general');
     }
   }
@@ -454,7 +463,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 exit={{ opacity: 0, x: 10 }}
                 className="space-y-12"
               >
-                {showSettings && <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerDraft} hrZones={hrDraft} setPowerZones={setPowerDraft} setHrZones={setHrDraft} />}
+                {showSettings && <>
+                  <TrainingZoneConfiguration profile={athleteProfile} powerZones={powerDraft} hrZones={hrDraft} setPowerZones={setPowerDraft} setHrZones={setHrDraft} />
+                  <CadenceZoneEditor zones={cadenceDraft} onChange={setCadenceDraft} />
+                </>}
               </motion.div>
             )}
 

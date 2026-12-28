@@ -5,6 +5,7 @@ import { planLegacyConfigRestore, planCanonicalConfigRestore, persistConfigResto
 import { emptyAthleteProfile, putProfileRecord } from '../src/lib/athleteProfile.ts';
 import { ATHLETE_PROFILE_STORAGE_KEY } from '../src/lib/athleteProfileStorage.ts';
 import { withGlobalZoneConfiguration } from '../src/lib/globalZoneConfiguration.ts';
+import { CADENCE_ZONES_STORAGE_KEY } from '../src/lib/cadenceZones.ts';
 
 const zones = [{ name: 'Z1', percentMin: 0, percentMax: 100, color: '#94a3b8' }];
 const defaults = {
@@ -104,6 +105,34 @@ test('legacy keyed metric snapshots retain their original shape', () => {
 
 const canonicalPlan = (input, current) => planCanonicalConfigRestore(input, current, defaults, 'kg',
   { syncActivities: true, apiKey: '' }, '', value => value, { cycling: true });
+test('optional cadence ranges round-trip, preserve old bundles and roll back failed combined writes', () => {
+  const profile = withGlobalZoneConfiguration(emptyAthleteProfile(), defaults, '2025-01-01');
+  const cadenceZones = [{ name: 'Steady', minimumRpm: 0, color: '#44aaff' }];
+  const s = storage({ [CADENCE_ZONES_STORAGE_KEY]: JSON.stringify(cadenceZones) });
+  const oldBundle = { schemaVersion: 2, athleteProfile: profile };
+  assert.equal(canonicalPlan(oldBundle, profile).some(([key]) => key === CADENCE_ZONES_STORAGE_KEY), false);
+  persistConfigRestore(s, canonicalPlan({ ...oldBundle, cadenceZones: [] }, profile));
+  assert.equal(s.getItem(CADENCE_ZONES_STORAGE_KEY), '[]');
+  persistConfigRestore(s, canonicalPlan({ ...oldBundle, cadenceZones }, profile));
+  assert.deepEqual(JSON.parse(s.getItem(CADENCE_ZONES_STORAGE_KEY)), cadenceZones);
+  assert.throws(() => canonicalPlan({ ...oldBundle, cadenceZones: [{ ...cadenceZones[0], minimumRpm: 1 }] }, profile), /Cadence zones/);
+
+  const priorProfile = s.getItem(ATHLETE_PROFILE_STORAGE_KEY);
+  const normalWrite = s.setItem;
+  s.setItem = (key, value) => {
+    if (key === CADENCE_ZONES_STORAGE_KEY) throw new Error('Synthetic failed write');
+    normalWrite(key, value);
+  };
+  const updatedProfile = putProfileRecord(profile, {
+    id: 'cadence-test-cp', kind: 'cp', from: '2025-01-01', to: null, value: 225, revision: 1, provenance: 'configured',
+  });
+  assert.throws(() => persistConfigRestore(s, canonicalPlan({
+    ...oldBundle, athleteProfile: updatedProfile, cadenceZones: [],
+  }, profile)), /prior values retained/);
+  assert.equal(s.getItem(ATHLETE_PROFILE_STORAGE_KEY), priorProfile);
+  assert.deepEqual(JSON.parse(s.getItem(CADENCE_ZONES_STORAGE_KEY)), cadenceZones);
+});
+
 const datedProfile = () => putProfileRecord(emptyAthleteProfile(), {
   id: 'cp-a', kind: 'cp', from: '2025-01-01', to: null, value: 220, revision: 1, provenance: 'configured',
 });

@@ -58,6 +58,12 @@ The shell owns navigation, upload and sync, theme and application settings. Sele
 - **Recovery and archives:** derivatives are excluded from archive formats; restore reconciles source availability and catalogue membership; export deduplicates output without deleting source rows; no destructive repair.
 - **Qualified limits:** synthetic 120, 500 and 1,500 activity workloads passed within fixture scope. Unqualified: multi-tab catalogue edits, physical quota exhaustion, worker peak memory, private-scale import, native and release builds.
 
+### Selected-activity elapsed zones (VA-ANA-009)
+
+Activity → Analysis → Training Zones derives cycling timelines and totals in memory from the selected processed telemetry and qualified activity profile receipt. The chart and table share one classification result, including the unknown bucket. Power and HR use global percentage ranges with the activity-applied Reference CP and maximum HR. The existing stale-receipt gate applies before the activity renders. A default or estimated power benchmark cannot qualify as Reference CP.
+
+Settings → Zones saves cadence ranges in the standalone `veloanalytics_cadence_zones` preference alongside the guarded profile save. Version 2 configuration and full backup include optional `cadenceZones`. Bundles without it retain the current cadence preference. Explicit empty ranges clear the preference. Restore validates both documents before the existing verified rollback-capable write. Athlete profile schema 4, activity profile receipt version 2 and historical IndexedDB schema 2 retain their shapes. Legacy cycling zone summaries remain compatible stored fields and the elapsed view ignores them. Non-cycling display, Metric Curve and the historical numerical engine retain their established consumers.
+
 ### 6.1 Selected-activity dense durations (VA-ANA-008)
 
 The worker receives only the selected metric's qualified time, integral and value arrays, with covered-run boundaries. A one-second-aligned run needs one prefix-integral scan per duration. Irregular runs sweep both edge alignments, including fractional starts or ends. Results cover the whole qualifying activity within the duration domain. For equal accumulated totals, the earliest start wins. Tests compare results against direct integration with an absolute tolerance of 1e-9 plus 1e-12 times the expected magnitude.

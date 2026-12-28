@@ -253,7 +253,7 @@ test('general Settings owns the explicit activity timezone and writes through ca
   assert.match(general, /timeZoneOptions\.map\(zone => <option key=\{zone\} value=\{zone\}/);
   assert.match(modal, /activityTimeZoneOptions\(fallbackActivityTimeZone\)/);
   assert.match(general, /Saved timezone: \{fallbackActivityTimeZone/);
-  assert.match(modal, /onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft\)/);
+  assert.match(modal, /onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft, cadenceDraft, openedCadence\)/);
   assert.match(app, /fallbackActivityTimeZone=\{settings\.athleteProfile\.fallbackTimeZone\}/);
   assert.match(app, /onSaveProfileSettingsDraft=\{settings\.saveProfileSettingsDraft\}/);
   assert.match(hook, /const current = requireCurrentProfile\(\);/);
@@ -265,7 +265,7 @@ test('general Settings owns the explicit activity timezone and writes through ca
 test('Local Timezone is staged until the shared Save Settings action', () => {
   const modal = read('src/components/modals/SettingsModal.tsx');
   assert.match(modal, /onClick=\{handleSaveSettings\}[\s\S]*?>\s*Save Settings\s*<\/button>/);
-  assert.match(modal, /function handleSaveSettings\(\) \{[\s\S]*?onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft\);[\s\S]*?setShowSettings\(false\);[\s\S]*?catch \(error\) \{[\s\S]*?setProfileSaveError\(message\);/);
+  assert.match(modal, /function handleSaveSettings\(\) \{[\s\S]*?onSaveProfileSettingsDraft\(openedProfile, powerDraft, hrDraft, activityTimeZoneDraft, cadenceDraft, openedCadence\);[\s\S]*?setShowSettings\(false\);[\s\S]*?catch \(error\) \{[\s\S]*?setProfileSaveError\(message\);/);
   assert.match(modal, /onChange=\{e => setActivityTimeZoneDraft\(e\.target\.value\)\}/);
   assert.match(modal, /if \(showSettings\) \{\s*setActivityTimeZoneDraft\(fallbackActivityTimeZone \?\? ''\);/);
   assert.doesNotMatch(modal, /function saveActivityTimeZone\(/);

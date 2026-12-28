@@ -1,4 +1,6 @@
-import type { ActivitySummary, PowerCurvePoint } from '../types.ts';
+import { calculateElapsedZones, thresholdBands } from './activityZones.ts';
+import { qualifiedTimeline } from './activityAnalytics.ts';
+import type { ActivitySummary, CyclingDataPoint, PowerCurvePoint } from '../types.ts';
 import type { ActivityProfileSnapshot } from './athleteCalculationProfile.ts';
 import type { usePerformanceScope } from '../hooks/usePerformanceScope.ts';
 
@@ -27,11 +29,17 @@ function profileValue(snapshot: ActivityProfileSnapshot, kind: 'cp' | 'manualCP'
   if (!input || !['configured','estimated','configured_baseline'].includes(input.provenance)) return undefined;
   return positive(input.value, unit, input.provenance);
 }
-function zoneDistribution(zones: ActivitySummary['powerZones']) {
-  if (!zones?.length || zones.length > 20 || zones.some(zone => !finite(zone.seconds) || zone.seconds < 0 ||
-      !finite(zone.percentage) || zone.percentage < 0 || zone.percentage > 100) ||
-      !zones.some(zone => zone.seconds > 0)) return undefined;
-  return zones.map((zone, index) => ({ zone: index + 1, duration: zone.seconds, durationUnit: 's', proportion: zone.percentage, proportionUnit: '%' }));
+function zoneDistribution(activity: ActivitySummary, points: readonly CyclingDataPoint[],
+  timeline: ReturnType<typeof qualifiedTimeline>, metric: 'power' | 'heartRate') {
+  const { bands } = thresholdBands(activity, metric);
+  if (bands.length > 20) return undefined;
+  const result = calculateElapsedZones(timeline, metric, bands, points);
+  // The existing numbered Coach fields cannot represent an unknown bucket.
+  if (!result || result.unknownMs > 0) return undefined;
+  return result.buckets.slice(0, -1).map((zone, index) => ({
+    zone: index + 1, duration: zone.elapsedMs / 1000, durationUnit: 's',
+    proportion: zone.elapsedMs / result.elapsedMs * 100, proportionUnit: '%',
+  }));
 }
 
 function qualifiedAthleteMetrics(reference: ActivityProfileSnapshot) {
@@ -52,6 +60,7 @@ export function buildCoachContext(
   selected: ActivitySummary | null,
   scope: Scope,
   stale: ReadonlySet<string>,
+  points: readonly CyclingDataPoint[] = [],
 ): CoachContext {
   const result: CoachContext = {};
   const athlete = {
@@ -63,6 +72,7 @@ export function buildCoachContext(
   const activity = selected && (selected.sportCategory ?? 'cycling') === 'cycling' && selected.profileSnapshot?.date.date ? selected : null;
   if (activity) {
     const snapshot = activity.profileSnapshot!;
+    const timeline = qualifiedTimeline(activity.source === 'manual' ? [] : points);
     const origin = activity.powerProcessing?.origin;
     const powerQualified = origin === 'source' || origin === 'virtual';
     const applied = activity.powerModel?.applied;
@@ -73,7 +83,7 @@ export function buildCoachContext(
     result.activity = {
       date: snapshot.date.date,
       dateProvenance: snapshot.date.provenance,
-      qualification: 'current effective profile; summary-level values only',
+      qualification: 'current effective profile; zone durations use complete processed elapsed coverage',
       duration: positive(activity.duration, 's', raw),
       distance: metric(activity.distance, 'm', raw),
       ascent: metric(activity.totalAscent, 'm', raw),
@@ -87,8 +97,8 @@ export function buildCoachContext(
       appliedWPrime: applied && wPrimeQualified ? positive(applied.wPrime, 'J', applied.wPrimeSource) : undefined,
       relativeIntensity: loadQualified ? positive(activity.relativeIntensity, 'ratio', 'application-derived') : undefined,
       bikeScore: loadQualified ? metric(activity.bikeScore, 'score', 'application-derived') : undefined,
-      powerZones: powerQualified ? zoneDistribution(activity.powerZones) : undefined,
-      heartRateZones: activity.avgHeartRate && activity.avgHeartRate > 0 ? zoneDistribution(activity.hrZones) : undefined,
+      powerZones: powerQualified ? zoneDistribution(activity, points, timeline, 'power') : undefined,
+      heartRateZones: activity.avgHeartRate && activity.avgHeartRate > 0 ? zoneDistribution(activity, points, timeline, 'heartRate') : undefined,
     };
     const dynamics = activity.cyclingDynamics;
     if (origin === 'source' && dynamics?.hasDynamics && finite(dynamics.avgLeftBalance) && finite(dynamics.avgRightBalance) &&

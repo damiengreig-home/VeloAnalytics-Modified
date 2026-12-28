@@ -27,8 +27,8 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 | 11 | VA-ATH-027 | ATH | Single effective-dated Reference Critical Power | 004, VA-HIS-011 initial tranche | Accepted |
 | 12 | VA-ACT-006 | ACT | Activity page, details and retained functionality | 003, 005, 024 | Accepted |
 | 13 | VA-DYN-007 | DYN | Cycling dynamics provenance and visibility | 005, 006 | Accepted |
-| 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Implemented |
-| 15 | VA-ANA-009 | ANA | Zone timeline and cadence zones | 004, 005, 006 | Proposed |
+| 14 | VA-ANA-008 | ANA | Dense-duration metric engine | 004, 006 | Accepted |
+| 15 | VA-ANA-009 | ANA | Zone timeline and cadence zones | 004, 005, 006 | Implemented |
 | 16 | VA-HIS-010 | HIS | Period-aware overview and catalogue analytics | 003, 004, 024 | Proposed |
 | 17 | VA-HIS-012 | HIS | PMC trend lines | 010 | Proposed |
 | 18 | VA-HIS-013 | HIS | Period-on-period training load and volume | 010 | Proposed |
@@ -38,6 +38,8 @@ Authoritative allocator for work-package IDs, sequence, lifecycle status and exi
 - **VA-ATH-027:** The owner assigned this package ahead of VA-ACT-006 on 2026-12-17 and approved D1–D7 Option A. The ordinary schema-4 startup and restore policy passed owner-local synthetic qualification under D9 and was integrated in [PR #12](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/12) on 2026-12-18 AWST. The owner confirmed package acceptance in the 2026-12-18 handover. [PR #13](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/13) integrated the documentation reconciliation. Private migration and release require separate owner authority.
 - **VA-ACT-006:** Retained the five existing Activity tabs, selected-recording views and sport-specific fallbacks. Corrected draft and asynchronous result ownership, zero-coordinate routes and missing lap readings. Focused isolated desktop checks and Node regression ran against synthetic data. The owner confirmed both map providers in Codex, Edge and Chrome Incognito, the Indoor Cycling filter and the cycling-only PMC on 2026-12-19 AWST. [PR #14](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/14) integrated those corrections.
 - **VA-DYN-007:** The owner accepted the cycling dynamics provenance and visibility package. [PR #15](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/15) integrated it on 2026-12-19 AWST. Verification of downloaded CSV and PNG contents remains an integrated QA follow-up.
+- **VA-ANA-008:** The owner confirmed acceptance and [PR #16](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/16) integrated the selected-activity engine on 2026-12-22. Dense historical comparison remains deferred.
+- **VA-ANA-009:** Cycling Training Zones uses elapsed coverage and user-configured cadence ranges. Historical zone aggregation remains in the later tranche.
 - **VA-QA-014:** Accessibility, Tauri import and Recharts measurement follow-ups remain in scope.
 
 ## Package scope and exit criteria

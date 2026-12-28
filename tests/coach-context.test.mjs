@@ -38,3 +38,19 @@ test('schema-4 Coach context exposes one reference only and attributes applied m
   assert.equal(available.activity.appliedCriticalPower.provenance,'effective_reference_cp');
   assert.doesNotMatch(selectedCoachContext(available,['athlete','activity']),/999|manualCriticalPower/);
 });
+
+test('Coach uses complete elapsed zone coverage and withholds legacy or partial totals', () => {
+  const zones = [{ name: 'All', percentMin: 0, percentMax: 999, color: '#123456' }];
+  const snapshot = { ...reference, inputs: { ...reference.inputs,
+    powerZoneDefinitions: { value: zones }, hrZoneDefinitions: { value: zones } } };
+  const selected = { ...activity, profileSnapshot: snapshot,
+    powerZones: [{ seconds: 601, percentage: 100 }], hrZones: [{ seconds: 601, percentage: 100 }] };
+  const points = Array.from({ length: 601 }, (_, i) => ({ timestamp: new Date(i * 1000), power: 200, heartRate: 140 }));
+  const context = samples => buildCoachContext(reference, selected, scope, new Set(), samples).activity;
+  assert.equal(context().powerZones, undefined);
+  assert.equal(context(points).powerZones[0].duration, 600);
+  assert.equal(context(points).heartRateZones[0].duration, 600);
+  points[1].heartRate = undefined;
+  assert.equal(context(points).heartRateZones, undefined);
+  assert.equal(context(points).powerZones[0].duration, 600);
+});

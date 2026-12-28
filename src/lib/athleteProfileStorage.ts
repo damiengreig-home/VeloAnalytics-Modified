@@ -136,15 +136,11 @@ export function readAthleteProfile(storage: ProfileStorage, defaults?: LegacyPro
  * visible at the point of writing; this is not an atomic cross-tab lock.
  * Browser localStorage setItem itself is atomic on failure.
  */
-export function writeAthleteProfile(
-  storage: ProfileStorage, input: unknown, expectedRaw: string | null, defaults?: LegacyProfileDefaults,
+export function prepareAthleteProfileWrite(
+  input: unknown, expectedRaw: string | null, defaults?: LegacyProfileDefaults,
 ): AthleteProfile {
   const validated = normaliseProfileTimeline(input);
   const profile = defaults ? withGlobalZoneConfiguration(validated, defaults) : validated;
-  const raw = JSON.stringify(profile);
-  if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
-    throw new Error('Athlete profile changed before persistence');
-  }
   if (expectedRaw !== null) {
     const prior = validateAthleteProfile(JSON.parse(expectedRaw));
     if (prior.schemaVersion === 4) {
@@ -157,6 +153,17 @@ export function writeAthleteProfile(
       throw new Error('Migration archive does not match the original critical power evidence');
     }
   }
+  return profile;
+}
+
+export function writeAthleteProfile(
+  storage: ProfileStorage, input: unknown, expectedRaw: string | null, defaults?: LegacyProfileDefaults,
+): AthleteProfile {
+  if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== expectedRaw) {
+    throw new Error('Athlete profile changed before persistence');
+  }
+  const profile = prepareAthleteProfileWrite(input, expectedRaw, defaults);
+  const raw = JSON.stringify(profile);
   if (raw !== expectedRaw) storage.setItem(ATHLETE_PROFILE_STORAGE_KEY, raw);
   if (storage.getItem(ATHLETE_PROFILE_STORAGE_KEY) !== raw) {
     throw new Error('Athlete profile persistence could not be verified');
