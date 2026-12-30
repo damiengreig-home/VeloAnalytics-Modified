@@ -250,3 +250,11 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Add rider-configured RPM ranges in Settings → Zones, with measured zero shown as Coasting. Persist the ranges through the shared save and configuration backup.
 - Add synthetic timing, restore and desktop scenarios. Retain historical comparison methods and non-cycling zone presentation.
 - Use qualified elapsed power and heart-rate zones in the optional Coach activity context. Withhold incomplete distributions.
+
+## 2026-12-30
+
+Contributor identifier: Codex (on behalf of fork owner).
+
+- Add the VA-HIS-010 Performance overview and exact-ID activity table. Show available totals and metric coverage for the applied cycling period.
+- Align volume and training dose summaries with catalogue contributions. Retain full precision until display and limit very wide calendar charts to occupied buckets.
+- Add synthetic regression coverage for missing values, duplicate names, date boundaries, independent grains and catalogue scale.

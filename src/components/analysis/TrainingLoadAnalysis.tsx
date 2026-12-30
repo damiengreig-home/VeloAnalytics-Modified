@@ -5,22 +5,23 @@ import { SectionHeader, ExportAction } from '../ui/SectionHeader';
 import { cn } from '../../lib/utils';
 import { exportComponentAsImage } from '../../lib/chartExport';
 import { METRIC_COLORS } from '../../constants/metricColors';
-import type { PerformanceGrain } from '../../lib/performanceScope';
+import { bucketAverage, coverage, formatOverviewValue } from './PerformanceOverview';
+import type { PerformanceBucket, PerformanceGrain, PerformanceOverviewData } from '../../lib/performanceScope';
 
 interface TrainingLoadAnalysisProps {
   isTrainingLoadExpanded: boolean;
   setIsTrainingLoadExpanded: (expanded: boolean) => void;
   trainingLoadRange: PerformanceGrain;
   setTrainingLoadRange: (range: PerformanceGrain) => void;
-  trainingLoadData: {label:string;bikeScore:number;relativeIntensity?:number}[];
-  trainingLoadStats: {totalBikeScore:number;avgBikeScore:number;totalWork:number;totalDuration:number};
+  overview: PerformanceOverviewData;
+  trainingLoadData: PerformanceBucket[];
   panelAction?: React.ReactNode;
   chartHeight?: number;
 }
 
 export const TrainingLoadAnalysis: React.FC<TrainingLoadAnalysisProps> = ({
   isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange,
-  trainingLoadData, trainingLoadStats, panelAction, chartHeight = 400
+  trainingLoadData, overview, panelAction, chartHeight = 400
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const exportActions: ExportAction[] = [{label:'Full Panel (PNG)',icon:Image,onClick:async()=>{
@@ -37,6 +38,8 @@ export const TrainingLoadAnalysis: React.FC<TrainingLoadAnalysisProps> = ({
         {(['daily','weekly','monthly','yearly'] as const).map(range=><button key={range} type="button" aria-pressed={trainingLoadRange===range} onClick={()=>setTrainingLoadRange(range)}
           className={cn('flex-1 lg:flex-none px-4 lg:px-6 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all',trainingLoadRange===range?'bg-orange-500 text-black shadow-lg shadow-orange-500/20':'text-app-muted hover:text-app-text')}>{range}</button>)}
       </div>
+      {trainingLoadData.some(bucket => bucket.counts.bikeScore < bucket.activityCount) &&
+        <p className="text-xs text-app-muted">Dose includes available scores only. Buckets without a qualified score have no bar.</p>}
       <div className="w-full min-w-0" style={{height:chartHeight}}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={trainingLoadData}>
@@ -53,7 +56,16 @@ export const TrainingLoadAnalysis: React.FC<TrainingLoadAnalysisProps> = ({
         </ResponsiveContainer>
       </div>
       <div className="grid grid-cols-4 gap-3 text-center border-t border-app-border/50 pt-4">
-        {[[Math.round(trainingLoadStats.totalBikeScore),'Total dose'],[Math.round(trainingLoadStats.avgBikeScore),'Avg dose / bucket'],[Math.round(trainingLoadStats.totalWork)+' kJ','Total work'],[(trainingLoadStats.totalDuration/3600).toFixed(1)+' h','Total time']].map(([value,label])=><div key={label} className="min-w-0"><div className="text-lg tabular-nums">{value}</div><div className="text-[10px] text-app-muted uppercase">{label}</div></div>)}
+        {([
+          ['Total dose', formatOverviewValue('bikeScore', overview.totals.bikeScore), coverage(overview, 'bikeScore')],
+          ['Avg dose / bucket', formatOverviewValue('bikeScore', bucketAverage(overview, 'bikeScore', trainingLoadData.length)), trainingLoadData[0]?.sparse ? 'Occupied buckets only' : ''],
+          ['Total work', formatOverviewValue('work', overview.totals.work), coverage(overview, 'work')],
+          ['Total time', formatOverviewValue('duration', overview.totals.duration), coverage(overview, 'duration')],
+        ]).map(([label, value, detail]) => <div key={label} className="min-w-0">
+          <div className="text-lg tabular-nums">{value}</div>
+          <div className="text-[10px] text-app-muted uppercase">{label}</div>
+          <div className="text-xs text-app-muted">{detail}</div>
+        </div>)}
       </div>
     </div>}
   </div>;

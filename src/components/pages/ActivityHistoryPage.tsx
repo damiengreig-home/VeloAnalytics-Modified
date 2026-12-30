@@ -4,6 +4,7 @@ import type { ProfileRefreshProgress } from '../../services/profileRecalculation
 import type { HistoricalActivity } from '../../types';
 import type { usePerformanceScope } from '../../hooks/usePerformanceScope';
 import { validPeriod } from '../../lib/performanceScope';
+import { PerformanceOverview } from '../analysis/PerformanceOverview';
 import { MetricCurve } from '../analysis/ActivityMetricAnalytics';
 import { PmcAnalysis } from '../analysis/PmcAnalysis';
 import { TrainingLoadAnalysis } from '../analysis/TrainingLoadAnalysis';
@@ -11,6 +12,7 @@ import { VolumeTrendsAnalysis } from '../analysis/VolumeTrendsAnalysis';
 
 interface ActivityHistoryPageProps {
   performance: ReturnType<typeof usePerformanceScope>;
+  onOpenActivity: (id: string) => Promise<boolean>;
   onOpenTimezone: () => void;
   staleProfileCount: number;
   onRecalculate: () => void;
@@ -81,6 +83,9 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
           <p className="text-app-muted">Reopen an already selected activity to load its refreshed results. Existing IDs, names, assigned equipment and original files are retained. Blocked activities remain excluded until qualified.</p>
         </div>}
       </section>}
+      {!focused && <PerformanceOverview overview={p.performance.overview}
+        period={p.performance.period} loadBlocked={p.loadAnalyticsBlocked}
+        onOpenActivity={p.onOpenActivity} disabled={p.recalculationDisabled} />}
       <div className={focused ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 auto-rows-fr gap-4"}>
         <div ref={p.curveSectionRef} className="scroll-mt-36 min-w-0 [&>div:first-child]:h-full" hidden={focused !== null && focused !== 'curve'}>
           <MetricCurve {...p.curve} chartHeight={focused ? 560 : 400} panelAction={focusButton('curve','Metric Curve',()=>{})} />
@@ -98,7 +103,6 @@ export function ActivityHistoryPage(p: ActivityHistoryPageProps) {
             <div className="bg-app-card border border-app-border rounded-3xl p-6 min-h-[460px]"><div className="flex justify-between items-center"><h3 className="font-bold">Volume Trends</h3>{focusButton('volume','Volume Trends',()=>p.volume.setIsExpanded(true))}</div><p className="text-sm text-app-muted mt-2">No dated cycling activities in this period.</p></div>}
         </div>
       </div>
-      <p className="text-sm text-app-muted">Period-scoped activity overview and historical training-zone aggregation are not yet implemented.</p>
     </div>
   );
 }

@@ -12,15 +12,16 @@
 ## Current execution state
 
 - **Repository:** `damiengreig-home/VeloAnalytics-Modified`
-- **Observed at:** 2026-12-22. The revision below identifies the dated integrated baseline.
-- **Observed integrated baseline:** `be3d9492177198db8539f2c03c801005c4aa7727` on `main`, following the [VA-ANA-008 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/16).
-- **Current or last completed work package:** VA-ANA-009 | Cycling zone timeline and cadence zones
-- **Status:** no-active-work
+- **Observed at:** 2026-12-30. The revision below identifies the dated integrated baseline.
+- **Observed integrated baseline:** `17ffbe331eadfa25c7b9fdf344177f29746fbf83` on `main`, following the [VA-ANA-009 integration](https://github.com/damiengreig-home/VeloAnalytics-Modified/pull/17).
+- **Current or last completed work package:** VA-HIS-010 | Period-aware overview and catalogue analytics
+- **Status:** blocked
 - **Last contributing agent/session:** Codex on behalf of the owner
 - **Scope and exclusions:** Selected cycling activities have elapsed zone timelines and distributions for power, HR and cadence. The established one-second Metric Curve, its winning-offset CSV and the 13-duration historical comparison keep their existing methods. Private source processing, native builds, release and scientific acceptance require separate authority.
 
 ## Completed and verified
 
+- **VA-HIS-010:** The applied cycling period supplies the overview, exact-ID table and chart summaries. Synthetic tests cover metric availability, calendar boundaries and catalogue-only aggregation. Isolated Chrome exercised both themes, custom dates, focus and restore, same-name activity selection and scrolling through 1,500 rows.
 - **VA-ANA-009:** One selected-activity result supplies both the zone timeline and distribution. A synthetic 601-record ride classifies exactly 600 seconds with its final record excluded. Configured cadence survives guarded save and optional bundle restore. Power and HR retain the activity's attributable thresholds and stale-receipt safeguards. No backfill is required.
 - **VA-ANA-009 automated checks:** Node 24.23.0 passed 306 tests across 46 modules. TypeScript lint, the scripts-disabled frozen Bun 1.4.5 install, Bun audit, the production web build and app and dense-worker HTTP checks passed.
 - **VA-ANA-009 Coach context:** The selected activity uses shared elapsed zone calculations. Incomplete metric coverage withholds that metric from the numbered zone fields. The 601-record regression confirmed 600 seconds and independent metric withholding.
@@ -38,8 +39,8 @@
 
 ## Remaining work and dependencies
 
-- **Remaining in authorised scope:** None in the technically validated implementation scope. See the [zone method](docs/METHODOLOGY.md#cycling-training-zone-coverage-va-ana-009) and [design contract](docs/DESIGN.md#selected-activity-elapsed-zones-va-ana-009).
-- **Blockers / waiting conditions:** None for synthetic web qualification.
+- **Remaining in authorised scope:** VA-HIS-010 owner desktop acceptance and dependency audit resolution. See the [zone method](docs/METHODOLOGY.md#cycling-training-zone-coverage-va-ana-009) and [design contract](docs/DESIGN.md#selected-activity-elapsed-zones-va-ana-009).
+- **Blockers / waiting conditions:** Bun audit flagged transitive es-toolkit 1.45.1 (GHSA-mc5p-3gj7-h877). Dependency and lockfile changes require separate owner authority.
 - **Other roadmap work:** VA-QA-014 retains wider accessibility, Tauri import and Recharts measurement follow-ups.
 - **Deferred work:** historical zones tranche (gated by VA-ANA-009 and VA-HIS-010) and dense historical comparison. VA-DYN-007 downloaded CSV and PNG contents remain integrated QA follow-ups.
 
@@ -58,8 +59,8 @@
 
 ## Resumption instructions
 
-- **Next authorised action:** None in the completed implementation scope.
-- **Minimum verification:** Confirm Git state and the scope and lifecycle status of the next specifically assigned package.
+- **Next authorised action:** Recheck VA-HIS-010 validation following resolution of the audit finding.
+- **Minimum verification:** Confirm Git state, audit outcome and VA-HIS-010 desktop acceptance.
 - **When to consult deeper sources:** See [Design](docs/DESIGN.md) sections 6–7 for contracts and [Decisions](docs/DECISIONS.md) for authority.
 - **Session and model:** Use engineering reasoning for the scoped technical qualification. Escalate unexplained numerical or worker lifecycle failures.
 - **Closure condition if no active work:** the authorised implementation has completed its technical checks. Further implementation requires owner assignment.
