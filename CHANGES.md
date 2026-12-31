@@ -258,3 +258,4 @@ Contributor identifier: Codex (on behalf of fork owner).
 - Add the VA-HIS-010 Performance overview and exact-ID activity table. Show available totals and metric coverage for the applied cycling period.
 - Align volume and training dose summaries with catalogue contributions. Retain full precision until display and limit very wide calendar charts to occupied buckets.
 - Add synthetic regression coverage for missing values, duplicate names, date boundaries, independent grains and catalogue scale.
+- Update the transitive es-toolkit resolution to 1.53.1 for GHSA-mc5p-3gj7-h877.

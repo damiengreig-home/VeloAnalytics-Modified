@@ -39,8 +39,8 @@
 
 ## Remaining work and dependencies
 
-- **Remaining in authorised scope:** VA-HIS-010 owner desktop acceptance and dependency audit resolution. See the [zone method](docs/METHODOLOGY.md#cycling-training-zone-coverage-va-ana-009) and [design contract](docs/DESIGN.md#selected-activity-elapsed-zones-va-ana-009).
-- **Blockers / waiting conditions:** Bun audit flagged transitive es-toolkit 1.45.1 (GHSA-mc5p-3gj7-h877). Dependency and lockfile changes require separate owner authority.
+- **Remaining in authorised scope:** VA-HIS-010 owner desktop acceptance and resolution of the ws audit findings. See the [zone method](docs/METHODOLOGY.md#cycling-training-zone-coverage-va-ana-009) and [design contract](docs/DESIGN.md#selected-activity-elapsed-zones-va-ana-009).
+- **Blockers / waiting conditions:** The approved es-toolkit 1.53.1 update cleared GHSA-mc5p-3gj7-h877. Bun audit still reports four high-severity ws 8.23.1 advisories on both the original and updated lockfiles. A separate ws update requires owner authority.
 - **Other roadmap work:** VA-QA-014 retains wider accessibility, Tauri import and Recharts measurement follow-ups.
 - **Deferred work:** historical zones tranche (gated by VA-ANA-009 and VA-HIS-010) and dense historical comparison. VA-DYN-007 downloaded CSV and PNG contents remain integrated QA follow-ups.
 
@@ -59,7 +59,7 @@
 
 ## Resumption instructions
 
-- **Next authorised action:** Recheck VA-HIS-010 validation following resolution of the audit finding.
+- **Next authorised action:** Recheck VA-HIS-010 validation following resolution of the ws findings.
 - **Minimum verification:** Confirm Git state, audit outcome and VA-HIS-010 desktop acceptance.
 - **When to consult deeper sources:** See [Design](docs/DESIGN.md) sections 6–7 for contracts and [Decisions](docs/DECISIONS.md) for authority.
 - **Session and model:** Use engineering reasoning for the scoped technical qualification. Escalate unexplained numerical or worker lifecycle failures.
