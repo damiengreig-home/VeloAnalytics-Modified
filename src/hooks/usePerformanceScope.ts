@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { HistoricalActivity, PMCDataPoint } from '../types';
 import { formatLocalDate } from '../lib/utils';
-import { inPerformancePeriod, performancePopulation, performanceBestCurve, performanceBuckets, presetPeriod } from '../lib/performanceScope';
+import { inPerformancePeriod, performancePopulation, performanceBestCurve, performanceBuckets, performanceOverview, presetPeriod } from '../lib/performanceScope';
 import type { PerformancePeriod, PerformancePreset, PerformanceGrain } from '../lib/performanceScope';
 
 /** Separate history presentation from the Activity page's current-state analytics. */
@@ -18,8 +18,11 @@ export function usePerformanceScope(
   const blocked = population.unknownDates > 0 || population.predecessors.some(({ activity }) => stale.has(activity.id));
   const loadBlocked = population.unknownDates > 0 || population.scoped.some(({ activity }) => stale.has(activity.id));
   const bestCurve = useMemo(() => performanceBestCurve(population.scoped, stale), [population, stale]);
-  const load = useMemo(() => loadBlocked ? [] : performanceBuckets(population.scoped, period, loadGrain, today), [population, period, loadGrain, today, loadBlocked]);
-  const volume = useMemo(() => performanceBuckets(population.scoped, period, volumeGrain, today), [population, period, volumeGrain, today]);
+  const overview = useMemo(() => performanceOverview(population.scoped, stale, loadBlocked), [population, stale, loadBlocked]);
+  const load = useMemo(() => loadBlocked ? [] : performanceBuckets(population.scoped, period, loadGrain, today, stale),
+    [population, period, loadGrain, today, stale, loadBlocked]);
+  const volume = useMemo(() => performanceBuckets(population.scoped, period, volumeGrain, today, stale, loadBlocked),
+    [population, period, volumeGrain, today, stale, loadBlocked]);
   const inputs = useMemo(() => blocked ? [] : population.predecessors.map(({ date, activity: h }) => ({
     date,
     bikeScore: Number.isFinite(h.bikeScore) ? h.bikeScore : 0,
@@ -40,7 +43,7 @@ export function usePerformanceScope(
   }, [key, calculatePMC]);
   const pmc = !blocked && result?.key === key ? result.points.filter(point => inPerformancePeriod(point.date, period)) : [];
   const summary = pmc.filter(point => !point.isPredictive).at(-1) ?? null;
-  return { preset, setPreset, custom, setCustom, period, today, population, blocked, loadBlocked, bestCurve, load, volume, pmc, summary,
+  return { preset, setPreset, custom, setCustom, period, today, population, overview, blocked, loadBlocked, bestCurve, load, volume, pmc, summary,
     pmcPending: inputs.length > 0 && result?.key !== key,
     pmcFailed: result?.key === key && result.failed };
 }

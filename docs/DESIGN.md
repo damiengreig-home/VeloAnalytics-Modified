@@ -45,9 +45,10 @@ The shell owns navigation, upload and sync, theme and application settings. Sele
 
 ## 5. Periods and historical comparison
 
-- Presets: all time, trailing 7, 28, 90 and 365 days, week, month and year to date, custom interval. Explicit local calendar and timezone semantics with half-open internal bounds.
+- Performance offers All time, 1Y, 6M, 3M, 6W and Custom. Applied bounds include both local dates. Source-local evidence takes precedence over the configured timezone fallback. Unresolved dates are counted separately.
 - Bucket grain (day, week, month, year) is independent of period. Previous-period comparison is labelled; partial buckets compare equal exposure; no division by zero.
-- Overview shows count, duration, distance, elevation, work and available load; no missing metric becomes measured zero. Charts reconcile to filtered catalogue totals; selecting a row loads that exact activity.
+- VA-HIS-010 uses the applied cycling population for the overview, newest-first table and volume and dose summaries. Each activity ID contributes once. The table opens the exact ID through the guarded Activity loader. Activity sidebar filters and comparisons remain independent.
+- The overview and charts share base-unit totals and contribution counts. Averages require complete coverage. Beyond 3,660 calendar buckets, charts show occupied buckets only and identify the average denominator. PMC retains its separate predecessor inputs.
 
 ## 6. Persistent historical metric curves
 

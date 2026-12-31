@@ -277,6 +277,12 @@ Method `processed-elapsed-zones-v1` uses integer milliseconds between the first 
 
 Each bucket uses the full elapsed denominator. Measured zero cadence is Coasting, zero power may classify with qualified power evidence, and zero HR is unknown. Cadence uses contiguous positive RPM ranges configured by the rider with an open upper range. Power, HR and positive cadence use lower-inclusive and upper-exclusive boundaries except that zero cadence belongs only to Coasting. Durations reconcile exactly in milliseconds. Displayed percentages use the largest remainder at one decimal place to sum to 100.0%.
 
+### Period overview (VA-HIS-010)
+
+Sum available catalogue duration in seconds, distance and elevation gain in metres, work in kJ and unified cycling dose in score units. Convert and round only for display. Counts indicate available contributions out of all scoped cycling activities. A partial total excludes unavailable values. Empty calendar buckets represent rest.
+
+Catalogue defaults can obscure missing volume and dose. Uncorroborated zeros, negative values and non-finite entries are unavailable. Zero work requires zero average power and positive duration. Where stored work is absent, the existing average power × seconds / 1,000 fallback is labelled estimated, as is session RPE dose. Stored work can include virtual power whose provenance is absent from the lightweight catalogue. Stale rows retain available volume and withhold work. Unknown dates or stale scoped receipts withhold dose. The overview reads catalogue summaries only.
+
 ### Covered-duration activity curves
 
 For the selected cycling activity, each integer-second duration through the shorter of 60 minutes or the longest qualifying run uses the maximum elapsed-time-weighted mean. Eligible runs follow processed record timestamps and split at gaps, duplicate timestamps and missing metric observations. The last observation supplies no extra interval. The smooth chart draws through the computed values, and the CSV carries the winning start and end offsets. Historical curves retain their 13 published durations. See the [duration and storage contracts](DESIGN.md#61-selected-activity-dense-durations-va-ana-008).

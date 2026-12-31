@@ -40,11 +40,16 @@ export function inPerformancePeriod(date: string, period: PerformancePeriod): bo
 
 export function performancePopulation(history: HistoricalActivity[], timezone: string | null, period: PerformancePeriod) {
   const dated: DatedActivity[] = [];
+  const seen = new Set<string>();
   let unknownDates = 0;
   let missingTimezone = 0;
   let missingStartEvidence = 0;
   for (const activity of history) {
     if (!isCyclingRecord(activity)) continue;
+    if (activity.id) {
+      if (seen.has(activity.id)) continue;
+      seen.add(activity.id);
+    }
     const { date } = resolveEvidenceDate(activity.profileStartEvidence, timezone);
     if (!date) {
       unknownDates++;
@@ -86,7 +91,65 @@ function bucketStart(date: string, grain: PerformanceGrain): string {
   return day(value);
 }
 
-export function performanceBuckets(rows: DatedActivity[], period: PerformancePeriod, grain: PerformanceGrain, today: string) {
+export const overviewMetrics = ['duration', 'distance', 'elevation', 'work', 'bikeScore'] as const;
+export type OverviewMetric = typeof overviewMetrics[number];
+type Values = Record<OverviewMetric, number | undefined>;
+
+const positive = (value?: number) => value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined;
+
+// Catalogue persistence can substitute zero for absent volume and dose.
+// A zero work value needs corroborating power and duration evidence.
+function contribution(activity: HistoricalActivity, stale: boolean, loadBlocked: boolean) {
+  const duration = positive(activity.duration);
+  const positivePower = positive(activity.avgPower);
+  const zeroWork = activity.avgPower === 0 && duration !== undefined && activity.work === 0;
+  const fallback = activity.work === undefined && duration && positivePower
+    ? positive(positivePower * duration / 1000) : undefined;
+  const work = stale ? undefined : zeroWork ? 0 : positive(activity.work) ?? fallback;
+  const values: Values = {
+    duration,
+    distance: positive(activity.distance),
+    elevation: positive(activity.totalAscent),
+    work,
+    bikeScore: loadBlocked ? undefined : positive(activity.bikeScore),
+  };
+  return {
+    values, stale, estimatedWork: work !== undefined && fallback !== undefined,
+    estimatedLoad: values.bikeScore !== undefined && activity.stressSource === 'srpe',
+  };
+}
+
+function aggregate(rows: { values: Values }[]) {
+  const totals: Values = { duration: undefined, distance: undefined, elevation: undefined, work: undefined, bikeScore: undefined };
+  const counts = { duration: 0, distance: 0, elevation: 0, work: 0, bikeScore: 0 };
+  for (const { values } of rows) {
+    for (const metric of overviewMetrics) {
+      const value = values[metric];
+      if (value === undefined) continue;
+      totals[metric] = (totals[metric] ?? 0) + value;
+      counts[metric]++;
+    }
+  }
+  return { totals, counts };
+}
+
+export type PerformanceOverviewData = ReturnType<typeof performanceOverview>;
+export type PerformanceBucket = ReturnType<typeof performanceBuckets>[number];
+
+export function performanceOverview(scoped: DatedActivity[], stale: ReadonlySet<string>, loadBlocked: boolean) {
+  const rows = scoped.map(({ activity, date }) => ({
+    id: activity.id, name: activity.name, date,
+    ...contribution(activity, stale.has(activity.id), loadBlocked),
+  })).reverse();
+  return {
+    rows, ...aggregate(rows),
+    estimatedWork: rows.filter(row => row.estimatedWork).length,
+    estimatedLoad: rows.filter(row => row.estimatedLoad).length,
+  };
+}
+
+export function performanceBuckets(rows: DatedActivity[], period: PerformancePeriod, grain: PerformanceGrain, today: string,
+  stale: ReadonlySet<string> = new Set(), loadBlocked = false) {
   if (!rows.length) return [];
   const first = period?.start ?? rows[0].date;
   const last = period?.end ?? (rows[rows.length - 1].date > today ? rows[rows.length - 1].date : today);
@@ -97,14 +160,23 @@ export function performanceBuckets(rows: DatedActivity[], period: PerformancePer
     group.push(activity);
     grouped.set(key, group);
   }
-  const result = [];
   const end = bucketStart(last, grain);
   const cursor = utc(bucketStart(first, grain));
-  const finite = (value: number | undefined) => Number.isFinite(value) ? value! : 0;
-  while (day(cursor) <= end) {
-    const key = day(cursor);
+  const keys: string[] = [];
+  const maxBuckets = 3660;
+  while (day(cursor) <= end && keys.length <= maxBuckets) {
+    keys.push(day(cursor));
+    if (grain === 'daily') cursor.setUTCDate(cursor.getUTCDate() + 1);
+    else if (grain === 'weekly') cursor.setUTCDate(cursor.getUTCDate() + 7);
+    else if (grain === 'monthly') cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    else cursor.setUTCFullYear(cursor.getUTCFullYear() + 1);
+    if (cursor.getUTCFullYear() > 9999) break;
+  }
+  const sparse = keys.length > maxBuckets;
+  return (sparse ? [...grouped.keys()] : keys).map(key => {
     const group = grouped.get(key) ?? [];
-    const score = Math.round(group.reduce((sum, a) => sum + finite(a.bikeScore), 0) * 10) / 10;
+    const { totals, counts } = aggregate(group.map(a => contribution(a, stale.has(a.id), loadBlocked)));
+    const score = group.length ? totals.bikeScore : 0;
     let weightedRI = 0, totalWeight = 0;
     for (const a of group) {
       const ri = Number.isFinite(a.relativeIntensity) ? a.relativeIntensity : (a.xPower && a.cp && a.cp > 0 ? Number((a.xPower/a.cp).toFixed(2)) : undefined);
@@ -112,20 +184,15 @@ export function performanceBuckets(rows: DatedActivity[], period: PerformancePer
       const weight = Number.isFinite(a.bikeScore) && a.bikeScore > 0 ? a.bikeScore : 1;
       weightedRI += ri * weight; totalWeight += weight;
     }
-    result.push({
+    return {
       relativeIntensity: totalWeight > 0 ? Number((weightedRI / totalWeight).toFixed(2)) : undefined,
       label: grain === 'daily' || grain === 'weekly' ? key : grain === 'monthly' ? key.slice(0, 7) : key.slice(0, 4),
+      counts, activityCount: group.length, sparse,
       bikeScore: score, cyclingStress: score,
-      duration: group.reduce((sum, a) => sum + finite(a.duration), 0),
-      work: group.reduce((sum, a) => sum + (Number.isFinite(a.work) ? a.work! : finite(a.avgPower) * finite(a.duration) / 1000), 0),
-      distance: group.reduce((sum, a) => sum + finite(a.distance), 0),
-      elevation: group.reduce((sum, a) => sum + finite(a.totalAscent), 0),
-    });
-    if (grain === 'daily') cursor.setUTCDate(cursor.getUTCDate() + 1);
-    else if (grain === 'weekly') cursor.setUTCDate(cursor.getUTCDate() + 7);
-    else if (grain === 'monthly') cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-    else cursor.setUTCFullYear(cursor.getUTCFullYear() + 1);
-    if (cursor.getUTCFullYear() > 9999) break;
-  }
-  return result;
+      duration: group.length ? totals.duration : 0,
+      distance: group.length ? totals.distance : 0,
+      elevation: group.length ? totals.elevation : 0,
+      work: group.length ? totals.work : 0,
+    };
+  });
 }

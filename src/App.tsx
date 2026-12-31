@@ -975,16 +975,6 @@ export default function App() {
     return laps;
   }, [summary, data, lapMode]);
 
-  const trainingLoadStats = React.useMemo(() => {
-    if (trainingLoadData.length === 0) return { totalBikeScore: 0, avgBikeScore: 0, totalWork: 0, totalDuration: 0 };
-    return {
-      totalBikeScore: trainingLoadData.reduce((s, d) => s + (d.bikeScore || 0), 0),
-      avgBikeScore: trainingLoadData.reduce((s, d) => s + (d.bikeScore || 0), 0) / trainingLoadData.length,
-      totalWork: trainingLoadData.reduce((s, d) => s + (d.work || 0), 0),
-      totalDuration: trainingLoadData.reduce((s, d) => s + (d.duration || 0), 0)
-    };
-  }, [trainingLoadData]);
-
   const sortedHistory = React.useMemo(() => {
     return [...history].sort((a, b) => {
       const da = new Date(a.date).getTime();
@@ -1162,12 +1152,13 @@ export default function App() {
           <ActivityHistoryPage
               staleProfileCount={recoveryActivityIds.size} loadAnalyticsBlocked={performance.loadBlocked}
               performance={performance}
+              onOpenActivity={handleLoadFromHistory}
               onOpenTimezone={() => openSettings('general')}
               onRecalculate={() => void recalculateAffectedActivities()} recalculationProgress={profileBatchProgress}
               isRecalculating={isRecalculatingProfiles} recalculationDisabled={isQueueActive || isLoadingActivity}
               pmc={{ isPmcExpanded, setIsPmcExpanded, currentPMC: performance.summary, pmcData: performance.pmc, pmcFocus, setPmcFocus }}
-              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, trainingLoadStats }}
-              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, pmcSportFilter: 'cycling' }}
+              load={{ isTrainingLoadExpanded, setIsTrainingLoadExpanded, trainingLoadRange, setTrainingLoadRange, trainingLoadData, overview: performance.overview }}
+              volume={{ activeMetric: volumeMetric, setActiveMetric: setVolumeMetric, isExpanded: isVolumeTrendsExpanded, setIsExpanded: setIsVolumeTrendsExpanded, range: volumeTrendsRange, setRange: setVolumeTrendsRange, data: performance.volume, overview: performance.overview, pmcSportFilter: 'cycling' }}
               history={history}
               curve={{ historical: historicalMetrics, today: performance.today, period: performance.period, currentReference: { cp, maxHR, date: settings.referenceDate }, currentReferenceCPStatus: settings.referenceSnapshot.schemaVersion === 2 ? referenceCPProvenance(settings.referenceSnapshot.inputs.cp.provenance) : undefined, powerZoneDefinitions, hrZoneDefinitions, selectedHistoryIds, onClearComparisons: () => setSelectedHistoryIds([]) }}
             curveSectionRef={historyCurveSectionRef} pmcSectionRef={pmcSectionRef}

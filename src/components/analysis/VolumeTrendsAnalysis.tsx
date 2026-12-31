@@ -11,6 +11,8 @@ import {
   ResponsiveContainer,
   Cell
 } from 'recharts';
+import { bucketAverage, coverage, formatOverviewValue } from './PerformanceOverview';
+import type { PerformanceBucket, PerformanceOverviewData } from '../../lib/performanceScope';
 import { SectionHeader, ExportAction } from '../ui/SectionHeader';
 import { cn } from '../../lib/utils';
 import { exportComponentAsImage } from '../../lib/chartExport';
@@ -27,7 +29,8 @@ interface VolumeTrendsAnalysisProps {
   setIsExpanded: (expanded: boolean) => void;
   range: 'daily' | 'weekly' | 'monthly' | 'yearly';
   setRange: (range: 'daily' | 'weekly' | 'monthly' | 'yearly') => void;
-  data: any[];
+  data: PerformanceBucket[];
+  overview: PerformanceOverviewData;
   pmcSportFilter?: 'included' | SportCategory;
   setPmcSportFilter?: (filter: 'included' | SportCategory) => void;
   availableSports?: SportCategory[];
@@ -48,7 +51,7 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
   setIsExpanded,
   range,
   setRange,
-  data,
+  data, overview,
   pmcSportFilter = 'included',
   setPmcSportFilter,
   availableSports = ALL_SPORTS_ORDER,
@@ -58,14 +61,8 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
   
   const activeMetricConfig = metrics.find(m => m.id === activeMetric)!;
 
-  const currentStats = React.useMemo(() => {
-    if (data.length === 0) return { total: 0, avg: 0 };
-    const total = data.reduce((sum, d) => sum + (d[activeMetric] || 0), 0);
-    return {
-      total,
-      avg: total / data.length
-    };
-  }, [data, activeMetric]);
+  const total = overview.totals[activeMetric];
+  const average = bucketAverage(overview, activeMetric, data.length);
 
   const formatValue = (val: number) => {
     if (activeMetric === 'duration') return (val / 3600).toFixed(1);
@@ -245,17 +242,17 @@ export const VolumeTrendsAnalysis: React.FC<VolumeTrendsAnalysisProps> = ({
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-6 sm:pt-8 border-t border-app-border/50">
                 <div className="text-center p-2 rounded-2xl bg-app-bg/20 border border-app-border/10 sm:bg-transparent sm:border-none">
                   <div className="text-lg sm:text-2xl font-light tracking-tighter" style={{ color: activeMetricConfig.color }}>
-                    {formatValue(currentStats.total)}
-                    <span className="text-[9px] ml-1 uppercase font-bold opacity-70">{activeMetricConfig.unit}</span>
+                    {formatOverviewValue(activeMetric, total)}
                   </div>
                   <div className="text-[9px] sm:text-[10px] text-app-muted uppercase tracking-widest font-bold text-center">TOTAL {activeMetricConfig.label}</div>
+                  <div className="text-xs text-app-muted">{coverage(overview, activeMetric)}</div>
                 </div>
                 <div className="text-center p-2 rounded-2xl bg-app-bg/20 border border-app-border/10 sm:bg-transparent sm:border-none">
                   <div className="text-lg sm:text-2xl font-light tracking-tighter text-app-text">
-                    {formatValue(currentStats.avg)}
-                    <span className="text-[9px] ml-1 uppercase font-bold opacity-70">{activeMetricConfig.unit}</span>
+                    {formatOverviewValue(activeMetric, average)}
                   </div>
                   <div className="text-[9px] sm:text-[10px] text-app-muted uppercase tracking-widest font-bold text-center">AVG / {range === 'daily' ? 'DAY' : range === 'weekly' ? 'WEEK' : range === 'monthly' ? 'MONTH' : 'YEAR'}</div>
+                  {data[0]?.sparse && <div className="text-xs text-app-muted">Occupied buckets only</div>}
                 </div>
               </div>
             </div>
